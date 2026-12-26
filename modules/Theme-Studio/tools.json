@@ -1,0 +1,9 @@
+{
+  "rtd-theme-studio": {
+    "name": "RTD Theme Studio",
+    "args": [],
+    "icon": "preferences-desktop-theme",
+    "only": "GNOME;",
+    "requires": "studio_gtk.py"
+  }
+}

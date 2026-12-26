@@ -29,6 +29,40 @@ VERSION="1.00"
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 
+# User-facing theme operations must never pass through the global installer.
+if (( $# == 0 && EUID != 0 )) && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+    set -- --manager
+fi
+case "${1:-}" in
+    -h|--help)
+        cat <<'HELP'
+RTD Plus! — local desktop themes
+  --manager       Open Theme Manager (default for desktop users)
+  --studio        Open the separate Theme Studio
+  --list-packs    List local theme IDs
+  --apply-pack ID [--only gtk icons cursor shell mode wallpaper]
+  --undo-pack     Restore the previous Plus! appearance
+  --install-plasma  Add the RTD Plasma packages for this user
+Administrator options: --gtk, --kde, --icons, --fonts, --bash, --wallpaper, --all
+HELP
+        exit 0 ;;
+    --manager|--studio|--list-packs|--apply-pack|--undo-pack|--install-plasma)
+        here=$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")
+        modules="$here/modules"
+        [[ -x "$modules/theme-manager/rtd-theme-manager" ]] || modules="$here/../modules"
+        if (( EUID == 0 )) && [[ $1 != --list-packs ]]; then
+            echo "Run the theme apps as your desktop user, without sudo." >&2
+            exit 1
+        fi
+        if [[ $1 == --studio ]]; then
+            shift
+            exec "$modules/Theme-Studio/rtd-theme-studio" "$@"
+        fi
+        if [[ $1 == --manager ]]; then shift; fi
+        exec "$modules/theme-manager/rtd-theme-manager" "$@"
+        ;;
+esac
+
 # Ensure administrative privileges.
 [ "$UID" -eq 0 ] || { echo -e "This script needs administrative access..." ; exec sudo -E bash "$0" "$@" ; }
 

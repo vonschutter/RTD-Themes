@@ -1,14 +1,36 @@
-# Plus-Themes
+# RTD Themes
 
-Plus Themes is a theme installer for linux. It can install preconfigured themes for GTK (Gnome where they do not resist), KDE Plasma, Icons, Fonts and bash themes.
+**[Theme Manager](modules/theme-manager/README.md)** is the place to apply the local RTD collection and save your own combinations. **[Theme Studio](modules/Theme-Studio/README.md)** is a separate app for discovering, downloading and mixing community themes. Both ship with the [RTD desktop and VDI installer](https://github.com/vonschutter/RTD-Setup). Open either from the applications menu or a terminal, without sudo.
 
-1. Bash Theme - Starship enabled bash environment and a cool prompt
-2. KDE Themes
-3. Gnome Themes (GTK)
-4. Fonts - A selection of Nerd Fonts from [nerdfonts.com](https://www.nerdfonts.com/ "See all available fonts and glyphs")
-5. Icons for KDE and Gonome
-6. Sounds - some fun sounds from the past
+![Plus! theme gallery](modules/theme-manager/Media_files/main-window.png)
 
+## Try a theme
+
+On GNOME, open **Plus! Themes**, select a wallpaper preview, check the parts you want and click **Apply selected parts**. Use **Individual Elements → Save as Plus! theme** to keep a personal combination, or **Undo last theme** to restore the previous Plus! settings. Application themes here target GTK 3; some modern applications use their own styling.
+
+From a checkout, the same choices are available without a system-wide theme install:
+
+```bash
+./plus-themes.sh --manager
+./plus-themes.sh --list-packs
+./plus-themes.sh --apply-pack classic-95 --only gtk wallpaper
+./plus-themes.sh --undo-pack
+./plus-themes.sh --studio
+```
+
+Plasma users can add RTD Crisp and the two RTD Windows 11 variants with `./plus-themes.sh --install-plasma`, then choose a theme in **System Settings → Global Theme**. The GNOME controls do not write Plasma settings.
+
+The [pack catalog](packs.json) references the existing archives and wallpapers. New installations use bsdtar or GnomeAutoar to extract verified local assets under the current account. They do not execute archive installers. The legacy administrator options in [plus-themes.sh](plus-themes.sh), including `--all`, are for machine-wide provisioning and can run package installers. The [look-switcher command](modules/rtd-desktop-look-switcher.mod/README.md) remains an alias.
+
+## Development
+
+Keep Core and Desktop as sibling checkouts for dependency and extension integration. Run these checks from the Themes checkout:
+
+```bash
+RTD_TEST_ARCHIVES=1 python3 -B -m unittest discover -s modules/theme-manager/tests
+python3 -B -m unittest discover -s modules/Theme-Studio/tests
+python3 ../RTD-Core-Admin-Tools/core/sync-module-bootstraps.py --check --modules modules
+```
 
 ## Samples of themes:
 

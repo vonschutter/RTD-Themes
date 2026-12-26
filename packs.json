@@ -1,0 +1,87 @@
+{
+  "archives": {
+    "gtk/Legacy-OS-UI-Compatability-Pack.7z": "646ea0882dbba6b656ec92aa0fccdeaa43281d2e300b1d4b4c0bfe28e9050f0a",
+    "icon/Arc-icon-theme.7z": "1b9bc5d675b3eec91d3f31eec4e436f0930a4ff54c53bac0d1c365af483b470e",
+    "icon/Flatery-icon-themes.7z": "cf79c9fc677dd224bc2791921e613d4bf73e0f1384e1dbbd256d65992cae82c1",
+    "icon/Windows-10-icons.7z": "c4c2cfff89a98d8bdf6cd01535471fde780897033d7dd8e4c6c8d3e2830f03bb",
+    "kde/RTD-Crisp-KDE-Theme.7z": "f8c425f3373bf35a404755d896085858634b27cb3877de9a383d8848013035c3",
+    "kde/RTD-Windows-11-KDE-Theme.7z": "90bd34587f4fd5fe5a28b1e48a5f951603b84a1aa718d10567ee3be0f271a34d"
+  },
+  "gtk": {
+    "Windows-95": [
+      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "Windows-95"
+    ],
+    "OS-2-Warp-4": [
+      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "OS-2-Warp-4"
+    ],
+    "Solaris-9": [
+      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "Solaris-9"
+    ],
+    "Windows XP Luna": [
+      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "Windows-XP/Windows XP Luna"
+    ],
+    "Windows-10-Dark": [
+      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "Windows-10-Dark"
+    ]
+  },
+  "icons": {
+    "Arc-icon-theme": [
+      "icon/Arc-icon-theme.7z",
+      "Arc-icon-theme"
+    ],
+    "Flatery-Dark": [
+      "icon/Flatery-icon-themes.7z",
+      "Flatery-Dark"
+    ],
+    "Windows-10-Icons": [
+      "icon/Windows-10-icons.7z",
+      "Windows-10-Icons"
+    ]
+  },
+  "plasma": [
+    "kde/RTD-Crisp-KDE-Theme.7z",
+    "kde/RTD-Windows-11-KDE-Theme.7z"
+  ],
+  "packs": {
+    "classic-95": {
+      "name": "Classic 95",
+      "gtk": "Windows-95",
+      "icons": "Arc-icon-theme",
+      "mode": "light",
+      "wallpaper": "RTD_Wallpapers_HQ_Public_Domain_020.jpg"
+    },
+    "warp-station": {
+      "name": "Warp Station",
+      "gtk": "OS-2-Warp-4",
+      "icons": "Arc-icon-theme",
+      "mode": "light",
+      "wallpaper": "RTD_Wallpaper_Steampunk_Train.jpg"
+    },
+    "solaris": {
+      "name": "Solaris",
+      "gtk": "Solaris-9",
+      "icons": "Arc-icon-theme",
+      "mode": "light",
+      "wallpaper": "RTD_Wallpaper_HQ_Nano_2.png"
+    },
+    "luna-blue": {
+      "name": "Luna Blue",
+      "gtk": "Windows XP Luna",
+      "icons": "Windows-10-Icons",
+      "mode": "light",
+      "wallpaper": "Redmond.png"
+    },
+    "midnight": {
+      "name": "Midnight",
+      "gtk": "Windows-10-Dark",
+      "icons": "Flatery-Dark",
+      "mode": "dark",
+      "wallpaper": "MojaveNight.jpg"
+    }
+  }
+}
