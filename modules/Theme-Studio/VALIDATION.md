@@ -33,7 +33,7 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-On 2026-12-27 the commands above passed: **63 tests across both suites**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-27 the commands above passed: **70 tests across both suites**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |
@@ -43,7 +43,22 @@ On 2026-12-27 the commands above passed: **63 tests across both suites**, no ski
 | [Terminal themes](tests/test_terminal_themes.py) | Native profiles, shell markers, Titus prompt rendering in Git repositories, rollback, font verification and consent |
 | [Gallery rendering](tests/test_preview_memory.py) | Bounded thumbnails for 30 original looks and an actual GTK application launch with the Cairo renderer |
 | Local packs and requirements | Selective changes, checksums, GTK styles, recovery, local readers, package approval, launcher icons and Plasma assets |
+| [Standalone installer](tests/test_standalone.py) | Piped startup, all seven icon packs, wallpaper XML, menu and command registration, full RTD coexistence, rollback and conflict handling |
 | Legacy terminal installer | Font installation before Starship, aliases and failure handling |
+
+### Test the standalone installer
+
+Run these commands from the repository root as a normal user. This tests the streamed bootstrap against GitHub’s current `main` in a private directory. It does not use sudo, install packages or change your desktop. Allow about 2 GiB and use a disk-backed cache directory.
+
+```bash
+mkdir -p "$HOME/.cache/rtd-themes"
+test_root=$(mktemp -d "$HOME/.cache/rtd-themes/test.XXXXXXXX") || exit 1
+bash -s -- --install --root "$test_root" < plus-themes.sh
+"$test_root/usr/local/bin/rtd-theme-studio" list plus --search leaves
+cat "$test_root/opt/rtd/theme-assets/receipt.json"
+```
+
+Check that the receipt lists 40 icon variants and 87 wallpapers. After inspection remove only the temporary directory created above.
 
 ### Screenshots and manual checks
 

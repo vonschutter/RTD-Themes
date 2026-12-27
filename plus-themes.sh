@@ -29,6 +29,117 @@ VERSION="1.00"
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 
+# This part must work without a checkout or RTD Core. With curl | bash, $0 is
+# bash and stdin contains the script, not a terminal or a file we can reopen.
+theme::install_packages() {
+    local manager answer need
+    local -a packages=() command=()
+    for manager in apt-get dnf yum zypper pacman; do
+        if command -v "$manager" >/dev/null; then break; fi
+    done
+    case "$manager" in
+        apt-get) command=(apt-get -y --no-remove install) ;;
+        dnf|yum) command=("$manager" -y install) ;;
+        zypper) command=(zypper --non-interactive install) ;;
+        pacman) command=(pacman --needed --noconfirm -S) ;;
+    esac
+    for need in "$@"; do
+        case "$need:$manager" in
+            git:*) packages+=(git) ;;
+            reader:apt-get) packages+=(libarchive-tools) ;;
+            reader:pacman) packages+=(libarchive) ;;
+            reader:*) packages+=(bsdtar) ;;
+            studio:apt-get) packages+=(python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 librsvg2-common) ;;
+            studio:zypper) packages+=(python3 python3-gobject-Gdk typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1 librsvg-2-2) ;;
+            studio:pacman) packages+=(python python-gobject gtk4 libadwaita librsvg) ;;
+            studio:*) packages+=(python3 python3-gobject gtk4 libadwaita librsvg2) ;;
+        esac
+    done
+    echo "RTD Themes needs these system packages: ${packages[*]}" >&2
+    if [[ -n $root ]] || ! command -v "$manager" >/dev/null; then
+        echo "Cannot install packages here. Check the system dependencies and retry --install." >&2
+        return 1
+    fi
+    if ! read -r -p 'Install them and continue? [y/N] ' answer </dev/tty || [[ ! $answer =~ ^([Yy]|[Yy][Ee][Ss])$ ]]; then
+        echo "Installation cancelled. Retry --install from an interactive terminal." >&2
+        return 1
+    fi
+    if [[ $manager == apt-get ]]; then apt-get update; fi
+    "${command[@]}" </dev/tty
+    hash -r
+}
+
+theme::studio_ready() {
+    python3 -I -c 'import sys, gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk, Gio, GLib, GdkPixbuf
+sys.exit(sys.version_info < (3, 10) or not any(f.get_name() == "svg" for f in GdkPixbuf.Pixbuf.get_formats()))' 2>/dev/null
+}
+
+theme::install() (
+    set -eu
+    umask 022
+    local root='' stage checkout revision rc
+    local -a missing=()
+    if (( $# )); then
+        if [[ $# != 2 || $1 != --root || $2 != /* || $(realpath -m -- "$2") == / ]]; then
+            echo "Usage: plus-themes.sh --install [--root /absolute/test-directory]" >&2
+            exit 2
+        fi
+        root=$(realpath -m -- "$2")
+    elif (( EUID != 0 )); then
+        echo "RTD Themes needs administrator access to install Theme Studio, icons and wallpapers for all users." >&2
+        command -v sudo >/dev/null || { echo "Run the installer as root or with sudo." >&2; exit 1; }
+        # Pass only the complete bootstrap functions, never unread pipe input.
+        exec sudo -H /bin/bash -c "$(declare -f theme::install_packages theme::studio_ready theme::install); theme::install"
+    fi
+    if (( EUID == 0 )); then export PATH=/usr/sbin:/usr/bin:/sbin:/bin; fi
+    git --version >/dev/null 2>&1 || missing+=(git)
+    theme::studio_ready || missing+=(studio)
+    if (( ${#missing[@]} )); then
+        theme::install_packages "${missing[@]}"
+        git --version >/dev/null && theme::studio_ready || {
+            echo "Check Git, Python 3.10+, PyGObject, GTK 4, Libadwaita and SVG support, then retry --install." >&2
+            exit 1
+        }
+    fi
+
+    mkdir -p -- "$root/opt"
+    [[ ! -L $root/opt ]] || { echo "Refusing a redirected /opt." >&2; exit 1; }
+    stage=$(mktemp -d "$root/opt/.rtd-themes.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    checkout=$stage/themes
+    echo "Downloading RTD Themes from main..."
+    git -c transfer.fsckObjects=true clone --depth 1 --no-local --single-branch --no-tags --branch main -- \
+        https://github.com/vonschutter/RTD-Themes.git "$checkout"
+    revision=$(git -C "$checkout" rev-parse --verify 'refs/remotes/origin/main^{commit}')
+    [[ $(git -C "$checkout" rev-parse HEAD) == "$revision" ]] || { echo "Invalid main checkout." >&2; exit 1; }
+    # Retry only when no local reader could handle the verified icon archive.
+    python3 -I -B "$checkout/install_themes.py" "${root:-/}" "$revision" || {
+        rc=$?
+        if (( rc != 69 )); then exit "$rc"; fi
+        theme::install_packages reader
+        bsdtar --version >/dev/null
+        python3 -I -B "$checkout/install_themes.py" "${root:-/}" "$revision"
+    }
+)
+
+if [[ -z ${BASH_SOURCE[0]:-} && ! -t 0 ]]; then
+    if (( $# == 0 )); then set -- --install; fi
+    case "$1" in
+        --install|-h|--help) ;;
+        *) echo "Use --install with streamed input; other operations need a checkout." >&2; exit 2 ;;
+    esac
+fi
+if [[ ${1:-} == --install ]]; then
+    # Drain only after Bash has parsed the complete install dispatch.
+    if [[ -z ${BASH_SOURCE[0]:-} && ! -t 0 ]]; then cat >/dev/null; fi
+    shift
+    theme::install "$@" </dev/null
+    exit $?
+fi
+
 # User-facing theme operations must never pass through the global installer.
 if (( $# == 0 && EUID != 0 )) && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
     set -- --manager
@@ -44,6 +155,7 @@ RTD Plus! — local desktop themes
   --undo-pack     Restore the previous Plus! appearance
   --install-plasma  Add the RTD Plasma packages for this user
 Administrator options:
+  --install       Install RTD Theme Studio, all icon packs and wallpapers from main
   --terminal      Install Nerd Fonts and the Starship Bash theme (also --term, --bash)
   --gtk, --kde, --icons, --fonts, --wallpaper, --all
 HELP
@@ -70,7 +182,6 @@ esac
 
 # Set key variables with defaults for when they are not defined in the environment
 : "${_my_scriptdir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"}"
-: "${_GIT_PROFILE:="vonschutter"}"
 : "${_scriptname="$( basename "${BASH_SOURCE[0]}" )"}"
 
 # Override _TLA and _tla (comment out the 2 lines below to auto assign _TLA and _tla from script name)
@@ -89,9 +200,6 @@ fi
 # Location of theme wallpapers
 _WALLPAPER_DIR="/opt/${_tla:-rtd}/themes/wallpaper"
 : "${_XDG_WALLPAPER_DIR:="/usr/share/wallpapers"}"
-
-# Location of base administrative scripts and command-lets to get.
-export _git_src_url="https://github.com/${_GIT_PROFILE}/${_TLA^^}-Themes.git"
 
 # Determine log file names for this session if not set
 : "${_LOGFILE:="${_LOG_DIR}/$(date +%Y-%m-%d-%H-%M)-$(basename "$0")-setup.log"}" ; export _LOGFILE ; touch "${_LOGFILE}"
@@ -295,41 +403,6 @@ theme::add_global ()
 		* )
 			write_warning "Neither GTK or KDE themes were requested"
 		;;
-	esac
-}
-
-
-dependency::theme_payload ()
-{
-	case "$1" in 
-
-	--download | --desktop )
-		if echo "$OSTYPE" |grep "linux" ; then
-			system::log_item "Linux OS Found: Attempting to get themes for Linux..."
-			if ! hash git &>> "${_LOGFILE}" ; then
-				system::log_item "git was not found, attempting to install it..."
-				for i in apt yum dnf zypper ; do $i -y install git ; done
-			fi
-			
-			if git clone --depth=1 --branch main -- "${_git_src_url}" /opt/"${_TLA,,}/themes" ; then
-				echo "Themes successfully retrieved..."
-			else
-				system::log_item "Failed to retrieve instructions correctly! "
-				return 1
-			fi
-		elif [[ "$OSTYPE" == "darwin"* ]]; then
-			echo "Mac OSX is currently not supported..."
-		elif [[ "$OSTYPE" == "cygwin" ]]; then
-			echo "CYGWIN is currently unsupported..."
-		elif [[ "$OSTYPE" == "msys" ]]; then
-			echo "Lightweight shell is currently unsupported... "
-		elif [[ "$OSTYPE" == "freebsd"* ]]; then
-			echo "Free BSD is currently unsupported... "
-		else
-			echo "This system is Unknown to this script"
-		fi
-	;;
-	* ) write_error "No action requested..."
 	esac
 }
 
@@ -682,8 +755,6 @@ theme::alias_missing_core_functions() {
 main() {
 
 	theme::alias_missing_core_functions
-
-	[[ ! -d "/opt/${_TLA}/themes"  ]] || dependency::theme_payload --download |& tee "${_LOGFILE}"
 
 	case $1 in
 		--gtk | --gnome )

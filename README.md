@@ -2,22 +2,46 @@
 
 Use **RTD Theme Studio** to give GNOME a familiar layout, change the colors and wallpaper, or set up your terminal.
 
-[Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](GALLERY.md) · [Terminal themes](#terminal-themes) · [Install RTD](https://github.com/vonschutter/RTD-Setup#install)
+[Install RTD Themes](#install-rtd-themes) · [Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](GALLERY.md) · [Terminal themes](#terminal-themes) · [Full RTD Setup](https://github.com/vonschutter/RTD-Setup#install)
 
 ![Falling Leaves wallpaper with orange and red maple leaves on a dark forest floor](modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg)
 
 *Falling Leaves is one of 18 Plus! palettes. [See it applied to Mac Dark](GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers](GALLERY.md#plus-98-palettes).*
 
+## Install RTD Themes
+
+To install **just RTD Themes** on Linux, run this in a terminal. It runs code from this repository’s `main` branch and requests administrator access for a system-wide install. You don’t need the other RTD tools.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vonschutter/RTD-Themes/main/plus-themes.sh | bash
+```
+
+To review the script first, download it into an empty directory and run it with `--install`:
+
+```bash
+curl -fsSLo plus-themes.sh https://raw.githubusercontent.com/vonschutter/RTD-Themes/main/plus-themes.sh
+less plus-themes.sh
+bash plus-themes.sh --install
+```
+
+The [bootstrap](plus-themes.sh) checks Git, Python 3.10+, GTK 4 and Libadwaita, then clones `main` into `/opt/rtd/themes`. The [installer](install_themes.py) tries local archive readers before requesting additional packages. Allow about **1.2 GiB** for the installed checkout and icons, plus temporary space when updating.
+
+- **Menu:** Search for **RTD Themes** to open Theme Studio, or run `rtd-theme-studio` without sudo.
+- **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Choose one in **Customize → Icon pack**, then click **Apply selected elements**.
+- **Wallpapers:** Find all 87 images in **Settings → Appearance** on GNOME or browse `/usr/share/backgrounds/RTD`. The installer also links the images in `/usr/share/wallpapers` for Plasma.
+
+Installation leaves your current wallpaper, icons, layout and shell settings unchanged.
+
 ## Getting started
 
-RTD desktop and VDI installations include Theme Studio. Open **RTD → RTD Theme Studio** in the applications menu, or run one of these commands **as your desktop user, without sudo**.
+Full RTD desktop and VDI installations already include **RTD → RTD Theme Studio**. Running the standalone installer there adds the shared assets without replacing the managed application or its update receipt.
 
 | Open | Installed command | From this checkout |
 | --- | --- | --- |
 | Theme Studio on GNOME | `rtd-theme-studio` | `./plus-themes.sh --studio` |
 | Studio’s interactive text menu | `rtd-theme-studio --terminal` | `./plus-themes.sh --studio --terminal` |
 
-If you already have RTD but don’t see the **Terminal** tab or the **Titus** prompts, close Studio, run `rtd-self-update`, then reopen it. The updater uses the Themes revision selected by RTD Setup. If an older updater only downloaded the installer, follow the [upgrade instructions](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation).
+**Updating:** Close Studio. For a standalone installation, rerun the [install command](#install-rtd-themes). It fetches the latest `main` and stops if the checkout has local changes. For full RTD, use `rtd-self-update`. If an older updater only downloaded the installer, follow the [upgrade instructions](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation).
 
 ## Theme Studio on GNOME
 
@@ -62,6 +86,7 @@ From a checkout, run `./plus-themes.sh --install-plasma`. Choose RTD Crisp, RTD 
 
 ## Installation and recovery
 
+- The standalone installer stages and verifies the checkout and icon packs before replacing an installation. If registration fails, it restores the previous files. The receipt at `/opt/rtd/theme-assets/receipt.json` records the downloaded commit, icon variants and wallpapers. If the installer reports a conflict, back up your changes before moving the conflicting files and retrying.
 - Themes are applied to the current account. Review any package or extension prompt. Restart open apps after changing GTK styles. A newly installed or updated extension may occasionally require signing out and back in.
 - Use [Library & Recovery](modules/Theme-Studio/README.md#library-and-recovery) for desktop changes. Use **Undo terminal change** on the Terminal tab for shell and terminal changes.
 - The [legacy installer](plus-themes.sh) also provides administrator options such as `--all`, `--gtk`, `--kde`, `--icons`, `--fonts`, `--wallpaper` and `--bash`. These can install software and run archive scripts. They are not required to use the galleries.

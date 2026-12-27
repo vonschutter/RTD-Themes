@@ -2,7 +2,7 @@
 
 [RTD Themes](../../README.md) · [Desktop screenshots](../../GALLERY.md) · [Sources](REFERENCES.md) · [Validation](VALIDATION.md)
 
-Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. Open **RTD → RTD Theme Studio** or run `rtd-theme-studio` as your desktop user. From a checkout, use `./plus-themes.sh --studio` instead. Do not start Studio with sudo.
+Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **RTD Themes**, or open **RTD → RTD Theme Studio** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
 
 | I want to… | Open |
 | --- | --- |
@@ -56,6 +56,8 @@ A full look replaces the previous look in one undoable change. Leaving an OS lay
 Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra toolbar controls, subtitles or larger fonts can increase their height. Switching away removes the compact rules. Reopen applications to reload styles.
 
 ## Themes and Icons
+
+The standalone installer already makes [40 icon variants](../../icon/README.md) available to all users. Select one directly in **Customize**. To use a bundled wallpaper, select **Browse…** and open `/usr/share/backgrounds/RTD`. The **Themes** and **Icons** tabs below build additional variants for your account.
 
 | [Themes](Media_files/themes.png) | [Icons](Media_files/icons.png) |
 | --- | --- |
@@ -112,7 +114,7 @@ Replace `bash` with `zsh` if needed. Open a new shell after each change. To reve
 
 | What you see | What to check |
 | --- | --- |
-| No Titus choices | Close Studio, run `rtd-self-update`, then run `rtd-theme-studio list terminal --search titus`. Look for `titus-rounded` and `titus-sharp` before reopening Studio. [Help for older updaters](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation) |
+| No Titus choices | Close Studio and [update your installation](../../README.md#getting-started). Run `rtd-theme-studio list terminal --search titus`. Look for `titus-rounded` and `titus-sharp` before reopening Studio. |
 | Boxes instead of arrows or icons | Select a Nerd Font in the active terminal profile and reopen the terminal. To match the screenshot, install and select **DroidSansM Nerd Font** (`droid-regular`). The similarly named **DroidSansM Nerd Font Mono** (`droid`) scales the symbols differently. |
 | Only the username, path and time | This is normal at home. Enter a Git repository to see its branch. Status symbols appear when there are changes. Language versions and Docker context depend on the project and available tools. |
 | The old prompt is still visible | In a new terminal run `ps -p $$ -o comm=` to check which shell is running. Apply the prompt to that shell. For Starship, `printenv STARSHIP_CONFIG` should show Studio’s managed TOML file. |

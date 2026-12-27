@@ -52,7 +52,11 @@ def unpack_with(tool, archive, dest):
     return root
 
 
-def archive_readers():
+class MissingReader(StudioError):
+    """The standalone bootstrap handles package consent on the controlling TTY."""
+
+
+def archive_readers(install=True):
     """Only request a package if all installed readers failed on this pack."""
     seen = set()
     for reader in ("bsdtar", "GnomeAutoar", "7zz", "7z", "7za", "7zr"):
@@ -64,18 +68,20 @@ def archive_readers():
             seen.add(os.path.realpath(command))
             yield reader
     if not shutil.which("bsdtar"):
+        if not install:
+            raise MissingReader("No installed reader could unpack this archive. RTD needs bsdtar.")
         requirements.require("bsdtar")
         yield "bsdtar"
 
 
-def extract(archive, expected, dest):
+def extract(archive, expected, dest, *, install=True):
     """Expand only verified assets. Never run an archive's install scripts."""
     if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
         raise StudioError(f"Unexpected contents in {archive.name}. Repair RTD before applying.")
     errors = []
     # Some 7-Zip builds deliberately refuse links used by icon packs. Never
     # disable those protections or publish a partial extraction.
-    for reader in archive_readers():
+    for reader in archive_readers(install):
         with tempfile.TemporaryDirectory(dir=dest) as work:
             try:
                 root = unpack_with(reader, archive, Path(work))

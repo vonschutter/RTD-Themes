@@ -1,4 +1,18 @@
-# Classic 95 icon source
+# Bundled icon themes
+
+The [standalone installer](../README.md#install-rtd-themes) checks the SHA-256 digest of every archive against [packs.json](../packs.json). It extracts the artwork without running any install scripts from the archives.
+
+| Family | Variants in **Customize** |
+| --- | --- |
+| Arc and Chicago95 | `Arc-icon-theme`, `Chicago95` |
+| Flatery | Dark, Black Dark, Indigo Dark and Teal Dark |
+| WhiteSur | Default, green, grey, nord, orange, pink, purple, red and yellow, each in light and dark |
+| Vimix | Default, Amethyst, Beryl, Black, Doder, Ruby and White, each in light and dark |
+| Windows | `Windows-10-Icons`, `Windows-11-Icons` |
+
+The installer links each theme from `/usr/share/icons` to its artwork under `/opt/rtd/theme-assets/icons`. If the name is already in use, look for the variant prefixed with `RTD-`. The [separate Studio source catalog](../archive/README.md) is available for per-user builds.
+
+## Classic 95 icon source
 
 [Chicago95-icons.7z](Chicago95-icons.7z) bundles the [Chicago95 icon theme by Grassmunk and contributors](https://github.com/grassmunk/Chicago95/tree/5da19b8b1e2a886ebf6628403023d5fac3acc3ee/Icons/Chicago95)
 at commit `5da19b8b1e2a886ebf6628403023d5fac3acc3ee`. The upstream README lists GPL-3.0+/MIT. The archive includes the upstream README, credits, GPLv3 text and a source note.
