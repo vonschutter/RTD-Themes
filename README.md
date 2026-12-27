@@ -22,6 +22,10 @@ Plasma users can add RTD Crisp and the two RTD Windows 11 variants with `./plus-
 
 The [pack catalog](packs.json) references the existing archives and wallpapers. New installations use bsdtar or GnomeAutoar to extract verified local assets under the current account. They do not execute archive installers. The legacy administrator options in [plus-themes.sh](plus-themes.sh), including `--all`, are for machine-wide provisioning and can run package installers. The [look-switcher command](modules/rtd-desktop-look-switcher.mod/README.md) remains an alias.
 
+## Terminal theme
+
+`./plus-themes.sh --terminal` (also `--term` or `--bash`) installs the bundled Nerd Fonts system-wide, refreshes Fontconfig and verifies SauceCodePro before running the Starship setup. This administrator operation also changes Bash startup files. Use `./plus-themes.sh --fonts` for fonts alone. Both require 7-Zip and Fontconfig.
+
 ## Development
 
 Keep Core and Desktop as sibling checkouts for dependency and extension integration. Run these checks from the Themes checkout:

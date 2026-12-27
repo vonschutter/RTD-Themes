@@ -43,7 +43,9 @@ RTD Plus! — local desktop themes
   --apply-pack ID [--only gtk icons cursor shell layout mode wallpaper]
   --undo-pack     Restore the previous Plus! appearance
   --install-plasma  Add the RTD Plasma packages for this user
-Administrator options: --gtk, --kde, --icons, --fonts, --bash, --wallpaper, --all
+Administrator options:
+  --terminal      Install Nerd Fonts and the Starship Bash theme (also --term, --bash)
+  --gtk, --kde, --icons, --fonts, --wallpaper, --all
 HELP
         exit 0 ;;
     --manager|--studio|--list-packs|--apply-pack|--undo-pack|--install-plasma)
@@ -132,7 +134,7 @@ theme::help ()
 	--kde          Install all KDE Plasma themes
 	--fonts        Install all additional fonts
 	--icons        Install all additional icon themes
-	--bash         Install bash terminal theme with starship
+	--terminal     Install Nerd Fonts and the Starship Bash theme (--term, --bash)
 	--all          Install everything
 	--help         Display this help message
 
@@ -163,6 +165,27 @@ theme::tmp_base ()
 }
 
 
+theme::install_nerd_fonts() {
+	local destination="$1"
+	# The archive wrapper runs ./install.sh (fails on noexec staging) and
+	# masks errors by refreshing /usr/share/fonts instead of the install path.
+	# Keep the vendor's default selection of regular-width Nerd Font families.
+	[[ -f patched-fonts/SourceCodePro/SauceCodeProNerdFont-Regular.ttf ]] &&
+		install -d -m 0755 "$destination" &&
+		find patched-fonts -type f -iname '*.[ot]tf' -name '*NerdFont*' \
+			! -name '*NerdFontMono*' ! -name '*NerdFontPropo*' \
+			-exec install -m 0644 -t "$destination" -- {} + &&
+		fc-cache -f "$destination" &&
+		fc-list -f '%{file}\n' 'SauceCodePro Nerd Font' |
+			grep -Fx "$destination/SauceCodeProNerdFont-Regular.ttf" >/dev/null
+}
+
+theme::install_terminal() {
+	# Starship's setup checks Fontconfig before selecting the terminal font.
+	theme::add_global --font || return 1
+	theme::add_global --bash
+}
+
 theme::add_global ()
 {
 	case "${1}" in
@@ -185,6 +208,10 @@ theme::add_global ()
 
 					readarray -t _archives < <(find . -name '*.7z' -o -name '*.7z.001')
 					write_status "Found ${#_archives[@]} archives in ${1/--/} folder"
+					if [[ "$1" == --font && ! -f oem-nerd-fonts-selection.7z && ! -f oem-nerd-fonts-selection.7z.001 ]]; then
+						write_error "The bundled Nerd Fonts archive is missing."
+						exit 1
+					fi
 
 					for arch in "${_archives[@]}"; do
 						local _archive_tmp
@@ -215,7 +242,12 @@ theme::add_global ()
 						# Enter and run the included installer
 						pushd "${_archive_tmp}/${dir_name}" >/dev/null || { write_error "A problem was encountered when attempting to access the directory ${_archive_tmp}/${dir_name}"; rm -rf "$_archive_tmp"; exit 1; }
 
-						if [[ "$1" == --icon && "$dir_name" == Chicago95-icons ]]; then
+						if [[ "$1" == --font && "$dir_name" == oem-nerd-fonts-selection ]]; then
+							theme::install_nerd_fonts /usr/local/share/fonts/NerdFonts || {
+								write_error "Failed to install Nerd Fonts or register SauceCodePro with Fontconfig."
+								exit 1
+							}
+						elif [[ "$1" == --icon && "$dir_name" == Chicago95-icons ]]; then
 							# This is a data-only pack; it deliberately has no installer.
 							install -d /usr/share/icons/Chicago95 &&
 								cp -R Chicago95/. /usr/share/icons/Chicago95/ || exit 1
@@ -667,8 +699,7 @@ main() {
 			theme::add_global --kde
 			theme::add_global --gtk
 			theme::add_global --icon
-			theme::add_global --font
-			theme::add_global --bash
+			theme::install_terminal
 		;;
 		--icons | --icon)
 			system::log_item "Installing icons only..."
@@ -679,8 +710,8 @@ main() {
 			theme::add_global --font
 		;;
 		--bash | --term | --terminal )
-			system::log_item "Installing bash theme only"
-			theme::add_global --bash
+			system::log_item "Installing Nerd Fonts and the Starship Bash theme"
+			theme::install_terminal
 		;;
 		--wallpaper | --backgrounds | --images )
 			system::log_item "Installing Wallpapers only"
@@ -695,27 +726,25 @@ main() {
 				system::log_item "Found plasmashell; installing kde themes, icons, fonts, bash theme, and wallpapers..."
 				theme::add_global --kde
 				theme::add_global --icon
-				theme::add_global --font
-				theme::add_global --bash
+				theme::install_terminal || return 1
 				theme::add_global --wallpaper
 			elif  pgrep -f "gnome-shell"; then
 				system::log_item "Found gnome-shell; installing gnome themes, icons, fonts, bash theme, and wallpapers..."
 				theme::add_global --gtk
 				theme::add_global --icon
-				theme::add_global --font
-				theme::add_global --bash
+				theme::install_terminal || return 1
 				theme::add_global --wallpaper
 			else
 				system::log_item "Neither plasma or gnome was found! Only installing Icons, wallpapers and fonts."
 				theme::add_global --icon
-				theme::add_global --font
+				theme::add_global --font || return 1
 				theme::add_global --wallpaper
 			fi
 		;;
 	esac
 }
 
-main "$*"
+main "$*" || exit $?
 
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 #::::::::::::::                                          ::::::::::::::::::::::
