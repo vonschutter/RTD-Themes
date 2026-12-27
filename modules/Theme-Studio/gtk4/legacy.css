@@ -1,0 +1,46 @@
+/* GTK 4 draws client-side borders on the window, not a decoration node. */
+window.csd, window.csd > decoration, window.csd > contents {
+  border-radius: 0;
+}
+window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.popup) {
+  border: 2px outset @theme_bg_color;
+  box-shadow: 0 0 0 1px @borders, 0 5px 12px rgba(0,0,0,.32);
+}
+window.background, .navigation-sidebar, .toolbar-view, .toolbarview, .card, .boxed-list {
+  color: @theme_fg_color;
+  background-color: @theme_bg_color;
+  border-radius: 0;
+}
+.view, textview text, entry, listview {
+  color: @theme_text_color;
+  background-color: @theme_base_color;
+}
+row:selected, selection, listview > row:selected {
+  color: @theme_selected_fg_color;
+  background-color: @theme_selected_bg_color;
+}
+headerbar, headerbar > windowhandle, headerbar > windowhandle > box {
+  border-radius: 0;
+  background-image: none;
+}
+entry:focus-within { outline-color: @theme_selected_bg_color; }
+check, radio { background: none; box-shadow: none; border: 0; }
+headerbar windowcontrols button,
+headerbar:not(.titlebar) windowcontrols button {
+  min-height: 0;
+  min-width: 0;
+  padding: 1px;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+headerbar windowcontrols button > image {
+  padding: 2px;
+  min-width: 16px;
+  min-height: 16px;
+  color: @theme_fg_color;
+  background: @theme_bg_color;
+  border: 2px outset @theme_bg_color;
+  border-radius: 0;
+}
+headerbar windowcontrols button:active > image { border-style: inset; }

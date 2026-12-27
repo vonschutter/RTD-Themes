@@ -61,6 +61,11 @@ fi
 set -euo pipefail
 
 readonly KEEP="__KEEP__"
+# App-grid launches lack a terminal. Bash may set TERM=dumb without exporting
+# it, leaving Core's tput subprocesses with no TERM at all.
+export TERM="${TERM:-dumb}"
+if [[ ! -t 1 ]]; then export TERMUITXT=nocolor; fi
+
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 readonly SCRIPT_PATH SCRIPT_DIR
@@ -262,58 +267,6 @@ ensure_dialog_backend() {
 	return 1
 }
 
-setting_is_writable() {
-	gsettings writable "$1" "$2" 2>/dev/null | grep -Fxq true
-}
-
-enable_extension_uuid() {
-	local uuid="$1"
-
-	command -v gnome-extensions >/dev/null 2>&1 &&
-		gnome-extensions enable "$uuid" >/dev/null 2>&1 &&
-		return 0
-	command -v busctl >/dev/null 2>&1 &&
-		busctl --user call org.gnome.Shell /org/gnome/Shell org.gnome.Shell.Extensions EnableExtension s "$uuid" >/dev/null 2>&1 &&
-		return 0
-	return 1
-}
-
-find_extension_installer() {
-	local candidate
-	for candidate in \
-		"${SCRIPT_DIR}/../gnome-shell-extension-installer.mod/rtd-gnome-shell-extension-installer" \
-		"${SCRIPT_DIR}/../../../RTD-Desktop-Admin-Tools/modules/gnome-shell-extension-installer.mod/rtd-gnome-shell-extension-installer" \
-		"/opt/rtd/modules/gnome-shell-extension-installer.mod/rtd-gnome-shell-extension-installer"; do
-		[[ -r "$candidate" ]] && { printf '%s\n' "$candidate"; return 0; }
-	done
-	command -v rtd-gnome-shell-extension-installer 2>/dev/null
-}
-
-ensure_user_theme_extension() {
-	local uuid="user-theme@gnome-shell-extensions.gcampax.github.com"
-	local installer
-
-	gsettings set org.gnome.shell disable-user-extensions false >/dev/null 2>&1 || true
-	if command -v gnome-extensions >/dev/null 2>&1 &&
-		gnome-extensions list 2>/dev/null | grep -Fxq "$uuid"; then
-		enable_extension_uuid "$uuid" || warn "The GNOME User Themes extension is installed but could not be enabled."
-		return 0
-	fi
-
-	installer="$(find_extension_installer)" || {
-		warn "Could not find the RTD GNOME extension installer."
-		return 1
-	}
-	info "Installing the GNOME User Themes extension."
-	rtd::bootstrap_library "_rtd_library" &&
-		software::check_native_package_dependency curl unzip >/dev/null 2>&1 || true
-	bash "$installer" 19 --yes >/dev/null 2>&1 || {
-		warn "Unable to install the GNOME User Themes extension."
-		return 1
-	}
-	enable_extension_uuid "$uuid" || warn "Log out and back in if the new GNOME User Themes extension is not active yet."
-}
-
 find_component_names() {
 	local component="$1"
 	local -a roots=()
@@ -443,45 +396,8 @@ run_dialog_fallback() {
 	dialog_info "$backend" "RTD GNOME Theme Manager" "Your GNOME appearance settings have been updated."
 }
 
-set_setting() {
-	local schema="$1" key="$2" value="$3" description="$4"
-
-	[[ "$value" == "$KEEP" ]] && return 0
-	if setting_is_writable "$schema" "$key"; then
-		gsettings set "$schema" "$key" "$value" || warn "Failed to set ${description}."
-	else
-		warn "${description} is not available in this GNOME session."
-	fi
-}
-
 apply_theme() {
-	local gtk_theme="$1" shell_theme="$2" icon_theme="$3" cursor_theme="$4"
-	local color_scheme="$5" wallpaper="$6"
-
-	require gsettings
-
-	set_setting org.gnome.desktop.interface gtk-theme "$gtk_theme" "GTK theme"
-	set_setting org.gnome.desktop.interface icon-theme "$icon_theme" "icon theme"
-	set_setting org.gnome.desktop.interface cursor-theme "$cursor_theme" "cursor theme"
-	set_setting org.gnome.desktop.interface color-scheme "$color_scheme" "color scheme"
-
-	if [[ "$shell_theme" != "$KEEP" ]]; then
-		ensure_user_theme_extension || true
-		if setting_is_writable org.gnome.shell.extensions.user-theme name; then
-			gsettings set org.gnome.shell.extensions.user-theme name "$shell_theme" ||
-				warn "Failed to set GNOME Shell theme."
-		else
-			warn "GNOME User Themes is not active yet. Log out and back in, then apply the Shell theme again."
-		fi
-	fi
-
-	if [[ "$wallpaper" != "$KEEP" && -f "$wallpaper" ]]; then
-		local uri
-		uri="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().as_uri())' "$wallpaper" 2>/dev/null ||
-			printf 'file://%s' "$wallpaper")"
-		set_setting org.gnome.desktop.background picture-uri "$uri" "wallpaper"
-		set_setting org.gnome.desktop.background picture-uri-dark "$uri" "dark wallpaper"
-	fi
+	python3 "$PACKS" --apply "$@"
 }
 
 require_profile_functions() {
@@ -491,8 +407,9 @@ require_profile_functions() {
 }
 
 apply_desktop_profile() {
-	local profile="$1" keyboard_language
+	local profile="$1"
 
+	(( EUID != 0 )) || die "Run desktop profiles as your logged-in user, without sudo."
 	require gsettings
 	require_profile_functions
 
@@ -501,6 +418,29 @@ apply_desktop_profile() {
 		die "RTD desktop profiles require a GNOME desktop session."
 	fi
 
+	local previous="" schemas
+	if [[ "$profile" == distro-reset ]]; then
+		run_profile_settings "$profile"
+	else
+		previous="$(gsettings get org.gnome.shell enabled-extensions)"
+		schemas="$(python3 "$PACKS" --profile-schemas "$profile")" || return 1
+		if [[ -n "$schemas" ]]; then
+			export GSETTINGS_SCHEMA_DIR="${schemas}${GSETTINGS_SCHEMA_DIR:+:${GSETTINGS_SCHEMA_DIR}}"
+		fi
+		# Older Core deletes the entire GTK4 configuration directory and writes
+		# settings.ini. Defer that part to Plus! instead, preserving user files.
+		gnome::_reset_ui_theme_settings() { :; }
+		gnome::_apply_gtk4_theme() { :; }
+		# Optional legacy tweaks (e.g. GNOME Terminal keys) may be unavailable.
+		run_profile_settings "$profile" || warn "Some legacy profile settings were unavailable."
+	fi
+	python3 "$PACKS" --finish-profile "$profile" "$previous" || return 1
+	command -v notify-send >/dev/null 2>&1 &&
+		notify-send --urgency=low "RTD desktop profile applied" "$profile" || true
+}
+
+run_profile_settings() {
+	local profile="$1" keyboard_language
 	case "$profile" in
 		win10-dark)
 			gnome::set_ui_win10_tweaks_for_user Dark
@@ -538,9 +478,6 @@ apply_desktop_profile() {
 			die "Unknown RTD desktop profile: $profile"
 			;;
 	esac
-
-	command -v notify-send >/dev/null 2>&1 &&
-		notify-send --urgency=low "RTD desktop profile applied" "$profile" || true
 }
 
 show_help() {
@@ -550,7 +487,7 @@ Usage:
   $(basename "$0") [--yad | --zenity]
   $(basename "$0") --apply GTK SHELL ICONS CURSOR COLOR_SCHEME WALLPAPER
   $(basename "$0") --list-packs
-  $(basename "$0") --apply-pack ID [--only gtk icons cursor shell mode wallpaper]
+  $(basename "$0") --apply-pack ID [--only gtk icons cursor shell layout mode wallpaper]
   $(basename "$0") --undo-pack
   $(basename "$0") --install-plasma
   $(basename "$0") --apply-profile PROFILE

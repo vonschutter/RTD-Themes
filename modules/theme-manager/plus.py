@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE.parent / "Theme-Studio"))
 from studio import Studio, StudioError, atomic_json, read_json
 
 FIELDS = {"gtk": "Applications", "icons": "Icons", "cursor": "Pointer",
-          "shell": "Shell", "mode": "Color mode", "wallpaper": "Wallpaper"}
+          "shell": "Shell", "layout": "Layout", "mode": "Color mode", "wallpaper": "Wallpaper"}
 
 
 def extract(archive, expected, dest):
@@ -113,11 +113,15 @@ class Library:
         inventory = self.engine.installed()
         # A saved look can also reference components provided by a bundled pack.
         for kind, folder, marker in (("gtk", "themes", "gtk-3.0/gtk.css"),
+                                      ("shell", "themes", "gnome-shell/gnome-shell.css"),
                                       ("icons", "icons", "index.theme")):
             name = values.get(kind)
-            if not name or name in inventory[kind] or name not in self.catalog[kind]:
+            catalog = self.catalog["gtk" if kind == "shell" else kind]
+            if not name or name in inventory[kind] or name not in catalog:
                 continue
-            filename, member = self.catalog[kind][name]
+            if kind == "shell" and name == values.get("gtk"):
+                continue  # Both components are in the same deployed directory.
+            filename, member = catalog[name]
             self.engine.data.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=self.engine.data) as tmp:
                 source = self.unpack(filename, Path(tmp)) / member
@@ -143,9 +147,45 @@ class Library:
         return "Installed RTD Plasma themes for this account. Choose a look in Global Theme."
 
 
+def profile_extensions(engine, profile, previous=None):
+    """Prepare schema search paths before Core; restore unrelated UUIDs afterwards."""
+    import gnome_extensions as extensions
+    from gi.repository import GLib
+
+    if profile == "distro-reset":
+        engine.clear_gtk4()
+        return
+    engine.safe(engine.data / "gnome-shell/extensions")
+    requested = extensions.profile_dependencies(engine.data, profile)
+    if previous is None:
+        # Core configures both schemas, even when only one layout will be active.
+        paths = extensions.ensure(engine.data, dict.fromkeys([*requested, extensions.PANEL, extensions.DOCK]))
+        print(os.pathsep.join(str(p / "schemas") for p in paths.values() if (p / "schemas/gschemas.compiled").is_file()))
+        return
+    enabled = GLib.Variant.parse(None, previous, None, None).unpack()
+    for change in extensions.activation(engine.settings, requested, enabled):
+        engine.settings.set(*change)
+    notice = extensions.status(requested)
+    if notice:
+        print(notice, file=sys.stderr)
+    interface = engine.settings.setting("org.gnome.desktop.interface")
+    gtk, icons = interface.get_string("gtk-theme"), interface.get_string("icon-theme")
+    inventory = engine.installed()
+    if gtk not in inventory["gtk"]:
+        raise StudioError(f"Profile application theme is missing: {gtk}")
+    if icons not in inventory["icons"]:
+        raise StudioError(f"Profile icon theme is missing: {icons}")
+    # Core controls the desktop profile; use the same CSS and icon handling as Plus!
+    engine.state = engine.state.with_name("rtd-desktop-profiles")
+    print(engine.apply(gtk=gtk, icons=icons))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Local RTD Plus themes")
     action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--profile-schemas", help=argparse.SUPPRESS)
+    action.add_argument("--finish-profile", nargs=2, help=argparse.SUPPRESS)
+    action.add_argument("--apply", nargs=6, metavar=("GTK", "SHELL", "ICONS", "CURSOR", "COLOR", "WALLPAPER"))
     action.add_argument("--list-packs", action="store_true")
     action.add_argument("--apply-pack", metavar="ID")
     action.add_argument("--undo-pack", action="store_true")
@@ -160,6 +200,16 @@ def main():
     if args.list_packs:
         for key, pack in library.packs():
             print(f"{key}\t{pack['name']}")
+    elif args.profile_schemas:
+        profile_extensions(library.engine, args.profile_schemas)
+    elif args.finish_profile:
+        profile_extensions(library.engine, *args.finish_profile)
+    elif args.apply:
+        values = {k: v for k, v in zip(("gtk", "shell", "icons", "cursor", "mode", "wallpaper"), args.apply)
+                  if v != "__KEEP__"}
+        if "mode" in values:
+            values["mode"] = {"default": "light", "prefer-dark": "dark"}.get(values["mode"], values["mode"])
+        print(library.engine.apply(**values))
     elif args.install_plasma:
         print(library.install_plasma())
     elif args.undo_pack:

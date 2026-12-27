@@ -8,6 +8,11 @@ fi
 
 set -uo pipefail
 
+# App-grid launches lack a terminal. Bash may set TERM=dumb without exporting
+# it, leaving Core's tput subprocesses with no TERM at all.
+export TERM="${TERM:-dumb}"
+if [[ ! -t 1 ]]; then export TERMUITXT=nocolor; fi
+
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 readonly SCRIPT_PATH SCRIPT_DIR

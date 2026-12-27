@@ -22,7 +22,7 @@ Public sources reviewed on 2026-10-22. This is an independent RTD implementation
 | More than 1,000 variants | Supported family-specific build profiles and real installed-variant enumeration; the paid catalog's exact count is not reproduced or claimed |
 | Light/dark, colors, compact, solid, scaling | Installed variants plus allowlisted upstream build profiles; WhiteSur high-definition assets and scalable icon families |
 | Shell themes | Installed Shell discovery and explicit User Themes extension checks |
-| GTK4/Libadwaita | Opt-in CSS imports with original-file preservation, transactional rollback and reset |
+| GTK4/Libadwaita | Automatic CSS imports when available with original-file preservation, transactional rollback and reset |
 | Visual discovery | Wallpaper/palette cards, family search, upstream preview links, installed-variant selectors |
 | Local and reversible | User directories only, isolated source builds, settings preflight, snapshot/undo/recovery |
 | Removal | Managed-family ownership manifest and active-use protection |

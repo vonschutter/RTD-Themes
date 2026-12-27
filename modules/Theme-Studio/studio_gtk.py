@@ -190,7 +190,7 @@ def create_application(studio):
             label = Gtk.Label(label='Mix installed variants. Blank selections preserve the current setting.', xalign=0, wrap=True)
             box.append(label)
             self.selectors = {}
-            for kind, title in [('gtk', 'Applications / GTK3'), ('shell', 'GNOME Shell'),
+            for kind, title in [('gtk', 'Applications / GTK'), ('shell', 'GNOME Shell'),
                                 ('icons', 'Icon pack'), ('cursor', 'Cursor'), ('mode', 'Appearance'), ('accent', 'Accent')]:
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
                 row.append(Gtk.Label(label=title, xalign=0, hexpand=True))
@@ -206,7 +206,8 @@ def create_application(studio):
             choose.connect('clicked', self.choose_wallpaper)
             wallpaper_row.append(choose)
             box.append(wallpaper_row)
-            self.gtk4 = Gtk.CheckButton(label='Also apply this theme’s GTK4 / Libadwaita CSS (backs up existing configuration)')
+            self.gtk4 = Gtk.CheckButton(label='Apply GTK4 / Libadwaita CSS when available (backs up existing styles)')
+            self.gtk4.set_active(True)
             box.append(self.gtk4)
             box.append(Gtk.Label(label='GTK4 overrides affect compatible native apps. Sandboxed apps may keep their own appearance. '
                                        'Shell themes need the User Themes extension; native accents require GNOME 47+.',
@@ -246,7 +247,7 @@ def create_application(studio):
                     values[kind] = '' if kind == 'shell' and value == 'GNOME default' else value
             if self.wallpaper.get_text().strip():
                 values['wallpaper'] = self.wallpaper.get_text().strip()
-            values['gtk4'] = self.gtk4.get_active()
+            values['gtk4'] = None if self.gtk4.get_active() else False
             self.perform(lambda: studio.apply(**values))
 
         def manage(self):

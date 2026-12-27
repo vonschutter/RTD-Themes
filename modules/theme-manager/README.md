@@ -6,13 +6,16 @@
 
 ## Plus! Themes
 
-Open **RTD Theme Manager** as the logged-in user. On GNOME, choose Classic 95, Warp Station, Solaris, Luna Blue or Midnight. The preview shows the wallpaper; checkboxes select the application theme, icons, color mode and wallpaper independently. Unchecked settings are left alone. Selecting a look does not change anything until you apply it.
+Open **RTD Theme Manager** as the logged-in user. On GNOME, choose Classic 95, Warp Station, Solaris, Luna Blue or Midnight. The preview shows the wallpaper; checkboxes select the application theme, icons, Shell, layout, color mode and wallpaper independently. Unchecked settings are left alone. Selecting a look does not change anything until you apply it.
 
 ![Plus! gallery](Media_files/main-window.png)
 
-- **Apply selected parts** installs missing bundled GTK and icon assets under the user data directory. Existing installations are reused. It never runs the archive’s installer scripts or resets your desktop layout.
+- **Apply selected parts** installs missing bundled GTK and icon assets under the user data directory. Existing installations are reused. It never runs the archive’s installer scripts.
+- **Applications** sets the GTK theme and window theme and applies available GTK 4 CSS. All five packs include GTK 4 support, including an RTD companion stylesheet for Luna Blue. Restart open applications. GNOME draws most borders inside the application; apps with custom decorations and sandboxed apps may not follow these styles.
+- **Icons** checks named application shortcuts and fills missing icons under the user’s `icons/hicolor` fallback without overwriting existing files. Classic 95 uses the bundled [Chicago95 theme](../../icon/README.md).
+- **Shell** uses User Themes. **Layout** selects Dash to Panel for the Windows looks and Dash to Dock for Warp Station and Solaris. It disables competing docks while preserving unrelated extensions. If a compatible extension is missing, RTD downloads it from extensions.gnome.org, verifies its UUID and Shell version and installs it under the user’s XDG data directory. Incompatible local copies are retained in `rtd-extension-backup-*` there. If Shell has not discovered a new extension, log out and back in once. For offline use without those extensions, uncheck both parts or use `--only gtk icons mode wallpaper`.
 - **Individual Elements → Save as Plus! theme** writes a named combination under `$XDG_DATA_HOME/rtd-theme-manager/packs` (normally `~/.local/share/rtd-theme-manager/packs`). Keep any personal wallpaper and installed themes available. The gallery reads those files on launch.
-- **Undo last theme** restores the last Plus! settings, or recovers an interrupted change. It does not remove extracted assets. Manager and Studio keep separate history. Undo does not cover the older Desktop Profiles or changes made by another application.
+- **Undo last theme** restores the last Plus! settings, or recovers an interrupted change. This includes the prior CSS and extension settings. It does not uninstall assets, fallback icons or extensions. Manager and Studio keep separate history. Undo does not cover the older Desktop Profiles or changes made by another application.
 - **Open Theme Studio** starts the independent [online catalog and mixer](../Theme-Studio/README.md). Installed user themes are available in Manager’s selectors after reopening.
 - **KDE Plasma** offers to add bundled RTD Global Themes before opening the native settings panel. To install directly use `rtd-theme-manager --install-plasma`.
 
@@ -32,8 +35,8 @@ rtd-theme-manager --undo-pack
 
 ## Requirements
 
-- A graphical desktop session, Python 3.10+ and PyGObject. Extracting archives requires bsdtar (libarchive-tools on Ubuntu/Debian) or the GnomeAutoar introspection bindings. The Plus! gallery uses local GTK 3 themes, not GTK 4 CSS overrides.
-- GNOME: `gsettings`, Python GTK bindings, and themes installed under `~/.themes`, `~/.local/share/themes` or `/usr/share/themes`.
+- A graphical desktop session, Python 3.10+ and PyGObject. Extracting archives requires bsdtar (libarchive-tools on Ubuntu/Debian) or the GnomeAutoar introspection bindings. The GTK 3 gallery uses the same appearance backend as Theme Studio.
+- GNOME: `gsettings`, `gnome-shell`, `gnome-extensions`, `glib-compile-schemas`, Python GTK bindings, and themes installed under `~/.themes`, `~/.local/share/themes` or `/usr/share/themes`.
 - KDE Plasma: `kcmshell6`, `kcmshell5`, or `systemsettings` for the native Global Theme module.
 
 The launcher uses the polished Python GTK interface when possible. If its GTK

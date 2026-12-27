@@ -40,7 +40,7 @@ RTD Plus! — local desktop themes
   --manager       Open Theme Manager (default for desktop users)
   --studio        Open the separate Theme Studio
   --list-packs    List local theme IDs
-  --apply-pack ID [--only gtk icons cursor shell mode wallpaper]
+  --apply-pack ID [--only gtk icons cursor shell layout mode wallpaper]
   --undo-pack     Restore the previous Plus! appearance
   --install-plasma  Add the RTD Plasma packages for this user
 Administrator options: --gtk, --kde, --icons, --fonts, --bash, --wallpaper, --all
@@ -215,7 +215,11 @@ theme::add_global ()
 						# Enter and run the included installer
 						pushd "${_archive_tmp}/${dir_name}" >/dev/null || { write_error "A problem was encountered when attempting to access the directory ${_archive_tmp}/${dir_name}"; rm -rf "$_archive_tmp"; exit 1; }
 
-						if [[ -f ./run.sh ]]; then
+						if [[ "$1" == --icon && "$dir_name" == Chicago95-icons ]]; then
+							# This is a data-only pack; it deliberately has no installer.
+							install -d /usr/share/icons/Chicago95 &&
+								cp -R Chicago95/. /usr/share/icons/Chicago95/ || exit 1
+						elif [[ -f ./run.sh ]]; then
 							write_status "Installing package contents: ${dir_name}"
 							bash ./run.sh || { write_error "An error occurred while trying to run the run.sh"; popd >/dev/null; rm -rf "$_archive_tmp"; exit 1; }
 						elif [[ -f ./install.sh ]]; then

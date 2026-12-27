@@ -1,0 +1,49 @@
+/* GTK 4 companion for the GTK 3-only Luna pack. */
+@define-color theme_bg_color #ece9d8;
+@define-color theme_fg_color #141414;
+@define-color theme_base_color #ffffff;
+@define-color theme_text_color #141414;
+@define-color theme_selected_bg_color #316ac5;
+@define-color theme_selected_fg_color #ffffff;
+@define-color borders #003c9d;
+window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.popup) {
+  border: 3px solid #0054e3;
+  border-radius: 8px 8px 0 0;
+}
+window headerbar {
+  color: white;
+  background: linear-gradient(#3988ff, #005ce6 18%, #0965f0 82%, #003caa);
+  padding: 3px;
+  min-height: 28px;
+}
+window headerbar:backdrop { background: #779ee5; }
+button:not(.flat):not(.titlebutton), entry {
+  border-radius: 3px;
+  border: 1px solid #7f9db9;
+  padding: 4px 8px;
+}
+button:not(.flat):not(.titlebutton) {
+  color: #141414;
+  background: linear-gradient(white, #e1dfd0);
+  border-color: #003c74;
+}
+button:not(.flat):not(.titlebutton):hover { box-shadow: inset 0 0 0 2px #ffc73c; }
+button:not(.flat):not(.titlebutton):active, button:not(.flat):not(.titlebutton):checked { background: #d3d0c4; }
+check, radio {
+  background: white;
+  color: #178631;
+  border: 1px solid #40628a;
+}
+check { border-radius: 2px; }
+window headerbar windowcontrols button:not(.flat) {
+  padding: 1px;
+  background: none;
+  border: none;
+}
+headerbar windowcontrols button > image {
+  color: white;
+  background: #2775e9;
+  border: 1px solid white;
+  border-radius: 3px;
+}
+headerbar windowcontrols button.close > image { background: #d53410; }

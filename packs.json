@@ -5,7 +5,8 @@
     "icon/Flatery-icon-themes.7z": "cf79c9fc677dd224bc2791921e613d4bf73e0f1384e1dbbd256d65992cae82c1",
     "icon/Windows-10-icons.7z": "c4c2cfff89a98d8bdf6cd01535471fde780897033d7dd8e4c6c8d3e2830f03bb",
     "kde/RTD-Crisp-KDE-Theme.7z": "f8c425f3373bf35a404755d896085858634b27cb3877de9a383d8848013035c3",
-    "kde/RTD-Windows-11-KDE-Theme.7z": "90bd34587f4fd5fe5a28b1e48a5f951603b84a1aa718d10567ee3be0f271a34d"
+    "kde/RTD-Windows-11-KDE-Theme.7z": "90bd34587f4fd5fe5a28b1e48a5f951603b84a1aa718d10567ee3be0f271a34d",
+    "icon/Chicago95-icons.7z": "3531e401a3d6d023efe98a66412aab7ca3789611b2915f62f40186e748a32ebf"
   },
   "gtk": {
     "Windows-95": [
@@ -41,6 +42,10 @@
     "Windows-10-Icons": [
       "icon/Windows-10-icons.7z",
       "Windows-10-Icons"
+    ],
+    "Chicago95": [
+      "icon/Chicago95-icons.7z",
+      "Chicago95"
     ]
   },
   "plasma": [
@@ -51,37 +56,47 @@
     "classic-95": {
       "name": "Classic 95",
       "gtk": "Windows-95",
-      "icons": "Arc-icon-theme",
+      "icons": "Chicago95",
       "mode": "light",
-      "wallpaper": "RTD_Wallpapers_HQ_Public_Domain_020.jpg"
+      "wallpaper": "RTD_Wallpapers_HQ_Public_Domain_020.jpg",
+      "shell": "Windows-95",
+      "layout": "panel"
     },
     "warp-station": {
       "name": "Warp Station",
       "gtk": "OS-2-Warp-4",
       "icons": "Arc-icon-theme",
       "mode": "light",
-      "wallpaper": "RTD_Wallpaper_Steampunk_Train.jpg"
+      "wallpaper": "RTD_Wallpaper_Steampunk_Train.jpg",
+      "shell": "OS-2-Warp-4",
+      "layout": "dock"
     },
     "solaris": {
       "name": "Solaris",
       "gtk": "Solaris-9",
       "icons": "Arc-icon-theme",
       "mode": "light",
-      "wallpaper": "RTD_Wallpaper_HQ_Nano_2.png"
+      "wallpaper": "RTD_Wallpaper_HQ_Nano_2.png",
+      "shell": "Solaris-9",
+      "layout": "dock"
     },
     "luna-blue": {
       "name": "Luna Blue",
       "gtk": "Windows XP Luna",
       "icons": "Windows-10-Icons",
       "mode": "light",
-      "wallpaper": "Redmond.png"
+      "wallpaper": "Redmond.png",
+      "shell": "Windows XP Luna",
+      "layout": "panel"
     },
     "midnight": {
       "name": "Midnight",
       "gtk": "Windows-10-Dark",
       "icons": "Flatery-Dark",
       "mode": "dark",
-      "wallpaper": "MojaveNight.jpg"
+      "wallpaper": "MojaveNight.jpg",
+      "shell": "Windows-10-Dark",
+      "layout": "panel"
     }
   }
 }

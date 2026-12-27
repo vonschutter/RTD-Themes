@@ -46,7 +46,9 @@ try:
     import gi
 
     gi.require_version("Gtk", "3.0")
-    from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
+    gi.require_version("GdkPixbuf", "2.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 except (ImportError, ValueError) as error:
     raise SystemExit(
         "RTD Theme Manager requires GTK 3 Python bindings (python3-gi): "
@@ -194,6 +196,7 @@ def scaled_image(path, width, height):
 class ThemeManager(Gtk.Window):
     def __init__(self):
         super().__init__(title="RTD GNOME Theme Manager")
+        self.set_icon_from_file(str(APP_DIR / "Media_files/rtd-theme-manager.svg"))
         self.set_default_size(920, 720)
         self.set_position(Gtk.WindowPosition.CENTER)
         self.set_border_width(0)
@@ -220,7 +223,9 @@ class ThemeManager(Gtk.Window):
         )
 
         self.current_gtk = get_setting("org.gnome.desktop.interface", "gtk-theme")
-        self.current_shell = get_setting("org.gnome.shell.extensions.user-theme", "name")
+        settings = plus.Studio().settings
+        schema = "org.gnome.shell.extensions.user-theme"
+        self.current_shell = settings.setting(schema).get_string("name") if settings.has(schema, "name") else ""
         self.current_icons = get_setting("org.gnome.desktop.interface", "icon-theme")
         self.current_cursor = get_setting("org.gnome.desktop.interface", "cursor-theme")
         self.current_color = get_setting("org.gnome.desktop.interface", "color-scheme", "default")
@@ -287,7 +292,7 @@ class ThemeManager(Gtk.Window):
     def build_gallery(self):
         page, body = self.page(
             "Choose a desktop theme",
-            "Select the parts to apply. Bundled themes are installed locally for your account.",
+            "Applications include GTK 4 styles. Shell and Layout download missing GNOME extensions for your account.",
         )
         area = Gtk.Box(spacing=22)
         body.pack_start(area, True, True, 0)
@@ -379,7 +384,7 @@ class ThemeManager(Gtk.Window):
             except GLib.Error:
                 self.preview.set_from_icon_name("image-missing", Gtk.IconSize.DIALOG)
         else:
-            self.preview.set_from_icon_name("preferences-desktop-theme", Gtk.IconSize.DIALOG)
+            self.preview.set_from_file(str(APP_DIR / "Media_files/rtd-theme-manager.svg"))
         for child in self.components.get_children():
             self.components.remove(child)
         self.parts = {}
@@ -387,6 +392,8 @@ class ThemeManager(Gtk.Window):
             if key not in row.pack:
                 continue
             value = row.pack[key]
+            if key == "layout":
+                value = "Dash to " + value.title()
             if key == "wallpaper":
                 value = Path(value).stem.replace("RTD_Wallpapers_HQ_Public_Domain_", "Landscape ").replace("RTD_Wallpaper_", "").replace("_", " ")
             check = Gtk.CheckButton(label=f"{title}: {value}")
@@ -409,6 +416,10 @@ class ThemeManager(Gtk.Window):
                 self.message("Nothing selected", "Choose at least one part of a theme.", Gtk.MessageType.WARNING)
                 return
             args = ["--apply-pack", row.key, "--only", *selected]
+        self.run_backend(args)
+
+    def run_backend(self, args, profile=None):
+        # A first application can download several Shell extensions.
         try:
             job = Gio.Subprocess.new([str(BACKEND), *args],
                                      Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE)
@@ -417,9 +428,11 @@ class ThemeManager(Gtk.Window):
             return
         self.notebook.set_sensitive(False)
         self.busy.start()
-        job.communicate_utf8_async(None, None, self.pack_finished)
+        self.get_window().set_cursor(Gdk.Cursor.new_for_display(self.get_display(), Gdk.CursorType.WATCH))
+        job.communicate_utf8_async(None, None, self.apply_finished, profile)
 
-    def pack_finished(self, job, result):
+    def apply_finished(self, job, result, profile):
+        self.get_window().set_cursor(None)
         self.busy.stop()
         self.notebook.set_sensitive(True)
         try:
@@ -441,7 +454,8 @@ class ThemeManager(Gtk.Window):
                 widget.append_text(item)
             widget.set_active(values.index(active) if active in values else -1)
         if job.get_successful():
-            self.message("Plus! Themes", output.strip(), Gtk.MessageType.INFO)
+            detail = f"{profile} has been applied." if profile else output.strip()
+            self.message("RTD Theme Manager", error.strip() or detail, Gtk.MessageType.INFO)
         else:
             self.message("Theme operation failed", error.strip(), Gtk.MessageType.ERROR)
 
@@ -691,17 +705,7 @@ class ThemeManager(Gtk.Window):
         )
 
     def apply(self, *values):
-        result = subprocess.run(
-            [str(BACKEND), "--apply", *values],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            universal_newlines=True,
-        )
-        if result.returncode == 0:
-            detail = result.stderr.strip() or "Your GNOME appearance settings have been updated."
-            self.message("Theme applied", detail, Gtk.MessageType.INFO)
-        else:
-            self.message("Could not apply theme", result.stderr.strip() or "The theme update failed.", Gtk.MessageType.ERROR)
+        self.run_backend(["--apply", *values])
 
     def select_profile(self, _listbox, row):
         if row is None:
@@ -722,17 +726,7 @@ class ThemeManager(Gtk.Window):
             self.message("No profile selected", "Select an RTD desktop profile first.", Gtk.MessageType.WARNING)
             return
         profile = row.profile
-        result = subprocess.run(
-            [str(BACKEND), "--apply-profile", profile["id"]],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            universal_newlines=True,
-        )
-        if result.returncode == 0:
-            detail = result.stderr.strip() or f"{profile['name']} has been applied."
-            self.message("Profile applied", detail, Gtk.MessageType.INFO)
-        else:
-            self.message("Could not apply profile", result.stderr.strip() or "The profile update failed.", Gtk.MessageType.ERROR)
+        self.run_backend(["--apply-profile", profile["id"]], profile["name"])
 
     def message(self, title, detail, kind):
         dialog = Gtk.MessageDialog(

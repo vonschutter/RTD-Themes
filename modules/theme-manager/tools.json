@@ -2,7 +2,7 @@
   "rtd-theme-manager": {
     "name": "RTD Theme Manager",
     "args": [],
-    "icon": "preferences-desktop-theme",
+    "icon": "/opt/rtd/modules/theme-manager/Media_files/rtd-theme-manager.svg",
     "only": "GNOME;KDE;",
     "requires": "theme-manager-gtk.py"
   }

@@ -6,7 +6,7 @@
 
 ## Try a theme
 
-On GNOME, open **Plus! Themes**, select a wallpaper preview, check the parts you want and click **Apply selected parts**. Use **Individual Elements → Save as Plus! theme** to keep a personal combination, or **Undo last theme** to restore the previous Plus! settings. Application themes here target GTK 3; some modern applications use their own styling.
+On GNOME, open **Plus! Themes**, select a wallpaper preview, check the parts you want and click **Apply selected parts**. Use **Individual Elements → Save as Plus! theme** to keep a personal combination, or **Undo last theme** to restore the previous Plus! settings. Applications include GTK 3 and available GTK 4 styles, including client-drawn window borders. Restart open apps after applying. Classic 95 includes [Chicago95 icons](icon/README.md). **Shell** and **Layout** install missing GNOME extensions for your account; leave both unchecked for an offline change without extension setup.
 
 From a checkout, the same choices are available without a system-wide theme install:
 

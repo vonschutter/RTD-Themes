@@ -23,8 +23,7 @@ HERE = Path(__file__).resolve().parent
 INTERFACE = 'org.gnome.desktop.interface'
 BACKGROUND = 'org.gnome.desktop.background'
 SHELL = 'org.gnome.shell.extensions.user-theme'
-GNOME_SHELL = 'org.gnome.shell'
-USER_THEME_UUID = 'user-theme@gnome-shell-extensions.gcampax.github.com'
+WM = 'org.gnome.desktop.wm.preferences'
 ACCENTS = ('blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'slate')
 COLORS = ('#3584e4', '#2190a4', '#3a944a', '#c88800', '#ed5b00', '#e62d42', '#d56199', '#9141ac', '#6f8396')
 
@@ -217,10 +216,20 @@ class Settings:
         self.Gio, self.GLib = Gio, GLib
         self.source = Gio.SettingsSchemaSource.get_default()
         self.cache = {}
-        # User-installed extensions often ship schemas outside the global search path.
-        extension = Path.home() / '.local/share/gnome-shell/extensions/user-theme@gnome-shell-extensions.gcampax.github.com/schemas'
-        if (extension / 'gschemas.compiled').exists():
-            self.source = Gio.SettingsSchemaSource.new_from_directory(str(extension), self.source, False)
+        self.load_shell_schema()
+
+    def load_shell_schema(self):
+        from gnome_extensions import USER_THEMES, roots
+        data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
+        for root in roots(data):
+            extension = root / USER_THEMES
+            if (extension / 'metadata.json').is_file():
+                schemas = extension / 'schemas'
+                if (schemas / 'gschemas.compiled').is_file():
+                    self.source = self.Gio.SettingsSchemaSource.new_from_directory(
+                        str(schemas), self.Gio.SettingsSchemaSource.get_default(), False)
+                    self.cache.pop(SHELL, None)
+                break
 
     def setting(self, schema):
         if schema not in self.cache:
@@ -262,36 +271,6 @@ class Settings:
 
     def default(self, schema, key):
         return self.setting(schema).get_default_value(key).print_(True)
-
-    def get_boolean(self, schema, key):
-        if not self.has(schema, key):
-            raise StudioError(f'Setting is unavailable: {schema} / {key}')
-        return self.setting(schema).get_boolean(key)
-
-    def set_boolean(self, schema, key, value):
-        settings = self.setting(schema)
-        if not self.has(schema, key) or not settings.is_writable(key):
-            raise StudioError(f'Setting is unavailable or locked: {schema} / {key}')
-        if not settings.set_boolean(key, value):
-            raise StudioError(f'Could not write {schema} / {key}')
-        self.Gio.Settings.sync()
-        if settings.get_boolean(key) != value:
-            raise StudioError(f'GNOME did not persist {key}; check the session D-Bus connection.')
-
-    def get_strv(self, schema, key):
-        if not self.has(schema, key):
-            raise StudioError(f'Setting is unavailable: {schema} / {key}')
-        return list(self.setting(schema).get_strv(key))
-
-    def set_strv(self, schema, key, values):
-        settings = self.setting(schema)
-        if not self.has(schema, key) or not settings.is_writable(key):
-            raise StudioError(f'Setting is unavailable or locked: {schema} / {key}')
-        if not settings.set_strv(key, values):
-            raise StudioError(f'Could not write {schema} / {key}')
-        self.Gio.Settings.sync()
-        if list(settings.get_strv(key)) != list(values):
-            raise StudioError(f'GNOME did not persist {key}; check the session D-Bus connection.')
 
 
 class Studio:
@@ -349,7 +328,7 @@ class Studio:
         for root in reversed(theme_roots):
             if root.is_dir():
                 for path in sorted(root.iterdir()):
-                    if (path / 'gtk-3.0/gtk.css').is_file():
+                    if (path / 'gtk-3.0/gtk.css').is_file() or (path / 'gtk-4.0/gtk.css').is_file():
                         result['gtk'][path.name] = str(path)
                     if (path / 'gnome-shell/gnome-shell.css').is_file():
                         result['shell'][path.name] = str(path)
@@ -536,7 +515,12 @@ class Studio:
         if gtk.is_symlink():
             raise StudioError('GTK4 configuration directory is a symlink; move it to a real directory before applying styling.')
         if gtk.exists():
-            shutil.copytree(gtk, folder / 'gtk-4.0', symlinks=True)
+            backup = folder / 'gtk-4.0'
+            backup.mkdir()
+            for name in ('gtk.css', 'gtk-dark.css'):
+                path = gtk / name
+                if path.is_file() or path.is_symlink():
+                    shutil.copy2(path, backup / name, follow_symlinks=False)
         atomic_json(folder / 'snapshot.json', {'settings': settings, 'gtk4_exists': gtk.exists()})
         return folder
 
@@ -544,10 +528,16 @@ class Studio:
         target = self.safe(self.config / 'gtk-4.0')
         if target.is_symlink():
             raise StudioError('GTK4 configuration became a symlink; refusing to replace it.')
-        if target.exists():
-            shutil.rmtree(target)
         if snapshot['gtk4_exists']:
-            shutil.copytree(folder / 'gtk-4.0', target, symlinks=True)
+            target.mkdir(parents=True, exist_ok=True)
+        for name in ('gtk.css', 'gtk-dark.css'):
+            path = target / name
+            backup = folder / 'gtk-4.0' / name
+            path.unlink(missing_ok=True)
+            if backup.is_file() or backup.is_symlink():
+                shutil.copy2(backup, path, follow_symlinks=False)
+        if not snapshot['gtk4_exists'] and target.exists() and not any(target.iterdir()):
+            target.rmdir()
 
     def rollback(self, folder):
         snapshot = read_json(folder / 'snapshot.json', None)
@@ -575,16 +565,16 @@ class Studio:
             atomic_json(pending, {'snapshot': folder.name})
             try:
                 if gtk4:
+                    from gtk4_styles import stylesheet
+                    baseline = self.gtk4_baseline()
+                    if not baseline.exists():
+                        shutil.copytree(folder, baseline, symlinks=True)
                     target = self.safe(self.config / 'gtk-4.0')
                     target.mkdir(parents=True, exist_ok=True)
                     for name in ('gtk.css', 'gtk-dark.css'):
                         css = target / name
-                        if css.is_symlink():
-                            css.unlink()
-                        source = gtk4 / name
-                        if not source.exists():
-                            source = gtk4 / 'gtk.css'
-                        css.write_text(f'/* RTD Theme Studio */\n@import url("{source.as_uri()}");\n')
+                        css.unlink(missing_ok=True)
+                        css.write_text(stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')))
                 if reset_gtk4:
                     self.clear_gtk4()
                 for schema, key, value in changes:
@@ -598,23 +588,30 @@ class Studio:
                 raise StudioError(f'Change failed and was rolled back: {error}') from error
             atomic_json(self.state / 'last.json', {'snapshot': folder.name})
             pending.unlink()
-        return 'Appearance applied. Restart open applications; Shell changes may require logging out and back in.'
+        return 'Appearance applied. Restart open applications to pick up the new styles.'
+
+    def gtk4_baseline(self):
+        # Manager, Studio and profiles all style the same two files. Don't
+        # mistake another RTD application's override for the user's original.
+        previous = self.state.parent / 'rtd-theme-studio/gtk4-original'
+        if previous.exists():
+            return self.safe(previous)
+        return self.safe(self.state.parent / 'rtd-themes/gtk4-original')
 
     def clear_gtk4(self):
         # Restore the user's original files when removing our override.
-        baseline = self.state / 'gtk4-original'
+        baseline = self.gtk4_baseline()
         target = self.safe(self.config / 'gtk-4.0')
-        if baseline.exists():
-            snapshot = read_json(baseline / 'snapshot.json', None)
-            self.restore_files(baseline, snapshot)
-        elif target.exists():
-            for name in ('gtk.css', 'gtk-dark.css'):
-                path = target / name
-                if path.is_file() and not path.is_symlink() and path.read_text().startswith('/* RTD Theme Studio */'):
-                    path.unlink()
+        for name in ('gtk.css', 'gtk-dark.css'):
+            path = target / name
+            if path.is_file() and not path.is_symlink() and path.read_text().startswith('/* RTD Theme Studio */'):
+                path.unlink()
+                original = baseline / 'gtk-4.0' / name
+                if original.is_file() or original.is_symlink():
+                    shutil.copy2(original, path, follow_symlinks=False)
 
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
-              wallpaper=None, gtk4=False, gtk4_theme=None):
+              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None):
         inventory = self.installed()
         changes = []
         for kind, value, schema, key in [('gtk', gtk, INTERFACE, 'gtk-theme'),
@@ -625,16 +622,16 @@ class Studio:
                 continue
             if not (kind == 'shell' and value == '') and value not in inventory[kind]:
                 raise StudioError(f'Install the {kind} variant first: {value}')
-            if kind == 'shell':
-                if not self.settings.has(SHELL, 'name') and not value:
-                    continue
-                if value:
-                    self.check_shell()
+            if kind == 'shell' and not value and not self.settings.has(SHELL, 'name'):
+                continue
             changes.append((schema, key, quote(value)))
+            if kind == 'gtk' and self.settings.has(WM, 'theme'):
+                changes.append((WM, 'theme', quote(value)))
         if mode is not None:
-            if mode not in ('light', 'dark'):
-                raise StudioError('Mode must be light or dark.')
-            changes.append((INTERFACE, 'color-scheme', quote('prefer-dark' if mode == 'dark' else 'default')))
+            schemes = {'dark': 'prefer-dark', 'light': 'default', 'prefer-light': 'prefer-light'}
+            if mode not in schemes:
+                raise StudioError('Unknown color preference.')
+            changes.append((INTERFACE, 'color-scheme', quote(schemes[mode])))
         if accent is not None:
             if accent not in ACCENTS:
                 raise StudioError('Unknown accent color.')
@@ -650,58 +647,44 @@ class Studio:
                     changes.append((BACKGROUND, key, quote(path.as_uri())))
             changes.append((BACKGROUND, 'picture-options', quote('zoom')))
         gtk4_path = None
-        if gtk4 or gtk4_theme:
-            gtk4_theme = gtk4_theme or gtk
-            if not gtk4_theme or not inventory['gtk'].get(gtk4_theme):
+        reset_gtk4 = False
+        notice = ''
+        if gtk4 or gtk4_theme or (gtk and gtk4 is None):
+            from gtk4_styles import HERE as compatibility
+            variant = gtk4_theme or gtk
+            theme = inventory['gtk'].get(variant)
+            if theme and (Path(theme) / 'gtk-4.0/gtk.css').is_file():
+                gtk4_path = Path(theme) / 'gtk-4.0'
+            elif theme and variant == 'Windows XP Luna':
+                gtk4_path = compatibility
+            elif gtk4 or gtk4_theme:
                 raise StudioError('Choose an installed theme with GTK4 CSS.')
-            gtk4_path = Path(inventory['gtk'][gtk4_theme]) / 'gtk-4.0'
-            if not (gtk4_path / 'gtk.css').is_file():
-                raise StudioError('This theme does not provide GTK4 styling.')
-            # Preserve the pre-Studio configuration once; transactions retain each prior state.
-            with self.lock():
-                baseline = self.safe(self.state / 'gtk4-original')
-                if not baseline.exists():
-                    snapshot = self.snapshot([])
-                    shutil.copytree(snapshot, baseline, symlinks=True)
+            else:
+                # A GTK3-only theme must not leave the previous RTD look pinned.
+                css = self.config / 'gtk-4.0/gtk.css'
+                reset_gtk4 = css.is_file() and not css.is_symlink() and css.read_text().startswith('/* RTD Theme Studio */')
+                notice = ' No GTK4 CSS supplied; modern apps use their default styling.'
+        if layout or shell:
+            import gnome_extensions as extensions
+            if layout and layout not in extensions.LAYOUTS:
+                raise StudioError('Layout must be panel or dock.')
+            requested = [extensions.USER_THEMES] if shell else []
+            if layout:
+                requested.append(extensions.LAYOUTS[layout])
+            self.safe(self.data / 'gnome-shell/extensions')
+            extensions.ensure(self.data, requested)
+            if shell and isinstance(self.settings, Settings):
+                self.settings.load_shell_schema()
+            changes = extensions.activation(self.settings, requested) + changes
         if not changes and not gtk4_path:
             raise StudioError('No appearance changes selected.')
-        return self.transaction(changes, gtk4=gtk4_path)
-
-    def check_shell(self):
-        if not self.settings.has(SHELL, 'name'):
-            raise StudioError('Complete looks require the GNOME User Themes extension schema. Install the extension, log out and in, then retry; or use Customize for GTK/icons only.')
-        if not shutil.which('gnome-extensions'):
-            raise StudioError('The gnome-extensions command is missing. Install the GNOME Shell extension tools and retry.')
-
-        try:
-            discovered = set(run(['gnome-extensions', 'list']).splitlines())
-        except StudioError:
-            discovered = set()
-        roots = (self.data / 'gnome-shell/extensions', Path('/usr/local/share/gnome-shell/extensions'),
-                 Path('/usr/share/gnome-shell/extensions'))
-        files_installed = any((root / USER_THEME_UUID / 'metadata.json').is_file() for root in roots)
-        if USER_THEME_UUID not in discovered and not files_installed:
-            raise StudioError('GNOME User Themes was not installed. Re-run Theme Studio and allow RTD to install gnome-shell-extensions, then retry.')
-
-        # Enable extensions globally and preserve every UUID the user already enabled.
-        if self.settings.has(GNOME_SHELL, 'disable-user-extensions'):
-            self.settings.set_boolean(GNOME_SHELL, 'disable-user-extensions', False)
-        enabled_setting = self.settings.get_strv(GNOME_SHELL, 'enabled-extensions')
-        if USER_THEME_UUID not in enabled_setting:
-            self.settings.set_strv(GNOME_SHELL, 'enabled-extensions', enabled_setting + [USER_THEME_UUID])
-
-        # Ask the running Shell to activate it now. A Shell started before the
-        # package was installed may only discover it after the next login.
-        try:
-            run(['gnome-extensions', 'enable', USER_THEME_UUID])
-        except StudioError:
-            pass
-        try:
-            active_live = set(run(['gnome-extensions', 'list', '--active']).splitlines())
-        except StudioError:
-            active_live = set()
-        if USER_THEME_UUID not in active_live:
-            raise StudioError('GNOME User Themes is installed and enabled for this account, but it is not active in the running GNOME Shell. Log out and back in once, then retry; the enabled setting will be preserved. If it remains inactive, check extension compatibility in the Extensions app.')
+        if icons:
+            from shortcut_icons import install_fallbacks
+            install_fallbacks(self, icons)
+        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4)
+        if layout or shell:
+            notice += extensions.status(requested)
+        return message + notice
 
     def apply_look(self, look_id):
         look = next((item for item in looks() if item['id'] == look_id), None)
@@ -720,7 +703,6 @@ class Studio:
             for family in look.get('families', []):
                 self.install(family, look.get('profiles', {}).get(family, 'default'))
             return self.apply(**look['settings'])
-        self.check_shell()
         for family in (look['theme_family'], look['icon_family']):
             self.install(family)
         registry = self.registry()
@@ -765,9 +747,10 @@ class Studio:
                     value = unquote(uri.path)
                 values[field] = value
         css = self.config / 'gtk-4.0/gtk.css'
-        if css.is_file() and css.read_text().startswith('/* RTD Theme Studio */'):
+        contents = css.read_text() if css.is_file() else ''
+        if contents.startswith('/* RTD Theme Studio */'):
             for theme, path in self.installed()['gtk'].items():
-                if path and (Path(path) / 'gtk-4.0/gtk.css').as_uri() in css.read_text():
+                if path and (Path(path) / 'gtk-4.0/gtk.css').as_uri() in contents:
                     values['gtk4'] = True
                     values['gtk4_theme'] = theme
                     break
@@ -788,11 +771,11 @@ class Studio:
         if ubuntu and ('Yaru' not in inventory['gtk'] or 'Yaru' not in inventory['icons']):
             raise StudioError('Ubuntu reset requires the Yaru GTK and icon themes to be installed.')
         for schema, keys in [(INTERFACE, ('gtk-theme', 'icon-theme', 'cursor-theme', 'color-scheme', 'accent-color')),
-                             (BACKGROUND, ('picture-uri', 'picture-uri-dark', 'picture-options')), (SHELL, ('name',))]:
+                             (BACKGROUND, ('picture-uri', 'picture-uri-dark', 'picture-options')), (WM, ('theme',)), (SHELL, ('name',))]:
             for key in keys:
                 if self.settings.has(schema, key):
                     value = self.settings.default(schema, key)
-                    if ubuntu and key in ('gtk-theme', 'icon-theme'):
+                    if ubuntu and key in ('gtk-theme', 'theme', 'icon-theme'):
                         value = quote('Yaru')
                     if ubuntu and key == 'color-scheme':
                         value = quote('default')
@@ -825,7 +808,7 @@ class Studio:
         executable = str(HERE / 'rtd-theme-studio')
         escaped = executable.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
         path.write_text('[Desktop Entry]\nType=Application\nName=RTD Theme Studio\nComment=Create and manage your GNOME appearance\n'
-                        f'Exec="{escaped}"\nIcon=preferences-desktop-theme\nTerminal=false\nCategories=X-RTD;\n')
+                        f'Exec="{escaped}"\nIcon={HERE / "Media_files/rtd-theme-studio.svg"}\nTerminal=false\nCategories=X-RTD;\n')
         return 'Theme Studio added to your app grid.'
 
 
@@ -866,7 +849,7 @@ def terminal(studio):
                     value = input(f'{key} (blank keeps current): ').strip()
                     if value:
                         values[key] = value
-                values['gtk4'] = input('Apply GTK4 CSS too? [y/N]: ').lower() == 'y'
+                values['gtk4'] = False if input('Apply available GTK4 CSS too? [Y/n]: ').lower() == 'n' else None
                 print(studio.apply(**values))
             elif choice == '4':
                 print(', '.join(studio.registry()))
@@ -898,7 +881,8 @@ def main(argv=None):
         apply.add_argument('--' + key)
     apply.add_argument('--mode', choices=['light', 'dark'])
     apply.add_argument('--accent', choices=ACCENTS)
-    apply.add_argument('--gtk4', action='store_true')
+    apply.add_argument('--gtk4', action=argparse.BooleanOptionalAction, default=None,
+                       help='Require GTK4 CSS, or leave it alone with --no-gtk4 (default: automatic)')
     apply.add_argument('--gtk4-theme', help='Use a different installed theme for GTK4 CSS')
     reset = sub.add_parser('reset')
     reset.add_argument('--ubuntu', action='store_true')
