@@ -11,8 +11,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 SOURCE = Path(__file__).resolve().parent
-sys.path.insert(0, str(SOURCE / 'modules/theme-manager'))
-import plus
+sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
+import theme_archives
 
 
 def require(condition, message):
@@ -84,7 +84,7 @@ def extract_icons(source, icons):
     for archive in archives:
         print(f'Extracting {archive.name}...', flush=True)
         with tempfile.TemporaryDirectory(dir=icons.parent) as tmp:
-            pack = plus.extract(archive, catalog['icon/' + archive.name], Path(tmp), install=False)
+            pack = theme_archives.extract(archive, catalog['icon/' + archive.name], Path(tmp), install=False)
             if archive.stem in ('WhiteSur-icon-theme', 'vimix-icon-theme'):
                 build_icons(pack, icons, 'Vimix' if archive.stem.startswith('vimix') else 'WhiteSur')
             else:
@@ -253,8 +253,8 @@ if __name__ == '__main__':
         with (root / 'opt/.rtd-themes.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             install(root, sys.argv[2])
-    except plus.MissingReader as error:
+    except theme_archives.MissingReader as error:
         print(error, file=sys.stderr)
         sys.exit(69)
-    except (OSError, ValueError, RuntimeError, plus.StudioError, ET.ParseError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, RuntimeError, theme_archives.StudioError, ET.ParseError, subprocess.CalledProcessError) as error:
         sys.exit(f'RTD Themes: {error}')

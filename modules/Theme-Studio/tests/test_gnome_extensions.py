@@ -128,14 +128,5 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(session.call.call_args_list, [call('GetExtensionInfo', ext.DOCK),
                          call('EnableExtension', ext.DOCK), call('GetExtensionInfo', ext.DOCK)])
 
-    def test_profiles_choose_only_one_layout(self):
-        for profile in ('mac-dusk', 'mac-bright', 'moca-smooth', 'crisp-day', 'crisp-evening', 'win10-light', 'win10-dark'):
-            with self.subTest(profile=profile):
-                dependencies = ext.profile_dependencies(self.data, profile)
-                self.assertIn(ext.USER_THEMES, dependencies)
-                self.assertEqual(set(dependencies) & {ext.PANEL, ext.DOCK},
-                                 {ext.DOCK if profile.startswith(('mac-', 'moca-')) else ext.PANEL})
-
-
 if __name__ == '__main__':
     unittest.main()

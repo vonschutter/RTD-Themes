@@ -80,7 +80,7 @@ def confirm(message):
                     return question.run() == Gtk.ResponseType.OK
                 finally:
                     question.destroy()
-    raise ValueError(message + ' Open RTD Theme Manager in a desktop session or terminal to approve installation.')
+    raise ValueError(message + ' Open RTD Theme Studio in a desktop session or terminal to approve installation.')
 
 
 def available(command):

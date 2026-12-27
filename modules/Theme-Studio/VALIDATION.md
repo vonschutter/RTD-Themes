@@ -12,7 +12,6 @@ for suite in modules/*/tests; do
 done
 bash -n plus-themes.sh
 bash -n modules/Theme-Studio/rtd-theme-studio
-bash -n modules/rtd-desktop-look-switcher.mod/rtd-desktop-look-switcher
 shellcheck -S warning modules/Theme-Studio/rtd-theme-studio
 python3 ../RTD-Core-Admin-Tools/core/sync-module-bootstraps.py --check --modules modules
 ```
@@ -28,12 +27,11 @@ To inspect the catalogs and launchers without applying a look:
 ./plus-themes.sh --studio list catalog
 ./plus-themes.sh --studio list terminal
 ./plus-themes.sh --studio list fonts
-./plus-themes.sh --list-packs
 ```
 
 ## Current release checks
 
-On 2026-12-27 the commands above passed: **70 tests across both suites**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-27 the commands above passed: **68 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |

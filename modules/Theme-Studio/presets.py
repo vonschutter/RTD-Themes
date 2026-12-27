@@ -2,7 +2,6 @@
 from pathlib import Path
 import re
 import shutil
-import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -62,7 +61,7 @@ def dark_classic(studio, library):
     """Derive a dark variant from verified B00merang data, not a local user's CSS."""
     if CLASSIC_DARK in studio.installed()['gtk']:
         return
-    from plus import deploy
+    from theme_archives import deploy
     filename, member = library.catalog['gtk']['Windows-95']
     colors = {'#000000': '#f5f5f5', '#ffffff': '#232529', '#c0c0c0': '#373b40',
               '#ececec': '#61666c', '#7d7d7d': '#191a1c', '#606060': '#adb2b8',
@@ -86,11 +85,7 @@ def prepare_os(studio, item):
             if item[kind] not in studio.installed()[kind]:
                 studio.install(family)
     else:
-        sys.path.insert(0, str(HERE.parent / 'theme-manager'))
-        try:
-            from plus import Library
-        finally:
-            sys.path.remove(str(HERE.parent / 'theme-manager'))
+        from theme_archives import Library
         library = Library(engine=studio)
         if item['gtk'] == CLASSIC_DARK:
             dark_classic(studio, library)

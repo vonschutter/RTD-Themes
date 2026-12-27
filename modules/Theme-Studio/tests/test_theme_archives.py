@@ -10,7 +10,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import plus
+import theme_archives
+from studio import Studio
 import gnome_extensions as extensions
 
 
@@ -36,7 +37,7 @@ class Settings:
         self.values[key] = value
 
 
-class PlusTests(unittest.TestCase):
+class ArchiveTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -45,14 +46,14 @@ class PlusTests(unittest.TestCase):
                          XDG_CONFIG_HOME=str(home / "config"), XDG_STATE_HOME=str(home / "state"))
         env.start()
         self.addCleanup(env.stop)
-        self.library = plus.Library()
+        self.library = theme_archives.Library(Studio())
         self.settings = Settings()
         self.library.engine.settings_backend = self.settings
 
     def test_layout_alone_preserves_other_extensions_and_undo(self):
         before = self.settings.values.copy()
         with patch.object(extensions, "ensure") as ensure, patch.object(extensions, "status", return_value=""):
-            self.library.apply("classic-95", ["layout"])
+            self.library.engine.apply(layout="panel")
         ensure.assert_called_once_with(self.library.engine.data, [extensions.PANEL])
         self.assertEqual(self.settings.values["enabled-extensions"], repr(["unrelated", extensions.PANEL]))
         self.assertIn(extensions.UBUNTU_DOCK, self.settings.values["disabled-extensions"])
@@ -69,7 +70,8 @@ class PlusTests(unittest.TestCase):
             return dest
         with patch.object(self.library, "unpack", unpack), patch.object(extensions, "ensure") as ensure, \
                 patch.object(extensions, "command", return_value=""):
-            message = self.library.apply("classic-95", ["shell"])
+            self.library.prepare({"shell": "Windows-95"})
+            message = self.library.engine.apply(shell="Windows-95")
         self.assertIn("Log out", message)
         ensure.assert_called_once_with(self.library.engine.data, [extensions.USER_THEMES])
         self.assertEqual(self.settings.values["name"], "'Windows-95'")
@@ -114,23 +116,18 @@ class PlusTests(unittest.TestCase):
         self.assertIn(imported.as_uri(), (engine.config / "gtk-4.0/gtk.css").read_text())
         self.assertEqual(imported.read_text(), "button { color: red; }")
 
-    def test_launcher_icons_are_distinct_and_bundled(self):
-        icons = set()
-        for module in ("theme-manager", "Theme-Studio"):
-            folder = plus.HERE.parent / module
-            entry, = json.loads((folder / "tools.json").read_text()).values()
-            path = Path(entry["icon"]).relative_to("/opt/rtd/modules")
-            self.assertTrue((plus.HERE.parent / path).is_file())
-            icons.add(path.name)
-        self.assertEqual(len(icons), 2)
+    def test_launcher_icon_is_bundled(self):
+        entry, = json.loads((theme_archives.HERE / "tools.json").read_text()).values()
+        path = Path(entry["icon"]).relative_to("/opt/rtd/modules/Theme-Studio")
+        self.assertTrue((theme_archives.HERE / path).is_file())
         engine = self.library.engine
         engine.add_launcher()
         launcher = engine.data / "applications/rtd-theme-studio.desktop"
-        self.assertIn(f"Icon={plus.HERE.parent}/Theme-Studio/Media_files/rtd-theme-studio.svg", launcher.read_text())
+        self.assertIn(f"Icon={theme_archives.HERE.parent}/Theme-Studio/Media_files/rtd-theme-studio.svg", launcher.read_text())
 
     def test_selective_apply_and_undo_preserve_unrelated_files(self):
         with patch.object(self.library, "unpack", side_effect=AssertionError("unexpected extraction")):
-            self.library.apply("classic-95", ["wallpaper"])
+            self.library.engine.apply(wallpaper=str(theme_archives.ROOT / "wallpaper/Redmond.png"))
         self.assertIn("picture-uri", self.settings.values)
         self.assertNotIn("gtk-theme", self.settings.values)
         css = self.library.engine.config / "gtk-4.0/gtk.css"
@@ -140,55 +137,22 @@ class PlusTests(unittest.TestCase):
         self.assertEqual(self.settings.values["picture-uri"], "'original'")
         self.assertEqual(css.read_text(), "custom")
 
-    def test_save_reload_and_apply_user_theme(self):
-        key = self.library.save("Evening 1", {"gtk": "Adwaita", "mode": "dark"})
-        self.assertEqual(key, "evening-1")
-        with self.assertRaises(plus.StudioError):
-            self.library.save("Evening 1", {"mode": "light"})
-        other = plus.Library()
-        other.engine.settings_backend = self.settings
-        other.apply(key)
-        self.assertEqual(self.settings.values["color-scheme"], "'prefer-dark'")
-        self.assertEqual(self.settings.values["gtk-theme"], "'Adwaita'")
-        self.assertFalse((other.engine.state.parent / "rtd-theme-studio").exists())
-
-    @unittest.skipUnless((plus.BASE.parent / "RTD-Core-Admin-Tools/core/_rtd_library").exists(),
-                         "requires sibling Core checkout")
-    def test_reset_from_app_grid_without_term(self):
-        engine = self.library.engine
-        css = engine.config / "gtk-4.0/gtk.css"
-        css.parent.mkdir(parents=True)
-        css.write_text("/* RTD Theme Studio */\n")
-        prefs = css.with_name("settings.ini")
-        prefs.write_text("user settings")
-        # Never reach the session bus or reset the tester's dconf database.
-        for command in ("dconf", "busctl", "notify-send"):
-            (engine.home / command).symlink_to("/usr/bin/true")
-        env = dict(os.environ, GSETTINGS_BACKEND="memory", XDG_CURRENT_DESKTOP="GNOME",
-                   DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent", PATH=str(engine.home) + ":" + os.environ["PATH"])
-        env.pop("TERM", None)
-        result = subprocess.run([plus.HERE / "rtd-theme-manager", "--apply-profile", "distro-reset"],
-                                env=env, text=True, capture_output=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("tput:", result.stderr)
-        self.assertFalse(css.exists())
-        self.assertEqual(prefs.read_text(), "user settings")
-
     def test_invalid_archive_cannot_install(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
             bad = folder / "test.7z"
             bad.write_bytes(b"broken")
-            with self.assertRaisesRegex(plus.StudioError, "Unexpected contents"):
-                plus.extract(bad, "invalid", folder)
+            with self.assertRaisesRegex(theme_archives.StudioError, "Unexpected contents"):
+                theme_archives.extract(bad, "invalid", folder)
 
     @unittest.skipUnless(os.getenv("RTD_TEST_ARCHIVES"), "set RTD_TEST_ARCHIVES=1 to unpack the release")
     @patch.object(extensions, "ensure")
     @patch.object(extensions, "status", return_value="")
-    def test_offline_assets_and_plasma(self, status, ensure):
-        for key, pack in self.library.packs():
+    def test_offline_assets(self, status, ensure):
+        for key, pack in self.library.catalog["packs"].items():
             with self.subTest(key=key):
-                self.library.apply(key)
+                self.library.prepare(pack)
+                self.library.engine.apply(**{k: pack[k] for k in ("gtk", "icons", "shell", "layout", "mode")})
                 self.assertEqual(self.settings.values["gtk-theme"], repr(pack["gtk"]))
                 self.assertEqual(self.settings.values["icon-theme"], repr(pack["icons"]))
                 self.assertEqual(self.settings.values["name"], repr(pack["shell"]))
@@ -221,7 +185,11 @@ assert not missing, missing
                         self.assertTrue((icons / "apps/48" / (name + ".png")).is_file())
                 self.library.engine.recover(undo=True)
                 self.assertFalse(css.exists())
-        self.library.install_plasma()
+
+    @unittest.skipUnless(os.getenv("RTD_TEST_ARCHIVES"), "set RTD_TEST_ARCHIVES=1 to unpack the release")
+    def test_plasma_installer(self):
+        subprocess.run([theme_archives.ROOT / "plus-themes.sh", "--install-plasma"],
+                       env=dict(os.environ, XDG_CURRENT_DESKTOP="KDE"), check=True)
         for name in ("RTD-Crisp", "RTD-Win11-Light", "RTD-Win11-Dark"):
             self.assertTrue((self.library.engine.data / "plasma/look-and-feel" / name / "metadata.json").is_file())
 

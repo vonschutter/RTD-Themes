@@ -68,13 +68,8 @@ def unpack(archive, sha, stage, patterns):
                     return dest / archive.stem
             except StudioError:
                 continue
-    modules = str(HERE.parent / 'theme-manager')
-    sys.path.insert(0, modules)
-    try:
-        from plus import extract
-        return extract(archive, sha, stage)
-    finally:
-        sys.path.remove(modules)
+    from theme_archives import extract
+    return extract(archive, sha, stage)
 
 
 def installed_fonts(mono=False):

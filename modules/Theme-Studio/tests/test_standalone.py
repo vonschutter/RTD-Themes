@@ -114,10 +114,10 @@ class StandaloneTests(unittest.TestCase):
 
     def test_no_reader_defers_to_bootstrap_not_gui(self):
         with patch.object(shutil, 'which', return_value=None), \
-                patch.object(installer.plus.requirements, 'require', side_effect=AssertionError):
-            readers = installer.plus.archive_readers(install=False)
+                patch.object(installer.theme_archives.requirements, 'require', side_effect=AssertionError):
+            readers = installer.theme_archives.archive_readers(install=False)
             self.assertEqual(next(readers), 'GnomeAutoar')
-            with self.assertRaises(installer.plus.MissingReader):
+            with self.assertRaises(installer.theme_archives.MissingReader):
                 next(readers)
 
     @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'uses all seven bundled icon archives')

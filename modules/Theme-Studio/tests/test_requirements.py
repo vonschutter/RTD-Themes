@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import plus
+import theme_archives
 import theme_requirements as deps
 import gnome_extensions as extensions
 
@@ -28,11 +28,11 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(command[-2:], ["--", str(self.archive)])
             (Path(command[3][2:]) / self.archive.stem).mkdir()
             return subprocess.CompletedProcess(command, 0)
-        with patch.object(plus, "autoar", side_effect=ImportError), \
-                patch.object(plus.shutil, "which", side_effect=lambda name: "/usr/bin/7zz" if name == "7zz" else None), \
-                patch.object(plus.subprocess, "run", side_effect=run), \
+        with patch.object(theme_archives, "autoar", side_effect=ImportError), \
+                patch.object(theme_archives.shutil, "which", side_effect=lambda name: "/usr/bin/7zz" if name == "7zz" else None), \
+                patch.object(theme_archives.subprocess, "run", side_effect=run), \
                 patch.object(deps, "require", side_effect=AssertionError):
-            self.assertTrue(plus.extract(self.archive, self.digest, self.dest).is_dir())
+            self.assertTrue(theme_archives.extract(self.archive, self.digest, self.dest).is_dir())
 
     def test_reader_failure_preserves_choices_and_retries_same_archive(self):
         calls = []
@@ -42,31 +42,31 @@ class ReaderTests(unittest.TestCase):
             calls.append(reader)
             if reader != "bsdtar":
                 (work / "partial").touch()
-                raise plus.StudioError("unsupported")
+                raise theme_archives.StudioError("unsupported")
             root = work / archive.stem
             root.mkdir()
             return root
-        with patch.object(plus, "unpack_with", side_effect=unpack), \
-                patch.object(plus.shutil, "which", side_effect=lambda name: "/usr/bin/7z" if name == "7z" else None), \
+        with patch.object(theme_archives, "unpack_with", side_effect=unpack), \
+                patch.object(theme_archives.shutil, "which", side_effect=lambda name: "/usr/bin/7z" if name == "7z" else None), \
                 patch.object(deps, "require") as repair:
-            self.assertTrue(plus.extract(self.archive, self.digest, self.dest).is_dir())
+            self.assertTrue(theme_archives.extract(self.archive, self.digest, self.dest).is_dir())
             repair.assert_called_once_with("bsdtar")
             self.assertEqual(calls, ["GnomeAutoar", "7z", "bsdtar"])
             self.assertFalse(list(self.dest.rglob("partial")))
 
     def test_cancel_does_not_publish_or_reprompt(self):
-        with patch.object(plus, "autoar", side_effect=ImportError), \
-                patch.object(plus.shutil, "which", return_value=None), \
+        with patch.object(theme_archives, "autoar", side_effect=ImportError), \
+                patch.object(theme_archives.shutil, "which", return_value=None), \
                 patch.object(deps, "require", side_effect=deps.Cancelled) as repair:
             with self.assertRaises(deps.Cancelled):
-                plus.extract(self.archive, self.digest, self.dest)
+                theme_archives.extract(self.archive, self.digest, self.dest)
             repair.assert_called_once()
             self.assertEqual(list(self.dest.iterdir()), [self.archive])
 
     def test_hash_failure_never_prompts_or_unpacks(self):
-        with patch.object(plus, "archive_readers", side_effect=AssertionError):
-            with self.assertRaises(plus.StudioError):
-                plus.extract(self.archive, "bad", self.dest)
+        with patch.object(theme_archives, "archive_readers", side_effect=AssertionError):
+            with self.assertRaises(theme_archives.StudioError):
+                theme_archives.extract(self.archive, "bad", self.dest)
 
 
 class RequirementsTests(unittest.TestCase):

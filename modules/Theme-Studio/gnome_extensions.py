@@ -17,15 +17,7 @@ PANEL = 'dash-to-panel@jderose9.github.com'
 DOCK = 'dash-to-dock@micxgx.gmail.com'
 UBUNTU_DOCK = 'ubuntu-dock@ubuntu.com'
 LAYOUTS = {'panel': PANEL, 'dock': DOCK}
-CAFFEINE = 'caffeine@patapon.info'
-APPS_MENU = 'apps-menu@gnome-shell-extensions.gcampax.github.com'
-INDICATORS = 'appindicatorsupport@rgcjonas.gmail.com'
-UBUNTU_INDICATORS = 'ubuntu-appindicators@ubuntu.com'
-COVERFLOW = 'CoverflowAltTab@palatis.blogspot.com'
-DESKTOP_ICONS = 'ding@rastersoft.com'
-# Only these extensions can be requested, never an arbitrary URL from a saved look.
-IDS = {USER_THEMES: 19, DOCK: 307, PANEL: 1160, CAFFEINE: 517, APPS_MENU: 6,
-       INDICATORS: 615, COVERFLOW: 97, DESKTOP_ICONS: 2087}
+IDS = {USER_THEMES: 19, DOCK: 307, PANEL: 1160}
 SITE = 'https://extensions.gnome.org'
 
 
@@ -333,16 +325,6 @@ def status(requested):
         return (' Installed and enabled but not yet active: ' + ', '.join(pending)
                 + '. Log out and back in once. If still inactive, check GNOME Extensions for errors.')
     return ''
-
-
-def profile_dependencies(data, profile):
-    """Match the legacy desktop profiles, using maintained tray/desktop extensions."""
-    mac = profile in ('mac-bright', 'mac-dusk')
-    if not mac and profile not in ('win10-light', 'win10-dark', 'crisp-day', 'crisp-evening', 'moca-smooth'):
-        raise ValueError(f'Unknown profile: {profile}')
-    layout = DOCK if mac or profile == 'moca-smooth' else PANEL
-    indicators = UBUNTU_INDICATORS if installed(data, UBUNTU_INDICATORS, shell_version()) else INDICATORS
-    return [USER_THEMES, layout, CAFFEINE, indicators, *([COVERFLOW, DESKTOP_ICONS] if mac else [APPS_MENU])]
 
 
 def desktop_settings(settings, style, mode, icon_path):

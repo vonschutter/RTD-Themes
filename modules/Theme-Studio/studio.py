@@ -1032,6 +1032,7 @@ def main(argv=None):
     term.add_argument('--font', help='Font catalog ID or installed monospace family')
     term.add_argument('--size', type=int, default=12)
     sub.add_parser('undo-terminal', help='Recover or undo the last terminal change')
+    sub.add_parser('install-plasma', help='Install bundled Plasma themes for this account')
     fonts = sub.add_parser('install-font', help='Install a bundled or online font family')
     fonts.add_argument('id', choices=[*assets.FAMILIES, 'bundled', 'microsoft-core'])
     apply = sub.add_parser('apply', help='Mix individual installed components')
@@ -1072,6 +1073,10 @@ def main(argv=None):
             return 0
         if args.command == 'undo-terminal':
             print(themes.undo(studio))
+            return 0
+        if args.command == 'install-plasma':
+            from theme_archives import Library
+            print(Library(studio).install_plasma())
             return 0
         if args.command == 'install-font':
             print(assets.install_font(studio, args.id))

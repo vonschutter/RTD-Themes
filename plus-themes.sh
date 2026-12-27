@@ -142,39 +142,34 @@ fi
 
 # User-facing theme operations must never pass through the global installer.
 if (( $# == 0 && EUID != 0 )) && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
-    set -- --manager
+    set -- --studio
 fi
 case "${1:-}" in
     -h|--help)
         cat <<'HELP'
 RTD Plus! — local desktop themes
-  --manager       Open Theme Manager (default for desktop users)
-  --studio        Open the separate Theme Studio
-  --list-packs    List local theme IDs
-  --apply-pack ID [--only gtk icons cursor shell layout mode wallpaper]
-  --undo-pack     Restore the previous Plus! appearance
-  --install-plasma  Add the RTD Plasma packages for this user
+  --studio        Open Theme Studio (default for desktop users)
+  --install-plasma  Install bundled Plasma themes for this account
 Administrator options:
   --install       Install RTD Theme Studio, all icon packs and wallpapers from main
   --terminal      Install Nerd Fonts and the Starship Bash theme (also --term, --bash)
   --gtk, --kde, --icons, --fonts, --wallpaper, --all
 HELP
         exit 0 ;;
-    --manager|--studio|--list-packs|--apply-pack|--undo-pack|--install-plasma)
+    --install-plasma) set -- --studio install-plasma "${@:2}" ;&
+    --studio)
         here=$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")
         modules="$here/modules"
-        [[ -x "$modules/theme-manager/rtd-theme-manager" ]] || modules="$here/../modules"
-        if (( EUID == 0 )) && [[ $1 != --list-packs ]]; then
-            echo "Run the theme apps as your desktop user, without sudo." >&2
+        [[ -x "$modules/Theme-Studio/rtd-theme-studio" ]] || modules="$here/../modules"
+        if (( EUID == 0 )); then
+            echo "Run Theme Studio as your desktop user, without sudo." >&2
             exit 1
         fi
-        if [[ $1 == --studio ]]; then
-            shift
-            exec "$modules/Theme-Studio/rtd-theme-studio" "$@"
-        fi
-        if [[ $1 == --manager ]]; then shift; fi
-        exec "$modules/theme-manager/rtd-theme-manager" "$@"
+        shift
+        exec "$modules/Theme-Studio/rtd-theme-studio" "$@"
         ;;
+    ""|--gtk|--gnome|--kde|--plasma|--all|--icons|--icon|--fonts|--font|--bash|--term|--terminal|--wallpaper|--backgrounds|--images) ;;
+    *) echo "Unknown option: $1. Run with --help for available options." >&2; exit 2 ;;
 esac
 
 # Ensure administrative privileges.
