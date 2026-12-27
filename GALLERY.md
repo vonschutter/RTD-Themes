@@ -2,7 +2,7 @@
 
 [RTD Themes](README.md) · [Theme Studio](modules/Theme-Studio/README.md)
 
-These are screenshots of **GNOME Shell 50.1** running on a 1600 × 1000 virtual display. Files and Tilix are open in the same positions so you can compare window controls, folder icons, the panel and the dock. The terminal colors are separate selections. Select a screenshot to see it at full size.
+The desktop screenshots show **GNOME Shell 50.1** running on a 1600 × 1000 virtual display. Files and Tilix are open in the same positions so you can compare window controls, folder icons, the panel and the dock. The terminal colors are separate selections. Select a screenshot to see it at full size.
 
 [OS layouts](#os-look) · [Before and after](#keep-the-layout-change-the-colors) · [18 Plus! wallpapers](#plus-98-palettes) · [Community look](#a-community-look) · [Titus prompts](#titus-prompts) · [Terminal colors](#terminal-palettes)
 
@@ -78,17 +78,23 @@ These thumbnails show the **wallpapers**, not full desktops. Select one to open 
 
 ## Titus prompts
 
-Both previews use **GNOME Dark** and **DroidSansM Nerd Font, 10 pt**. The first line shows the home directory. The second shows how the prompt expands in a Node.js project with Git changes.
+These are live Bash sessions with **GNOME Dark** and **DroidSansM Nerd Font, 10 pt**. Both prompts show the same information. Only the ends of the bar change.
 
-| Starship · Titus Rounded | Starship · Titus Sharp |
-| --- | --- |
-| ![Blue-gray segments with rounded ends, at home and in a repository](image/README/terminal/titus-rounded.png) | ![The same segments with pointed ends](image/README/terminal/titus-sharp.png) |
+### Starship · Titus Rounded
 
-[Apply a Titus prompt](modules/Theme-Studio/README.md#titus-prompts)
+![Rounded Bash prompt at home, then in a Node.js repository before and after staging package.json](image/README/terminal/bash-titus-rounded.png)
+
+### Starship · Titus Sharp
+
+![Pointed Bash prompt showing the same Git branch, status change, Node.js version and time](image/README/terminal/bash-titus-sharp.png)
+
+**Reading the prompt:** At home, `~` sits between the username and clock. After `cd demo`, Starship finds the Git branch `main` and the Node.js version. The `?` marks an untracked file. After `git add package.json`, it becomes `+` because the file is staged. The green `A` below is output from `git status --short`, not another prompt segment.
+
+[Apply either prompt](modules/Theme-Studio/README.md#titus-prompts) · [Fix missing symbols](modules/Theme-Studio/README.md#terminal-troubleshooting)
 
 ## Terminal palettes
 
-These are the live previews from **Theme Studio → Terminal** with **Starship · Developer** selected. Choose a starting palette, then edit any swatch. See [terminal setup and fonts](modules/Theme-Studio/README.md#terminal) for instructions.
+The [Titus examples above](#titus-prompts) use **GNOME Dark**. The other six palettes appear below with **Starship · Developer** in the Studio preview. You can mix any palette with any prompt. Choose the prompt first, then [adjust the colors and font](modules/Theme-Studio/README.md#terminal).
 
 | Midnight | Copper |
 | --- | --- |

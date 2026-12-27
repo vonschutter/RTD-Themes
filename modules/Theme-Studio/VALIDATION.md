@@ -54,7 +54,7 @@ The [desktop gallery](../../GALLERY.md) shows a private GNOME Shell 50.1 Wayland
 1. Start with a personal app folder and the distribution’s usual dock. Apply **Mac · Light**, then **Windows 95 Classic · Light**. Check the button side, dock versus panel and title-bar height in a newly opened window.
 2. Switch from **Mac · Dark** to **Aurora Light**. Check that the ordinary layout and pointer return. The categorized app overview should still contain the personal folder.
 3. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.
-4. Apply a terminal palette and change the prompt. Open a new shell, then use **Undo terminal change**. Confirm that the desktop selection and personal startup-file edits remain intact.
+4. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](../../GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
 5. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
 
 ### What was verified separately
@@ -63,6 +63,7 @@ The [desktop gallery](../../GALLERY.md) shows a private GNOME Shell 50.1 Wayland
 - GNOME Shell switched between the six OS looks without a logout using installed extensions. Native remote installation and cancellation were tested with simulated D-Bus responses. Updated extensions can still require a new session.
 - The Classic sample measured 24 logical pixels for a single-line header in GTK 3 and GTK 4. Subtitles, extra controls, application styling and accessibility settings can change this.
 - Running Ptyxis and Tilix windows reported the selected background, foreground and ANSI green. GNOME Terminal writes were tested with the distribution schema in an isolated settings store. Bash, Zsh and the bundled Starship executable were exercised.
+- The Titus screenshots show interactive Bash in VTE with a disposable home and Git repository. The shell loaded Studio’s startup block. Both captures use the same Node.js project, first with an untracked file and then with that file staged.
 - Fontconfig verified ten offline Mono families (87 files) and the five additional online families. The system-wide Core Fonts path used simulated approval, package execution and verification. No Microsoft license was accepted by the tests.
 - The native gallery check uses a 768 MiB peak budget. This is a process-level regression check, not a memory guarantee for a complete VM.
 

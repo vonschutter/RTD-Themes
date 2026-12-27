@@ -11,6 +11,7 @@ Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and
 | Change colors and wallpaper without rearranging my desktop | [Plus!](#plus-palettes) |
 | Install a GTK or icon family for later use | [Themes or Icons](#themes-and-icons) |
 | Change terminal colors, the prompt or fonts | [Terminal](#terminal) |
+| Set up a segmented Starship prompt | [Titus Rounded and Titus Sharp](#titus-prompts) |
 | Mix installed components or use my own wallpaper | [Customize](#customize) |
 | Save, undo, reset, recover or remove a theme | [Library & Recovery](#library-and-recovery) |
 
@@ -69,14 +70,14 @@ All 16 GTK and 17 icon families have [local, checksum-verified source archives](
 
 ## Terminal
 
-[Compare terminal previews](../../GALLERY.md#titus-prompts) · [Install fonts](#fonts)
+[Compare live prompts](../../GALLERY.md#titus-prompts) · [Install fonts](#fonts) · [Troubleshooting](#terminal-troubleshooting)
 
 ![Terminal tab with GNOME Dark, Starship · Titus Rounded and DroidSansM Nerd Font](Media_files/terminal.png)
 
 1. Select the terminal. **Ptyxis**, **GNOME Terminal** and **Tilix** use their default profile. Ptyxis shares the font across profiles. For other terminals, choose **Other terminal · shell colors (OSC)**. The emulator must support OSC 4/10/11/12; set its font in the emulator itself.
-2. Choose **Midnight**, **Copper**, **Moss**, **Violet**, **Paper**, **GNOME Dark** or **Classic**. Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
-3. Select **Bash** or **Zsh**. Choose [**Titus Rounded** or **Titus Sharp**](#titus-prompts) for colored segments, **Starship · Developer** for user, host, directory and Git status, or **Starship · Compact** for a shorter prompt. **Classic user@host** and **Minimal path** do not need Starship.
-4. Pick a font and size, or leave any component you don’t want to change on **Keep current**. Click **Apply terminal theme**. Open a new terminal window to load the changes.
+2. Select **Bash** or **Zsh**, then choose the **Prompt** before editing colors or fonts. The [Titus prompts](#titus-prompts) set both controls when selected. **Starship · Developer** shows user, host, directory and Git status. **Starship · Compact** shows the path and a prompt symbol. **Classic user@host** and **Minimal path** work without Starship.
+3. Keep the suggested colors or [pick a palette](../../GALLERY.md#terminal-palettes). Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
+4. Pick a font and size. Set any component you don’t want to change to **Keep current**. Click **Apply terminal theme**, review any installation prompts, then open a **new terminal window**.
 
 The prompt applies to new interactive sessions of the selected shell, even in other terminals. Studio uses marked sections in `.bashrc` or `.zshrc` and its own Starship configuration. It does not replace your existing Starship configuration or write through linked startup files. Switching from portable colors to a native palette removes Studio’s portable color section for that shell.
 
@@ -84,15 +85,37 @@ The prompt applies to new interactive sessions of the selected shell, even in ot
 
 ### Titus prompts
 
-In **Terminal → Prompt**, choose **Starship · Titus Rounded** or **Starship · Titus Sharp**. Both preselect **GNOME Dark** and **DroidSansM Nerd Font** at **10 pt**. You can change these before clicking **Apply terminal theme**. With portable shell colors, Studio offers the bundled font if it finds no Nerd Font. Select the font in your terminal’s preferences.
+**Starship · Titus Rounded** uses [RTD’s Chris Titus-inspired configuration](titus.toml). **Starship · Titus Sharp** changes only the two ends of the bar. [Compare both in a running Bash session](../../GALLERY.md#titus-prompts).
 
-Rounded uses RTD’s Chris Titus-inspired Starship configuration. Sharp changes only the two end caps. Both show your username, shortened path and local 24-hour time. Enter a Git repository to see the branch and status. Supported projects can also show language versions and Docker context. [Compare the two previews](../../GALLERY.md#titus-prompts).
+| What you want | After choosing the prompt |
+| --- | --- |
+| Match the screenshot | Keep **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Studio offers to install the matching regular face from RTD’s local archive if needed. |
+| Change only the prompt | Set **Colors** and **Font** to **Keep current**. Your terminal needs a Nerd Font to draw the separators and icons. |
+| Use portable shell colors | Studio offers the bundled font if it finds no Nerd Font. Select the font in your terminal’s own preferences. |
 
-To apply the same combination from the command line, use this command or substitute `titus-sharp`:
+**From the command line**, specify the palette and font explicitly to match the screenshot. This example uses Ptyxis and Bash:
 
 ```bash
-rtd-theme-studio apply-terminal --target ptyxis --shell bash --palette gnome-dark --prompt titus-rounded --font droid-regular --size 10
+rtd-theme-studio apply-terminal --target ptyxis --shell bash \
+  --prompt titus-rounded --palette gnome-dark --font droid-regular --size 10
 ```
+
+To switch to pointed ends without changing your current colors or font:
+
+```bash
+rtd-theme-studio apply-terminal --shell bash --prompt titus-sharp
+```
+
+Replace `bash` with `zsh` if needed. Open a new shell after each change. To reverse the most recent terminal change, run `rtd-theme-studio undo-terminal` and open a new shell again.
+
+### Terminal troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| No Titus choices | Close Studio, run `rtd-self-update`, then run `rtd-theme-studio list terminal --search titus`. Look for `titus-rounded` and `titus-sharp` before reopening Studio. [Help for older updaters](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation) |
+| Boxes instead of arrows or icons | Select a Nerd Font in the active terminal profile and reopen the terminal. To match the screenshot, install and select **DroidSansM Nerd Font** (`droid-regular`). The similarly named **DroidSansM Nerd Font Mono** (`droid`) scales the symbols differently. |
+| Only the username, path and time | This is normal at home. Enter a Git repository to see its branch. Status symbols appear when there are changes. Language versions and Docker context depend on the project and available tools. |
+| The old prompt is still visible | In a new terminal run `ps -p $$ -o comm=` to check which shell is running. Apply the prompt to that shell. For Starship, `printenv STARSHIP_CONFIG` should show Studio’s managed TOML file. |
 
 ### Fonts
 

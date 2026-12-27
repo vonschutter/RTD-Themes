@@ -2,7 +2,7 @@
 
 Use **RTD Theme Studio** to give GNOME a familiar layout, change the colors and wallpaper, or set up your terminal.
 
-[Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](GALLERY.md) · [Install RTD](https://github.com/vonschutter/RTD-Setup#install)
+[Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](GALLERY.md) · [Terminal themes](#terminal-themes) · [Install RTD](https://github.com/vonschutter/RTD-Setup#install)
 
 ![Falling Leaves wallpaper with orange and red maple leaves on a dark forest floor](modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg)
 
@@ -17,7 +17,7 @@ RTD desktop and VDI installations include Theme Studio. Open **RTD → RTD Theme
 | Theme Studio on GNOME | `rtd-theme-studio` | `./plus-themes.sh --studio` |
 | Studio’s interactive text menu | `rtd-theme-studio --terminal` | `./plus-themes.sh --studio --terminal` |
 
-If you already have RTD but don’t see **OS Look**, **Plus!** and **Terminal**, close Studio, run `rtd-self-update`, then reopen it. The updater uses the Themes revision selected by RTD Setup. If an older updater only downloaded the installer, follow the [upgrade instructions](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation).
+If you already have RTD but don’t see the **Terminal** tab or the **Titus** prompts, close Studio, run `rtd-self-update`, then reopen it. The updater uses the Themes revision selected by RTD Setup. If an older updater only downloaded the installer, follow the [upgrade instructions](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation).
 
 ## Theme Studio on GNOME
 
@@ -42,11 +42,17 @@ Use **Themes** and **Icons** to install individual families, **Customize** to mi
 
 ## Terminal themes
 
-[![Terminal tab showing the Starship Titus Rounded preview, editable ANSI colors and bundled font installer](modules/Theme-Studio/Media_files/terminal.png)](modules/Theme-Studio/README.md#terminal)
+The Chris Titus-inspired Starship prompts show your username, directory and local time. [See how the prompt changes in a Git project](GALLERY.md#titus-prompts) as you stage a file.
 
-For a segmented prompt, choose [Starship · Titus Rounded or Titus Sharp](GALLERY.md#titus-prompts). Both show your current directory and time, plus Git status and language versions when relevant. Studio selects GNOME Dark and DroidSansM Nerd Font at 10 pt to match the preview.
+| Starship · Titus Rounded | Starship · Titus Sharp |
+| --- | --- |
+| ![Studio preview with rounded ends](image/README/terminal/titus-rounded.png) | ![Studio preview with pointed ends](image/README/terminal/titus-sharp.png) |
 
-You can also choose a [terminal palette, prompt and font](modules/Theme-Studio/README.md#terminal) independently. Studio supports Ptyxis, GNOME Terminal and Tilix, with portable shell colors for other compatible terminals. Install one or all ten bundled Nerd Font Mono families, or choose online Nerd Fonts or Microsoft fonts.
+1. In [**Theme Studio → Terminal**](modules/Theme-Studio/README.md#terminal), select your terminal and the shell you use (**Bash** or **Zsh**).
+2. Under **Prompt**, choose **Starship · Titus Rounded** or **Starship · Titus Sharp**. For the look above, keep **GNOME Dark** and **DroidSansM Nerd Font** at **10 pt**.
+3. Click **Apply terminal theme**, review any installation prompts, then open a **new terminal window**. To go back, select **Undo terminal change** and open another window.
+
+Studio supports Ptyxis, GNOME Terminal and Tilix. For other compatible terminals, use portable shell colors and set the font in the terminal itself. You can also [keep your current colors and font](modules/Theme-Studio/README.md#titus-prompts), [choose another palette](GALLERY.md#terminal-palettes) or [install fonts](modules/Theme-Studio/README.md#fonts) without changing the prompt.
 
 > **Two different terminal commands:** `rtd-theme-studio --terminal` opens Studio’s text menu. The top-level `./plus-themes.sh --terminal` is a legacy **system-wide** Nerd Fonts and Starship installer that changes Bash startup files. Use the Studio tab for per-user changes.
 
