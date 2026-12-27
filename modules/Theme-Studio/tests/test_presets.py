@@ -4,12 +4,12 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gnome_extensions as ext
 import presets
-from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND
+from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND, SHELL
 
 
 class Settings:
@@ -103,8 +103,8 @@ class Presets(unittest.TestCase):
                 ensure.assert_called_once_with(self.studio.data, [ext.USER_THEMES, ext.DOCK if mac else ext.PANEL])
                 self.assertEqual(self.settings.get(INTERFACE, 'gtk-theme'), repr(item['gtk']))
                 self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), repr(item['icons']))
-                self.assertIn('other', self.settings.get(ext.SHELL, 'enabled-extensions'))
-                self.assertNotIn(ext.UBUNTU_DOCK, self.settings.get(ext.SHELL, 'enabled-extensions'))
+                self.assertEqual(self.settings.get(ext.SHELL, 'enabled-extensions'),
+                                 repr(['other', ext.DOCK if mac else ext.PANEL, ext.USER_THEMES]))
                 self.assertEqual(self.settings.get(WM, 'button-layout').startswith("'close"), mac)
                 self.studio.recover(True)
                 self.assertIn(ext.UBUNTU_DOCK, self.settings.get(ext.SHELL, 'enabled-extensions'))
@@ -138,14 +138,44 @@ class Presets(unittest.TestCase):
             self.assertEqual(self.settings.get(INTERFACE, 'cursor-theme'), "'default'")
             self.assertEqual(self.settings.get(dock, 'dock-position'), "'LEFT'")
             enabled = self.settings.get(ext.SHELL, 'enabled-extensions')
-            self.assertNotIn(ext.DOCK, enabled)
-            self.assertIn(ext.UBUNTU_DOCK, enabled)
-            self.assertIn('new@example', enabled)
+            self.assertEqual(enabled, repr(['new@example', ext.UBUNTU_DOCK, ext.USER_THEMES]))
             studio.recover(True)
             self.assertEqual(self.settings.get(dock, 'dock-position'), "'BOTTOM'")
             self.assertEqual(self.settings.get(WM, 'button-layout'), "'close,minimize,maximize:'")
             studio.apply_look('aurora-light')
             self.assertEqual(self.settings.get(dock, 'dock-position'), "'LEFT'")
+
+    def test_shell_reapply_refreshes_stale_stylesheet_and_undo_restores_order(self):
+        css = self.studio.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
+        css.parent.mkdir(parents=True)
+        css.touch()
+        original = ['first', ext.USER_THEMES, 'second', ext.DOCK]
+        self.settings.values[ext.SHELL, 'enabled-extensions'] = repr(original)
+        self.settings.values[SHELL, 'name'] = "'Orchis-Dark'"
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''), \
+                patch.object(self.settings, 'set', wraps=self.settings.set) as writes:
+            self.studio.apply(shell='Orchis-Dark')
+            writes.assert_has_calls([call(SHELL, 'name', "''"), call(SHELL, 'name', "'Orchis-Dark'")])
+        self.assertEqual(self.settings.get(ext.SHELL, 'enabled-extensions'),
+                         repr(['first', 'second', ext.DOCK, ext.USER_THEMES]))
+        self.studio.recover(True)
+        self.assertEqual(self.settings.get(ext.SHELL, 'enabled-extensions'), repr(original))
+        self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
+
+    def test_failed_shell_refresh_restores_the_original_name(self):
+        self.settings.values[SHELL, 'name'] = "'Orchis-Dark'"
+        write = self.settings.set
+        failures = [False, True, False]
+
+        def fail_second_write(schema, key, value):
+            if failures.pop(0):
+                raise StudioError('Interrupted reload')
+            write(schema, key, value)
+
+        with patch.object(self.settings, 'set', side_effect=fail_second_write):
+            with self.assertRaisesRegex(StudioError, 'rolled back'):
+                self.studio.transaction([(SHELL, 'name', "'Orchis-Dark'")])
+        self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
 
     def test_compact_css_is_scoped_and_reversible(self):
         css3 = self.studio.config / 'gtk-3.0/gtk.css'

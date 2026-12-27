@@ -279,6 +279,12 @@ def activation(settings, requested, previous=None):
         if disabled != old_disabled:
             changes.append((SHELL, 'disabled-extensions', GLib.Variant('as', disabled).print_(True)))
     enabled = list(dict.fromkeys([*enabled, *requested]))
+    # Shell re-enables user-mode extensions in list order after unlock.
+    # A panel or dock loading its own stylesheet later can undo User Themes
+    # without changing the saved theme name. Keep all other relative ordering.
+    if USER_THEMES in requested:
+        enabled.remove(USER_THEMES)
+        enabled.append(USER_THEMES)
     changes.append((SHELL, 'enabled-extensions', GLib.Variant('as', enabled).print_(True)))
     return changes
 

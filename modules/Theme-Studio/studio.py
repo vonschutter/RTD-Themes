@@ -666,6 +666,12 @@ class Studio:
                 if reset_gtk4:
                     self.clear_gtk4()
                 for schema, key, value in changes:
+                    # The saved name may still be correct after Shell lost its
+                    # stylesheet. An identical write emits no changed::name.
+                    # Refresh inside the existing snapshot/rollback boundary.
+                    if (schema == SHELL and key == 'name' and value != quote('')
+                            and self.settings.get(schema, key) == value):
+                        self.settings.set(schema, key, quote(''))
                     self.settings.set(schema, key, value)
                     if schema == 'org.gnome.shell':
                         from gnome_extensions import settle

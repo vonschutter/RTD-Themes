@@ -31,7 +31,7 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-On 2026-12-27 the commands above passed: **68 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-27 the commands above passed: **70 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |
@@ -69,11 +69,13 @@ The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Way
 3. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.
 4. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](../../doc/GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
 5. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
+6. Apply **Orchis-Dark** under **Customize → GNOME Shell**. Lock and unlock the session. Check that the floating panel returns on the desktop, then reapply the same variant and verify that the dock and wallpaper are unchanged.
 
 ### What was verified separately
 
 - All 33 source families installed with the default build profile in disposable homes with Python network downloads blocked. The automated digest test alone does not build every family or profile.
 - GNOME Shell switched between the six OS looks without a logout using installed extensions. Native remote installation and cancellation were tested with simulated D-Bus responses. Updated extensions can still require a new session.
+- In a private GNOME Shell 50.1 session, a test extension reset the stylesheet when returning from `unlock-dialog` to user mode. With User Themes last, the Orchis-Dark panel returned to a height of 38 logical pixels and a 3-pixel margin. Reapplying the same name also restored a deliberately cleared stylesheet. This tests Shell mode changes, not authentication.
 - The Classic sample measured 24 logical pixels for a single-line header in GTK 3 and GTK 4. Subtitles, extra controls, application styling and accessibility settings can change this.
 - Running Ptyxis and Tilix windows reported the selected background, foreground and ANSI green. GNOME Terminal writes were tested with the distribution schema in an isolated settings store. Bash, Zsh and the bundled Starship executable were exercised.
 - The Titus screenshots show interactive Bash in VTE with a disposable home and Git repository. The shell loaded Studio’s startup block. Both captures use the same Node.js project, first with an untracked file and then with that file staged.

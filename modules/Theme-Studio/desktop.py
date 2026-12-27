@@ -1,5 +1,5 @@
 """Appearance-only transitions. Never clear the GNOME settings tree."""
-from gnome_extensions import DOCK, PANEL, SHELL, UBUNTU_DOCK
+from gnome_extensions import DOCK, PANEL, SHELL, UBUNTU_DOCK, USER_THEMES
 
 DASH = {PANEL, DOCK, UBUNTU_DOCK}
 DASH_SCHEMAS = {'org.gnome.shell.extensions.dash-to-dock', 'org.gnome.shell.extensions.dash-to-panel'}
@@ -41,7 +41,11 @@ def transition(settings, changes, previous, layout):
             current = settings.get(SHELL, key)
             values = unpack(incoming.get((SHELL, key), current))
             values = [item for item in values if item not in DASH]
-            values.extend(item for item in previous[key] if item in DASH)
+            # Keep the theme loader last when restoring a pre-layout dock.
+            insert = len(values)
+            if key == 'enabled-extensions' and (SHELL, key) in incoming and values[-1:] == [USER_THEMES]:
+                insert -= 1
+            values[insert:insert] = [item for item in previous[key] if item in DASH]
             if values != unpack(current):
                 incoming[SHELL, key] = GLib.Variant('as', values).print_(True)
     # A mode-provided Ubuntu Dock must be suppressed before the replacement
