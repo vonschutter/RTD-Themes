@@ -5,8 +5,11 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import urllib.request
 import zipfile
+
+import theme_requirements as requirements
 
 SHELL = 'org.gnome.shell'
 USER_THEMES = 'user-theme@gnome-shell-extensions.gcampax.github.com'
@@ -40,6 +43,7 @@ def shell_version():
 
 
 def command(*args, **kwargs):
+    requirements.require(args[0])
     try:
         result = subprocess.run(args, text=True, capture_output=True, timeout=60, **kwargs)
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -98,6 +102,9 @@ def install(data, uuid, version):
     tag = info.get('shell_version_map', {}).get(version, {}).get('pk')
     if info.get('uuid') != uuid or not isinstance(tag, int):
         raise ValueError(f'No compatible release for GNOME Shell {version}.')
+    if not requirements.confirm(f'Install {uuid} from extensions.gnome.org for your account? '
+                                'A new login may be needed for this extension.'):
+        raise requirements.Cancelled('Extension setup cancelled. Retry the same selection when ready.')
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=data) as tmp:
         stage = Path(tmp)
@@ -128,14 +135,122 @@ def install(data, uuid, version):
     return target
 
 
+class ShellSession:
+    """Same session-bus API as Extension Manager, without Shell.Eval or restarts."""
+    interface = 'org.gnome.Shell.Extensions'
+
+    def __init__(self):
+        from gi.repository import Gio
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.settings = Gio.Settings.new(SHELL)
+
+    def call(self, method, uuid):
+        from gi.repository import Gio, GLib
+        try:
+            result = self.bus.call_sync(
+                self.interface, '/org/gnome/Shell/Extensions', self.interface, method,
+                GLib.Variant('(s)', (uuid,)), None, Gio.DBusCallFlags.NONE,
+                300000 if method == 'InstallRemoteExtension' else 5000, None)
+            return result.unpack()[0]
+        except GLib.Error as error:
+            raise ValueError(f'{method}: {error.message}') from error
+
+    def install(self, uuid):
+        # Shell's native confirmation dialog installs AND enables immediately.
+        # Return activation to its prior state so Studio can snapshot it for
+        # Undo, or leave the session unchanged if a later request is cancelled.
+        from gi.repository import Gio
+        keys = ('enabled-extensions', 'disabled-extensions')
+        before = {key: self.settings.get_strv(key) for key in keys}
+        try:
+            result = self.call('InstallRemoteExtension', uuid)
+            if result == 'cancelled':
+                raise requirements.Cancelled('GNOME extension installation cancelled. Apply the same look again when ready.')
+            if result != 'successful':
+                raise ValueError(f'GNOME could not install {uuid}: {result}')
+            # InstallRemoteExtension returns while an asynchronous enable can
+            # still be running. Never race that first load with a disable.
+            if not self.settings.get_boolean('disable-user-extensions'):
+                for _ in range(20):
+                    if self.call('GetExtensionInfo', uuid).get('state') in (1, 3, 4):
+                        break
+                    time.sleep(.1)
+        finally:
+            Gio.Settings.sync()
+            for key, original in before.items():
+                current = self.settings.get_strv(key)
+                if (uuid in current) != (uuid in original):
+                    restored = [u for u in current if u != uuid]
+                    if uuid in original:
+                        restored.insert(original.index(uuid), uuid)
+                    if not self.settings.set_strv(key, restored):
+                        raise ValueError(f'Could not restore {key} after installing {uuid}.')
+            Gio.Settings.sync()
+
+
+def live_shell(data=None):
+    """Do not contact the real desktop from an isolated home/settings backend."""
+    import pwd
+    if (os.getenv('GSETTINGS_BACKEND', 'dconf') != 'dconf'
+            or Path.home() != Path(pwd.getpwuid(os.getuid()).pw_dir)
+            or not os.getenv('DBUS_SESSION_BUS_ADDRESS')):
+        return None
+    from gi.repository import Gio, GLib
+    if data is not None and data != Path(GLib.get_user_data_dir()):
+        return None
+    if not Gio.SettingsSchemaSource.get_default().lookup(SHELL, True):
+        return None
+    try:
+        session = ShellSession()
+        session.call('GetExtensionInfo', USER_THEMES)
+        return session
+    except (GLib.Error, ValueError):
+        return None
+
+
+def resolve(data, uuid, version, session):
+    path = installed(data, uuid, version)
+    local = roots(data)[0] / uuid
+    if path:
+        # A distro package installed during this session may be on disk but
+        # absent from Shell's registry. Only Shell can register it live. Never
+        # use its downloader over an existing user copy.
+        if (not session or path == local or uuid not in IDS
+                or session.call('GetExtensionInfo', uuid)):
+            return path
+    if uuid not in IDS:
+        raise ValueError('Not a supported extension.')
+    if session:
+        if (session.settings.props.settings_schema.has_key('allow-extension-installation')
+                and not session.settings.get_boolean('allow-extension-installation')):
+            if path:
+                return path
+            raise ValueError('Extension installation is disabled by GNOME policy.')
+        # Do not unpack over a local copy. Updating a loaded version may
+        # require a new login; the staged installer preserves the old files.
+        if not local.exists() and not local.is_symlink() and not session.call('GetExtensionInfo', uuid):
+            try:
+                session.install(uuid)
+            except ValueError as error:
+                if path:
+                    return path  # Installed system copy is usable at the next login.
+                raise ValueError(f'{error}. Check the network and retry the selection.') from error
+            path = installed(data, uuid, version)
+            if not path:
+                raise ValueError('Shell reported success, but the compatible files could not be verified.')
+            return path
+    return install(data, uuid, version)
+
+
 def ensure(data, requested):
     if os.geteuid() == 0:
         raise ValueError('Install GNOME extensions as your desktop user.')
     version = shell_version()
+    session = live_shell(data)
     paths = {}
     for uuid in requested:
         try:
-            paths[uuid] = installed(data, uuid, version) or install(data, uuid, version)
+            paths[uuid] = resolve(data, uuid, version, session)
         except (ValueError, OSError, zipfile.BadZipFile) as error:
             raise ValueError(f'Cannot install {uuid} for GNOME {version}: {error}') from error
     return paths
@@ -155,22 +270,63 @@ def activation(settings, requested, previous=None):
     if settings.has(SHELL, 'disable-user-extensions') and current('disable-user-extensions'):
         changes.append((SHELL, 'disable-user-extensions', 'false'))
     enabled = current('enabled-extensions') if previous is None else previous
+    ubuntu_dock = UBUNTU_DOCK in enabled
+    if conflict and not ubuntu_dock:
+        session = live_shell()
+        if session:
+            info = session.call('GetExtensionInfo', UBUNTU_DOCK)
+            ubuntu_dock = info.get('enabled', False) or info.get('state') == 1
     enabled = [item for item in enabled if item not in conflict]
     if settings.has(SHELL, 'disabled-extensions'):
-        disabled = [item for item in current('disabled-extensions') if item not in requested]
+        old_disabled = current('disabled-extensions')
+        disabled = [item for item in old_disabled if item not in requested]
         # Ubuntu Dock can be enabled by the session mode, not the user list.
-        if conflict:
+        if conflict and ubuntu_dock:
             disabled.append(UBUNTU_DOCK)
-        changes.append((SHELL, 'disabled-extensions', GLib.Variant('as', list(dict.fromkeys(disabled))).print_(True)))
+        disabled = list(dict.fromkeys(disabled))
+        if disabled != old_disabled:
+            changes.append((SHELL, 'disabled-extensions', GLib.Variant('as', disabled).print_(True)))
     enabled = list(dict.fromkeys([*enabled, *requested]))
     changes.append((SHELL, 'enabled-extensions', GLib.Variant('as', enabled).print_(True)))
     return changes
 
 
+def settle(key):
+    # Shell handles the enabled/disabled lists asynchronously. If both signals
+    # see the final lists before the first load finishes, extensions may be
+    # initialized twice, and fail the next time we switch layouts.
+    if key not in ('disabled-extensions', 'disable-user-extensions'):
+        return
+    session = live_shell()
+    if session:
+        for _ in range(20):
+            dock = session.call('GetExtensionInfo', UBUNTU_DOCK)
+            if dock.get('state') not in (1, 7, 8):
+                break
+            time.sleep(.05)
+
+
 def status(requested):
+    session = live_shell()
+    if session:
+        try:
+            for uuid in requested:
+                info = session.call('GetExtensionInfo', uuid)
+                if info and not info.get('enabled') and info.get('state') != 1:
+                    session.call('EnableExtension', uuid)
+            for _ in range(10):
+                states = {uuid: session.call('GetExtensionInfo', uuid) for uuid in requested}
+                if all(info.get('state') == 1 for info in states.values()):
+                    return ''
+                time.sleep(.15)
+            errors = [f'{uuid}: {info["error"]}' for uuid, info in states.items() if info.get('error')]
+            if errors:
+                return ' GNOME reported extension errors: ' + '; '.join(errors)
+        except ValueError:
+            pass  # Older Shell versions may only support the CLI.
     try:
         active = command('gnome-extensions', 'list', '--active').splitlines()
-    except ValueError:
+    except (ValueError, requirements.Cancelled):
         active = []
     pending = [uuid for uuid in requested if uuid not in active]
     if pending:
@@ -187,3 +343,32 @@ def profile_dependencies(data, profile):
     layout = DOCK if mac or profile == 'moca-smooth' else PANEL
     indicators = UBUNTU_INDICATORS if installed(data, UBUNTU_INDICATORS, shell_version()) else INDICATORS
     return [USER_THEMES, layout, CAFFEINE, indicators, *([COVERFLOW, DESKTOP_ICONS] if mac else [APPS_MENU])]
+
+
+def desktop_settings(settings, style, mode, icon_path):
+    """Only OS Look changes window controls and layout-specific preferences."""
+    mac = style == 'mac'
+    classic = style == 'classic'
+    if mac:
+        schema = 'org.gnome.shell.extensions.dash-to-dock'
+        values = {'dock-position': "'BOTTOM'", 'extend-height': 'false',
+                  'dock-fixed': 'true', 'dash-max-icon-size': '52', 'show-apps-at-top': 'false'}
+    else:
+        schema = 'org.gnome.shell.extensions.dash-to-panel'
+        # Empty per-monitor maps use the single bottom/size defaults on all
+        # displays. Keep the original JSON in the same snapshot as the theme.
+        background = ('#373b40' if mode == 'dark' else '#c0c0c0') if classic else (
+            '#181818' if mode == 'dark' else '#ededed')
+        values = {'panel-position': "'BOTTOM'", 'panel-positions': "'{}'", 'panel-element-positions': "'{}'",
+                  'panel-sizes': "'{}'", 'panel-size': '32' if classic else '40',
+                  'group-apps': 'false' if classic else 'true',
+                  'trans-use-custom-bg': 'true', 'trans-bg-color': repr(background),
+                  'trans-use-custom-opacity': 'true', 'trans-panel-opacity': '1.0'}
+        start = (Path(icon_path) / 'places/48/start-here.png' if classic else
+                 Path(__file__).parent / 'Media_files' / f'start-{mode}.svg')
+        if start.is_file():
+            values['show-apps-icon-file'] = repr(str(start.resolve()))
+    layout = 'close,minimize,maximize:' if mac else ':minimize,maximize,close'
+    changes = [('org.gnome.desktop.wm.preferences', 'button-layout', repr(layout))]
+    changes.extend((schema, key, value) for key, value in values.items() if settings.has(schema, key))
+    return changes

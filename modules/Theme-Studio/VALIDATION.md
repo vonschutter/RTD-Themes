@@ -1,5 +1,14 @@
 # Theme Studio validation
 
+## OS Look and Plus! (2026-12-27)
+
+- 19 Studio tests and 22 Manager tests passed with the release archives enabled. The galleries expose 87 cards across seven tabs. The GTK smoke test covered search, applying Jazz, Undo and cancellation of the prerequisite dialog.
+- The six OS looks and 18 Plus! palettes applied and undid in a disposable home. GTK 4 parsed each stylesheet, and all 342 generated desktop/folder icons decoded successfully. WhiteSur GTK and icons built from the catalog commits in Bubblewrap.
+- An isolated headless GNOME Shell 50.1 on a private session bus switched between all six OS looks, including from Ubuntu Dock, without a logout. The test connected Studio to that temporary Shell explicitly. User Themes and the selected dock or panel reached active state after each change. Redundant extension setting writes previously caused a double activation and a Dash to Panel error on switching back.
+- The live session used already installed extensions. Native remote installation and cancellation were tested with simulated D-Bus responses, not by accepting an installation prompt on the user's desktop.
+
+## Earlier catalog validation
+
 Validation performed through 2026-10-27. All appearance tests used temporary homes and fake or in-memory settings. The user's GNOME appearance was not changed.
 
 ## Automated and UI checks

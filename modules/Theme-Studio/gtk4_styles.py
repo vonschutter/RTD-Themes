@@ -6,7 +6,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent / 'gtk4'
 MARKER = '/* RTD Theme Studio */'
-LEGACY = {'Windows-95', 'OS-2-Warp-4', 'Solaris-9', 'Windows-10-Dark'}
+LEGACY = {'Windows-95', 'RTD-Classic-Dark', 'Windows-10', 'OS-2-Warp-4', 'Solaris-9', 'Windows-10-Dark'}
 
 
 def unpack_resources(bundle, cache):
@@ -72,3 +72,46 @@ def stylesheet(theme_dir, name, cache):
             text = text.replace('url("assets/', f'url("{theme_dir.as_uri()}/assets/')
             return f'{MARKER}\n/* {source.as_uri()} */\n{text}\n' + (HERE / 'legacy.css').read_text()
     return f'{MARKER}\n@import url("{source.as_uri()}");\n'
+
+
+PLUS_START = '\n/* RTD Plus! highlight */\n'
+PLUS_END = '/* End RTD Plus! highlight */\n'
+
+
+def highlight_css(path, color=None):
+    """Replace only the managed accent block, preserving the underlying look."""
+    if path.is_symlink():
+        return False
+    text = path.read_text() if path.exists() else ''
+    before, start, tail = text.partition(PLUS_START)
+    if start:
+        _, end, after = tail.partition(PLUS_END)
+        if not end:
+            raise ValueError(f'Incomplete Plus! highlight in {path}. Restore the closing comment and retry.')
+        text = before + after
+    if color:
+        if not re.fullmatch('#[0-9a-fA-F]{6}', color):
+            raise ValueError('Invalid Plus! highlight.')
+        # Choose a legible foreground against the precise wallpaper highlight.
+        channels = [int(color[n:n+2], 16) / 255 for n in (1, 3, 5)]
+        luminance = sum(weight * ((v + .055) / 1.055) ** 2.4
+                        for weight, v in zip((.2126, .7152, .0722), channels))
+        ink = '#101010' if luminance > .18 else '#ffffff'
+        text += PLUS_START + f'''@define-color accent_bg_color {color};
+@define-color accent_fg_color {ink};
+@define-color theme_selected_bg_color {color};
+@define-color theme_selected_fg_color {ink};
+selection, row:selected, listview > row:selected, button.suggested-action,
+switch:checked, progressbar progress, scale highlight {{
+  background-color: {color};
+  color: {ink};
+}}
+''' + PLUS_END
+    if start or color:
+        if text:
+            with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as tmp:
+                tmp.write(text)
+            Path(tmp.name).replace(path)
+        else:
+            path.unlink()
+    return True

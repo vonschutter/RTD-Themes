@@ -71,6 +71,7 @@ SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 readonly SCRIPT_PATH SCRIPT_DIR
 readonly BANNER="${SCRIPT_DIR}/Media_files/theme-manager-banner.png"
 readonly PACKS="${SCRIPT_DIR}/plus.py"
+readonly REQUIREMENTS="${SCRIPT_DIR}/../Theme-Studio/theme_requirements.py"
 readonly GTK_FRONTEND="${SCRIPT_DIR}/theme-manager-gtk.py"
 
 die() { echo "Error: $*" >&2; exit 1; }
@@ -78,7 +79,7 @@ warn() { echo "Warning: $*" >&2; }
 info() { echo "Info: $*" >&2; }
 
 require() {
-	command -v "$1" >/dev/null 2>&1 || die "Missing required command: $1"
+	command -v "$1" >/dev/null 2>&1 || python3 "$REQUIREMENTS" "$1"
 }
 
 desktop_matches() {
@@ -219,6 +220,13 @@ install_python_gtk_dependencies() {
 
 ensure_python_gtk_frontend() {
 	gtk_frontend_ready && return 0
+	# A desktop launcher normally has no terminal for sudo. Keep the GUI
+	# unprivileged and let the shared helper authorize only the package manager.
+	if command -v python3 >/dev/null && (( EUID != 0 )); then
+		python3 "$REQUIREMENTS" gtk3-bindings || return $?
+		gtk_frontend_ready
+		return
+	fi
 	info "Installing the Python GTK components required by the RTD Theme Manager."
 	rtd::bootstrap_library "_rtd_library" || {
 		warn "Unable to load the RTD dependency installer."
@@ -595,6 +603,8 @@ main() {
 			fi
 			if ensure_python_gtk_frontend; then
 				exec python3 "$GTK_FRONTEND"
+			elif [[ $? == 125 ]]; then
+				return 125
 			fi
 			run_dialog_fallback
 			;;

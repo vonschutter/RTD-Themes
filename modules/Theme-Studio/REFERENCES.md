@@ -2,6 +2,14 @@
 
 Public sources reviewed on 2026-10-22. This is an independent RTD implementation, not an upstream LinuxTex release or an affiliation claim.
 
+## OS Look, Plus! 98 and live extensions
+
+- Windows styles use bundled [B00merang Windows 95](https://github.com/B00merang-Project/Windows-95), [Windows 10](https://github.com/B00merang-Project/Windows-10) and [Windows 10 Dark](https://github.com/B00merang-Project/Windows-10-Dark). The Classic dark palette is an RTD adaptation. Icon sources: [Chicago95](../../icon/README.md) and [We10X](https://github.com/yeyushengfan258/We10X-icon-theme).
+- Mac uses the [WhiteSur GTK](https://github.com/vinceliuice/WhiteSur-gtk-theme) and [WhiteSur icon](https://github.com/vinceliuice/WhiteSur-icon-theme) revisions in the Studio catalog.
+- [Dash to Panel](https://github.com/home-sweet-gnome/dash-to-panel) and [Dash to Dock](https://github.com/micheleg/dash-to-dock) provide the two layouts. Shell themes use [User Themes](https://extensions.gnome.org/extension/19/user-themes/).
+- [Extension Manager's implementation](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/exm-manager.c) uses the [Shell extensions D-Bus service](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/org.gnome.Shell.Extensions.xml). The [Shell downloader](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/extensionDownloader.js) prompts, downloads, registers and enables a new extension. [ReloadExtension is deprecated](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/shellDBus.js). Copying files on disk alone does not register them with the current Shell.
+- The [artwork notes](Media_files/plus98/ARTWORK.md) document the Plus! 98 reference material and generation prompts.
+
 ## Product and application references
 
 - [LinuxTex ThemeStudio on Payhip](https://payhip.com/LinuxTex): primary feature/design brief. Describes 30 looks, 15 GTK families, 17 icon families, 1,057 installable variants, original wallpapers, GTK4/Libadwaita GUI, terminal UI, component selection, local installation, removal, and Ubuntu reset. The listing does not publish the application source, paid asset collection, or full variant manifest.

@@ -2,9 +2,33 @@
 
 [RTD Themes](../../README.md) · [Local Plus! themes](../theme-manager/README.md) · [Tool Reference](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/TOOLS.md) · [Research and feature mapping](REFERENCES.md)
 
-An independent GTK4/Libadwaita GNOME appearance studio, inspired by the public LinuxTex ThemeStudio feature description. It provides a visual look gallery, searchable community theme and icon catalogs, a component mixer, saved looks, and reversible user-local changes. It does not contain the paid application's code, screenshots, or wallpapers.
+A GTK4/Libadwaita GNOME appearance studio, inspired by the public LinuxTex ThemeStudio feature description. It provides a visual look gallery, searchable community theme and icon catalogs, a component mixer, saved looks, and reversible user-local changes. It does not contain the paid application's code, screenshots, or wallpapers.
 
 ![Theme Studio look gallery](Media_files/preview.png)
+
+## OS Look and Plus!
+
+**OS Look** changes desktop structure. Choose a light or dark version of any of these:
+
+| Look | Applications and Shell | Icons | Layout |
+| --- | --- | --- | --- |
+| Windows 95 Classic | B00merang Windows 95 or an RTD dark adaptation | Chicago95 | Bottom taskbar, separate windows |
+| Windows 10 | B00merang Windows 10 | We10X special | Bottom taskbar, grouped windows |
+| Mac | WhiteSur | WhiteSur light or dark | Bottom dock, left-hand window controls |
+
+The previews are layout illustrations. Windows assets use the [verified bundled archives](../../packs.json) and the shared Theme Manager reader, not its profile scripts. Mac uses Studio's pinned GitHub builds when the right WhiteSur variants aren't installed. User Themes styles the Shell. Dash to Panel and Dash to Dock are mutually exclusive; Studio preserves unrelated extensions and saves affected layout preferences for Undo.
+
+![OS Look gallery](Media_files/os-look.png)
+
+**Plus!** is independent of the OS look. The 18 [wallpapers](Media_files/plus98/ARTWORK.md) reinterpret the Plus! 98 lineup rather than redistributing original files. Each palette has a matching set of desktop and folder icons, a native accent on GNOME 47+, and a small selection-color override for compatible GTK 4 apps. Studio chooses a suitable installed cursor, or keeps the current pointer. It does not change the application theme, light/dark mode, Shell theme, layout or extensions. Linked GTK stylesheets are left alone.
+
+![Plus! gallery](Media_files/plus-gallery.png)
+
+Apply **OS Look** first, then **Plus!**. For example, choose Mac Dark and then Falling Leaves to keep the dock and window controls but use autumn colors. Restart open apps to pick up CSS. **Undo last change** restores the last Studio appearance, not an earlier Theme Manager profile. Installed assets stay available.
+
+## Missing tools and extensions
+
+Theme Studio rechecks required build tools when installing a source theme. If a compiler or sandbox tool is missing, approve the named native package installation to continue. Only package installation needs administrator authorization. GNOME extension versions and schemas are checked when applying a Shell or layout selection; compatible plugins are installed in the current user's account, not as root.
 
 ## Launch
 
@@ -22,7 +46,7 @@ rtd-theme-studio --terminal
 rtd-theme-studio --help
 ```
 
-Run as your logged-in GNOME desktop user, without sudo. At startup, Theme Studio checks its runtime, graphical, isolated-build, rendering, and GNOME Shell theme requirements. When resolvable components are missing, it explains what is needed, asks permission, and uses the RTD dependency installer plus the system package manager to install them. Only the dependency helper is elevated, and it exits after installing system packages; downloads, isolated builds, theme copies, and desktop-setting changes run as the logged-in user. An upstream installer's `/output` path is a temporary Bubblewrap staging mount, not root's home or a system theme directory. Existing RTD registration discovers the executable automatically. Use **Library & Recovery → Add Theme Studio to app grid** for a user-local desktop launcher.
+Run as your logged-in GNOME desktop user, without sudo. At startup, Studio checks its runtime and GUI bindings. Working installations can open the galleries without first installing build tools or extensions. When resolvable components are missing, it explains what is needed, asks permission, and uses the RTD dependency installer plus the system package manager to install them. Only the dependency helper is elevated, and it exits after installing system packages; downloads, isolated builds, theme copies, and desktop-setting changes run as the logged-in user. An upstream installer's `/output` path is a temporary Bubblewrap staging mount, not root's home or a system theme directory. Existing RTD registration discovers the executable automatically. Use **Library & Recovery → Add Theme Studio to app grid** for a user-local desktop launcher.
 
 ## Features
 
@@ -38,7 +62,7 @@ Run as your logged-in GNOME desktop user, without sudo. At startup, Theme Studio
 The paid product advertises exactly 1,057 variants. Its manifest is unavailable publicly; this module does **not** claim that count. Catalog families and build profiles are real upstream integrations, and installed variant totals are measured from disk. Some dark-only families retain their dark artwork even when GNOME's application appearance preference is light.
 
 Gallery previews are rasterized at 560×315 before creating GTK textures.
-Applying a look still uses the original 4K wallpaper. Preview layout dimensions
+Applying a look still uses the full-resolution wallpaper. Preview layout dimensions
 alone do not limit decoded image memory.
 
 ## Requirements
@@ -48,7 +72,7 @@ alone do not limit decoded image memory.
 - Fedora/RHEL resource compiler: `glib2-devel` provides `glib-compile-resources`; `glib2` alone is insufficient. Distribution-packaged User Themes can use the global GLib schema source without an extension-local `schemas/` directory.
 - Source builds: Bubblewrap (`bwrap`) with unprivileged namespaces, Bash, standard Unix build tools, and `sassc` for GTK source themes. The sanitized build environment supplies `TERM=dumb` for upstream scripts that use terminal helpers. WhiteSur also requires `glib-compile-resources` and `xmllint`. Some upstream themes require Murrine and gnome-themes-extra for rendering.
 - Internet access to GitHub's codeload service when installing a family. Applying installed components works offline.
-- Shell themes: the launcher prefers the distribution’s **User Themes** package. If necessary the backend uses `gnome-extensions install` with a version-matched bundle from extensions.gnome.org. It verifies the UUID, locates local or system schemas and enables User Themes alongside existing extensions. Log out and back in once if the running Shell has not discovered it yet. Undo restores the previous extension settings, not the installed files.
+- Shell themes: Studio reuses compatible installed extensions. For a new extension, the running Shell can ask for confirmation, install it from extensions.gnome.org and activate it over D-Bus. Cancel to leave the selection unapplied. Studio checks the live state. If the service is unavailable or a local copy needs replacing, Studio offers a version-matched user install instead. Already loaded updates or files Shell has not discovered may need one new login. No forced restart. Undo restores settings, not the installed files.
 - GNOME 47+ for native accent colors. Complete looks retain the existing accent on earlier releases and report that limitation. Explicit unsupported accent requests fail before settings change.
 
 The launcher resolves these requirements through `_rtd_library` on supported Debian/Ubuntu, Fedora/RHEL, and openSUSE/SUSE systems. It asks before changing system packages and verifies both packages and actual commands/imports afterward. If repository, package-manager, authorization, or distribution support prevents automatic installation, it reports the remaining capabilities and an exact distribution-appropriate command to try manually.
@@ -60,6 +84,10 @@ GTK4 overrides are not a stable Libadwaita theming API. Application and GNOME Sh
 ```bash
 rtd-theme-studio list catalog --search orchis
 rtd-theme-studio list looks
+rtd-theme-studio list os
+rtd-theme-studio apply-os mac-dark
+rtd-theme-studio list plus
+rtd-theme-studio apply-plus falling-leaves
 rtd-theme-studio install orchis --profile compact-all-colors
 rtd-theme-studio list installed
 rtd-theme-studio apply --gtk Orchis-Dark --mode dark

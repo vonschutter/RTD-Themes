@@ -4,7 +4,11 @@
 
 ![Plus! theme gallery](modules/theme-manager/Media_files/main-window.png)
 
-## Try a theme
+## Theme Studio on GNOME
+
+Launch **RTD Theme Studio** or run `./plus-themes.sh --studio`. Choose **OS Look** for Windows 95 Classic, Windows 10 or Mac in light or dark mode. Choose **Plus!** for 18 [Plus! 98-inspired palettes](modules/Theme-Studio/README.md#os-look-and-plus) that change the wallpaper, highlights, icons and available pointer without rearranging the desktop. Apply an OS look first, then a palette. Both use Studio’s **Undo last change**.
+
+## Theme Manager
 
 On GNOME, open **Plus! Themes**, select a wallpaper preview, check the parts you want and click **Apply selected parts**. Use **Individual Elements → Save as Plus! theme** to keep a personal combination, or **Undo last theme** to restore the previous Plus! settings. Applications include GTK 3 and available GTK 4 styles, including client-drawn window borders. Restart open apps after applying. Classic 95 includes [Chicago95 icons](icon/README.md). **Shell** and **Layout** install missing GNOME extensions for your account; leave both unchecked for an offline change without extension setup.
 
@@ -20,7 +24,7 @@ From a checkout, the same choices are available without a system-wide theme inst
 
 Plasma users can add RTD Crisp and the two RTD Windows 11 variants with `./plus-themes.sh --install-plasma`, then choose a theme in **System Settings → Global Theme**. The GNOME controls do not write Plasma settings.
 
-The [pack catalog](packs.json) references the existing archives and wallpapers. New installations use bsdtar or GnomeAutoar to extract verified local assets under the current account. They do not execute archive installers. The legacy administrator options in [plus-themes.sh](plus-themes.sh), including `--all`, are for machine-wide provisioning and can run package installers. The [look-switcher command](modules/rtd-desktop-look-switcher.mod/README.md) remains an alias.
+The [pack catalog](packs.json) references the existing archives and wallpapers. RTD tries bsdtar, GnomeAutoar and available 7-Zip readers to unpack verified local assets under the current account. If none can handle the selected pack, RTD offers to install a reader and automatically retries your selection. They do not execute archive installers. The legacy administrator options in [plus-themes.sh](plus-themes.sh), including `--all`, are for machine-wide provisioning and can run package installers. The [look-switcher command](modules/rtd-desktop-look-switcher.mod/README.md) remains an alias.
 
 ## Terminal theme
 

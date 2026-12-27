@@ -440,6 +440,9 @@ class ThemeManager(Gtk.Window):
         except GLib.Error as exc:
             self.message("Theme operation failed", exc.message, Gtk.MessageType.ERROR)
             return
+        if job.get_if_exited() and job.get_exit_status() == 125:
+            # Setup was declined; leave the active gallery row and checks intact.
+            return
         self.read_appearance()
         for widget, values, active in (
             (self.global_theme, self.complete_themes, self.current_gtk),

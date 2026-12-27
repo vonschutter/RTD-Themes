@@ -25,6 +25,10 @@
       "gtk/Legacy-OS-UI-Compatability-Pack.7z",
       "Windows-XP/Windows XP Luna"
     ],
+    "Windows-10": [
+      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "Windows-10"
+    ],
     "Windows-10-Dark": [
       "gtk/Legacy-OS-UI-Compatability-Pack.7z",
       "Windows-10-Dark"

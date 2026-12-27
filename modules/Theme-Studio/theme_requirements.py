@@ -1,0 +1,132 @@
+"""Resolve a selected theme's requirements without running the theme as root.
+
+Only distro package-manager commands and the package names listed here cross
+the privilege boundary. Downloads, extraction and settings stay in the user's
+existing workflow, so successful setup resumes the exact selection.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import threading
+
+# Studio supplies a main-thread dialog to its installation worker.
+dialog = threading.local()
+
+
+class Cancelled(Exception):
+    """The user declined setup or cancelled the administrator prompt."""
+
+
+# Executable -> package provider for APT, DNF/Yum and Zypper, respectively.
+PROVIDERS = {
+    'bsdtar': ('libarchive-tools', 'bsdtar', 'bsdtar'),
+    'gsettings': ('libglib2.0-bin', 'glib2', 'glib2-tools'),
+    'gtk3-bindings': ('python3-gi gir1.2-gtk-3.0', 'python3-gobject gtk3',
+                      'python3-gobject-Gdk typelib-1_0-Gtk-3_0'),
+    'gnome-extensions': ('gnome-shell', 'gnome-shell', 'gnome-shell'),
+    'gnome-shell': ('gnome-shell', 'gnome-shell', 'gnome-shell'),
+    'glib-compile-schemas': ('libglib2.0-bin', 'glib2', 'glib2-tools'),
+    'glib-compile-resources': ('libglib2.0-dev-bin', 'glib2-devel', 'glib2-tools'),
+    'bwrap': ('bubblewrap', 'bubblewrap', 'bubblewrap'),
+    'xmllint': ('libxml2-utils', 'libxml2', 'libxml2-tools'),
+    'sassc': ('sassc', 'sassc', 'sassc'),
+}
+MANAGERS = (
+    ('/usr/bin/apt-get', '-y', '--no-remove', '--no-install-recommends', 'install'),
+    ('/usr/bin/dnf', '-y', 'install'),
+    ('/usr/bin/zypper', '--non-interactive', 'install', '--no-recommends'),
+)
+SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
+
+
+def system_tool(name):
+    return shutil.which(name, path=SYSTEM_PATH)
+
+
+def confirm(message):
+    if hasattr(dialog, 'confirm'):
+        return dialog.confirm(message)
+    if sys.stdin.isatty():
+        print(message, file=sys.stderr)
+        return input('Install and continue? [y/N] ').strip().lower() in ('y', 'yes')
+    if os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY'):
+        for name, args in (
+            ('zenity', ['--question', '--title=RTD Themes', '--ok-label=Install and continue',
+                        '--cancel-label=Cancel', '--text=' + message]),
+            ('kdialog', ['--title', 'RTD Themes', '--yesno', message]),
+            ('yad', ['--title=RTD Themes', '--button=Cancel:1', '--button=Install and continue:0',
+                     '--text=' + message]),
+        ):
+            tool = system_tool(name)
+            if tool:
+                return subprocess.run([tool, *args], check=False).returncode == 0
+        # The GTK manager can be installed without any external dialog utility.
+        try:
+            import gi
+            gi.require_version('Gtk', '3.0')
+            from gi.repository import Gtk
+        except (ImportError, ValueError):
+            pass
+        else:
+            if Gtk.init_check()[0]:
+                question = Gtk.MessageDialog(text='Install theme requirements?', message_type=Gtk.MessageType.QUESTION)
+                question.format_secondary_text(message)
+                question.add_buttons('Cancel', Gtk.ResponseType.CANCEL, 'Install and continue', Gtk.ResponseType.OK)
+                try:
+                    return question.run() == Gtk.ResponseType.OK
+                finally:
+                    question.destroy()
+    raise ValueError(message + ' Open RTD Theme Manager in a desktop session or terminal to approve installation.')
+
+
+def available(command):
+    if command == 'gtk3-bindings':
+        return subprocess.run(
+            [sys.executable, '-c', 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk, GdkPixbuf'],
+            stderr=subprocess.DEVNULL, check=False,
+        ).returncode == 0
+    return bool(shutil.which(command))
+
+
+def require(*commands):
+    missing = [cmd for cmd in dict.fromkeys(commands) if not available(cmd)]
+    if not missing:
+        return
+    if any(cmd not in PROVIDERS for cmd in missing):
+        raise ValueError('No verified package mapping for: ' + ', '.join(missing))
+    for index, manager in enumerate(MANAGERS):
+        if os.access(manager[0], os.X_OK):
+            break
+    else:
+        if not system_tool('yum'):
+            raise ValueError('No supported package manager for: ' + ', '.join(missing))
+        index, manager = 1, (system_tool('yum'), '-y', 'install')
+    packages = list(dict.fromkeys(pkg for cmd in missing for pkg in PROVIDERS[cmd][index].split()))
+    terminal = sys.stdin.isatty() and not hasattr(dialog, 'confirm')
+    admin = system_tool('sudo') if terminal else system_tool('pkexec')
+    names = ', '.join(packages)
+    if not admin:
+        raise ValueError(f'No authorization helper is available. Ask an administrator to install {names}, then retry.')
+    if not confirm(f'This selection needs {names}. Install from your configured repositories and continue? '
+                   'Only package installation needs administrator access.'):
+        raise Cancelled('Setup cancelled. Your selection is unchanged.')
+    result = subprocess.run([admin, *manager, *packages], stdout=subprocess.PIPE,
+                            stderr=None if terminal else subprocess.STDOUT,
+                            text=True, errors='replace', check=False)
+    if result.returncode == 126:
+        raise Cancelled('Authorization cancelled. Your selection is unchanged.')
+    if result.returncode or any(not available(cmd) for cmd in missing):
+        details = (result.stdout or '').strip()[-800:]
+        raise ValueError(f'Could not prepare {names}. Check authorization and the package repositories, '
+                         f'then retry the same selection.\n{details}')
+
+if __name__ == '__main__':
+    try:
+        require(*sys.argv[1:])
+    except Cancelled as error:
+        print(error, file=sys.stderr)
+        sys.exit(125)
+    except (ValueError, OSError) as error:
+        sys.exit(str(error))

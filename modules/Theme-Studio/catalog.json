@@ -40,7 +40,8 @@
     "revision": "d5782652d412137e26fb8ff55b55a5572e4c6995",
     "requires": [
       "sassc",
-      "glib-compile-resources"
+      "glib-compile-resources",
+      "xmllint"
     ],
     "profiles": {
       "default": [],

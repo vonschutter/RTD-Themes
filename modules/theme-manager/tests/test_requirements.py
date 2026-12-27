@@ -1,0 +1,113 @@
+"""Simulate local readers, package managers and user approval, never install on the test host."""
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import plus
+import theme_requirements as deps
+import gnome_extensions as extensions
+
+
+class ReaderTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.dest = Path(work.name)
+        self.archive = self.dest / "verified.7z"
+        self.archive.write_bytes(b"fixture")
+        self.digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+
+    def test_existing_7zip_no_prompt(self):
+        def run(command, **kwargs):
+            self.assertEqual(command[0:3], ["7zz", "x", "-y"])
+            self.assertEqual(command[-2:], ["--", str(self.archive)])
+            (Path(command[3][2:]) / self.archive.stem).mkdir()
+            return subprocess.CompletedProcess(command, 0)
+        with patch.object(plus, "autoar", side_effect=ImportError), \
+                patch.object(plus.shutil, "which", side_effect=lambda name: "/usr/bin/7zz" if name == "7zz" else None), \
+                patch.object(plus.subprocess, "run", side_effect=run), \
+                patch.object(deps, "require", side_effect=AssertionError):
+            self.assertTrue(plus.extract(self.archive, self.digest, self.dest).is_dir())
+
+    def test_reader_failure_preserves_choices_and_retries_same_archive(self):
+        calls = []
+        def unpack(reader, archive, work):
+            self.assertEqual(archive, self.archive)
+            self.assertFalse(any(work.iterdir()))
+            calls.append(reader)
+            if reader != "bsdtar":
+                (work / "partial").touch()
+                raise plus.StudioError("unsupported")
+            root = work / archive.stem
+            root.mkdir()
+            return root
+        with patch.object(plus, "unpack_with", side_effect=unpack), \
+                patch.object(plus.shutil, "which", side_effect=lambda name: "/usr/bin/7z" if name == "7z" else None), \
+                patch.object(deps, "require") as repair:
+            self.assertTrue(plus.extract(self.archive, self.digest, self.dest).is_dir())
+            repair.assert_called_once_with("bsdtar")
+            self.assertEqual(calls, ["GnomeAutoar", "7z", "bsdtar"])
+            self.assertFalse(list(self.dest.rglob("partial")))
+
+    def test_cancel_does_not_publish_or_reprompt(self):
+        with patch.object(plus, "autoar", side_effect=ImportError), \
+                patch.object(plus.shutil, "which", return_value=None), \
+                patch.object(deps, "require", side_effect=deps.Cancelled) as repair:
+            with self.assertRaises(deps.Cancelled):
+                plus.extract(self.archive, self.digest, self.dest)
+            repair.assert_called_once()
+            self.assertEqual(list(self.dest.iterdir()), [self.archive])
+
+    def test_hash_failure_never_prompts_or_unpacks(self):
+        with patch.object(plus, "archive_readers", side_effect=AssertionError):
+            with self.assertRaises(plus.StudioError):
+                plus.extract(self.archive, "bad", self.dest)
+
+
+class RequirementsTests(unittest.TestCase):
+    def test_only_package_manager_is_elevated_then_rechecked(self):
+        for manager, package in (("apt-get", "libarchive-tools"), ("dnf", "bsdtar"), ("zypper", "bsdtar")):
+            with self.subTest(manager=manager), \
+                    patch.object(deps.os, "access", side_effect=lambda name, mode: name.endswith("/" + manager)), \
+                    patch.object(deps.shutil, "which", side_effect=[None, "/usr/bin/bsdtar"]), \
+                    patch.object(deps, "system_tool", return_value="/usr/bin/pkexec"), \
+                    patch.object(deps, "confirm", return_value=True) as question, \
+                    patch.object(deps.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+                deps.require("bsdtar")
+                self.assertIn(package, question.call_args.args[0])
+                command = run.call_args.args[0]
+                self.assertEqual(command[:2], ["/usr/bin/pkexec", "/usr/bin/" + manager])
+                self.assertEqual(command[-2:], ["install", package] if manager != "zypper" else ["--no-recommends", package])
+
+    def test_declined_install_never_elevates(self):
+        with patch.object(deps.shutil, "which", return_value=None), \
+                patch.object(deps, "system_tool", return_value="/usr/bin/pkexec"), \
+                patch.object(deps, "confirm", return_value=False), \
+                patch.object(deps.subprocess, "run", side_effect=AssertionError):
+            with self.assertRaises(deps.Cancelled):
+                deps.require("bsdtar")
+
+    def test_successful_package_status_alone_is_not_enough(self):
+        with patch.object(deps.shutil, "which", return_value=None), \
+                patch.object(deps, "system_tool", return_value="/usr/bin/pkexec"), \
+                patch.object(deps, "confirm", return_value=True), \
+                patch.object(deps.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+            with self.assertRaisesRegex(ValueError, "Could not prepare"):
+                deps.require("bsdtar")
+
+    def test_untrusted_catalog_cannot_supply_installer_arguments(self):
+        with patch.object(deps.shutil, "which", return_value=None), patch.object(deps, "confirm", side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError, "verified package mapping"):
+                deps.require("--untrusted")
+
+    def test_extension_tool_is_resolved_before_use(self):
+        with patch.object(deps, "require") as ensure, \
+                patch.object(extensions.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="ok")) as run:
+            self.assertEqual(extensions.command("gnome-extensions", "install", "local.zip"), "ok")
+            ensure.assert_called_once_with("gnome-extensions")
+            self.assertEqual(run.call_args.args[0], ("gnome-extensions", "install", "local.zip"))

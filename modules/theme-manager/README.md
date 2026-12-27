@@ -33,9 +33,16 @@ rtd-theme-manager --undo-pack
 - Applying complete RTD desktop profiles with screenshot previews.
 - Handing KDE Plasma users to the graphical KDE Global Theme settings module.
 
+## If a component is missing
+
+1. Choose a theme, check the parts you want and select **Apply selected parts**. A wallpaper-only change needs no archive reader.
+2. RTD verifies the bundled archive before extracting it. It tries local readers first. Some 7-Zip versions reject links in icon packs; RTD discards the partial output and tries another reader without weakening link protection.
+3. If a package is needed, review the proposed installation. Choose **Install and continue** and authorize the package manager. RTD checks that the tool is available and resumes the same operation. The theme itself is applied without sudo. Cancelling leaves the selected parts available to retry.
+4. Shell and layout choices use compatible GNOME extensions. RTD checks the installed version, obtains missing compatible extensions for the current user, and prepares their settings schemas. If GNOME cannot load a newly installed extension during this session, log out and back in once.
+
 ## Requirements
 
-- A graphical desktop session, Python 3.10+ and PyGObject. Extracting archives requires bsdtar (libarchive-tools on Ubuntu/Debian) or the GnomeAutoar introspection bindings. The GTK 3 gallery uses the same appearance backend as Theme Studio.
+- A graphical desktop session, Python 3.10+ and PyGObject. Bundled archives use bsdtar, GnomeAutoar or a compatible 7-Zip reader. The GTK 3 gallery uses the same appearance backend as Theme Studio.
 - GNOME: `gsettings`, `gnome-shell`, `gnome-extensions`, `glib-compile-schemas`, Python GTK bindings, and themes installed under `~/.themes`, `~/.local/share/themes` or `/usr/share/themes`.
 - KDE Plasma: `kcmshell6`, `kcmshell5`, or `systemsettings` for the native Global Theme module.
 

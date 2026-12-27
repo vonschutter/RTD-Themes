@@ -1,10 +1,13 @@
 """GTK4 / Libadwaita frontend. All writes go through the shared backend."""
 import threading
 
+import theme_requirements as requirements
+import presets
+
 from studio import ACCENTS, StudioError, catalog, looks, read_json
 
 
-def thumbnail_texture(path):
+def thumbnail_texture(path, desktop=None):
     """Rasterize at card resolution before allocating a GTK texture.
 
     A Picture's layout size does not bound decoding: loading thirty 4K SVGs
@@ -16,7 +19,45 @@ def thumbnail_texture(path):
     gi.require_version('GdkPixbuf', '2.0')
     from gi.repository import Gdk, GdkPixbuf
     pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 560, 315, True)
+    if desktop:
+        # Composite a small schematic at preview resolution only. The actual
+        # wallpaper is never stamped with the window or the taskbar.
+        loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
+        loader.set_size(pixbuf.get_width(), pixbuf.get_height())
+        loader.write(desktop_preview(desktop).encode())
+        loader.close()
+        layer = loader.get_pixbuf()
+        layer.composite(pixbuf, 0, 0, pixbuf.get_width(), pixbuf.get_height(),
+                        0, 0, 1, 1, GdkPixbuf.InterpType.BILINEAR, 255)
     return Gdk.Texture.new_for_pixbuf(pixbuf)
+
+
+def desktop_preview(item):
+    """Schematic OS preview using the chosen accent and control placement."""
+    mac = item['layout'] == 'dock'
+    classic = item['id'].startswith('classic-')
+    dark = item['mode'] == 'dark'
+    paper = '#28292c' if dark else '#fafafa'
+    bar = ('#383c41' if dark else '#c0c0c0') if classic else paper
+    ink = '#eeeeee' if dark else '#333333'
+    strip = item['color'] if classic else bar
+    buttons = ''.join(f'<circle cx="{162+i*17}" cy="78" r="6" fill="{c}"/>'
+                      for i, c in enumerate(('#ff605c', '#ffbd44', '#00ca4e')))
+    if not mac:
+        buttons = f'<path d="M354 82h11m10-10h11v11h-11zM398 72l11 11m0-11-11 11" fill="none" stroke="{"white" if classic else ink}" stroke-width="2"/>'
+    tray = ('<rect width="560" height="15" opacity=".8"/><rect x="163" y="257" width="234" height="48" rx="14" opacity=".83"/>'
+            if mac else '<rect y="273" width="560" height="42"/>')
+    icons = ''.join(f'<rect x="{(176 if mac else 18)+i*36}" y="{267 if mac else 282}" rx="{7 if mac else 2}" width="27" height="27" fill="{color}"/>'
+                    for i, color in enumerate(('#328bec', '#f3b92b', '#e65f59', '#63bf83', '#459ccc', '#9666de')))
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="560" height="315" viewBox="0 0 560 315">
+<rect x="131" y="69" width="300" height="167" rx="8" fill="#000" opacity=".18"/>
+<rect x="132" y="56" width="296" height="170" rx="{12 if mac else 0}" fill="{paper}" stroke="{bar}" stroke-width="5"/>
+<rect x="134" y="58" width="292" height="39" rx="{10 if mac else 0}" fill="{strip}"/>{buttons}
+<path d="M138 98h90v122h-90z" fill="{ink}" opacity=".09"/>
+<rect x="144" y="112" width="78" height="19" rx="3" fill="{item['color']}"/>
+<path d="M153 148h57m-57 18h43m-43 18h55m44-59h131m-131 18h92m-92 18h110" stroke="{ink}" opacity=".37" stroke-width="5"/>
+<rect x="342" y="185" width="68" height="25" rx="{7 if mac else 0}" fill="{item['color']}"/>
+<g fill="{bar}">{tray}</g>{icons}</svg>'''
 
 
 def create_application(studio):
@@ -59,7 +100,10 @@ def create_application(studio):
             self.content.append(self.search)
             self.stack = Gtk.Stack(vexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
             switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER)
-            self.content.append(switcher)
+            tabs = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
+                                       vscrollbar_policy=Gtk.PolicyType.NEVER)
+            tabs.set_child(switcher)
+            self.content.append(tabs)
             self.content.append(self.stack)
             self.cards = []
             self.look_flow = self.grid('looks', 'Looks')
@@ -83,6 +127,12 @@ def create_application(studio):
                 self.button(box, 'Apply Look', lambda item=look: studio.apply_look(item['id']), suggested=True)
                 self.look_flow.append(box)
                 self.cards.append((box.get_parent(), (look['name'] + ' ' + look['accent'] + ' ' + look['theme_family'] + ' ' + look['icon_family']).lower()))
+            self.preset_grid('os', 'OS Look', presets.os_looks(),
+                             'Change the desktop layout, window controls, applications, icons and wallpaper. '
+                             'GNOME may ask to install extensions.')
+            self.preset_grid('plus', 'Plus!', presets.plus_themes(),
+                             'Inspired by Plus! 98. Change highlights, icons, wallpaper and available pointers. '
+                             'Keep your current windows, panel and dock.')
             self.family_flows = {}
             for kind, title in [('theme', 'Themes'), ('icons', 'Icons')]:
                 flow = self.grid(kind, title)
@@ -130,11 +180,53 @@ def create_application(studio):
             root.append(status)
             self.refresh()
 
-        def grid(self, name, title):
-            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+        def preset_grid(self, group, title, items, description):
+            page = self.page(group, title)
+            header = Gtk.Box(spacing=12)
+            header.append(Gtk.Label(label=description, wrap=True, xalign=0, hexpand=True))
+            self.button(header, 'Undo last change', lambda: studio.recover(True))
+            page.append(header)
+            flow = self.flow()
+            page.append(flow)
+            for item in items:
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9,
+                               margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)
+                card.add_css_class('card')
+                card.add_css_class('studio-card')
+                desktop = item if group == 'os' else None
+                try:
+                    preview = Thumbnail(paintable=thumbnail_texture(item['wallpaper'], desktop))
+                    preview.set_can_shrink(True)
+                except GLib.Error:
+                    # An incomplete media installation must not block recovery
+                    # or the other look galleries.
+                    preview = Gtk.Image.new_from_icon_name('image-missing-symbolic')
+                card.append(preview)
+                heading = Gtk.Label(label=item['name'], xalign=0)
+                heading.add_css_class('title-3')
+                card.append(heading)
+                details = Gtk.Label(xalign=0, wrap=True, max_width_chars=28)
+                if desktop:
+                    caption = item['icons'] + ' · Dash to ' + item['layout'].title()
+                    preview.set_tooltip_text('Layout illustration · ' + item['gtk'] + ' · User Themes')
+                else:
+                    caption = item['accent'].title() + ' · Matching icons'
+                details.set_markup(f'<span foreground="{item["color"]}">●</span>  {caption}')
+                card.append(details)
+                self.button(card, 'Apply OS Look' if desktop else 'Apply Plus! theme',
+                            lambda key=item['id']: presets.apply(studio, group, key), suggested=True)
+                flow.append(card)
+                terms = ' '.join([title, caption, *item.values()]).lower()
+                self.cards.append((card.get_parent(), terms))
+
+        def flow(self):
+            return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
                                min_children_per_line=1, max_children_per_line=3,
                                row_spacing=12, column_spacing=12, valign=Gtk.Align.START)
+
+        def grid(self, name, title):
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            flow = self.flow()
             scroll.set_child(flow)
             self.stack.add_titled(scroll, name, title)
             return flow
@@ -156,13 +248,40 @@ def create_application(studio):
             self.message.set_label('Working… downloads and source builds may take several minutes. Please keep this window open.')
 
             def worker():
+                requirements.dialog.confirm = self.confirm_requirement
                 try:
                     message = action()
+                except requirements.Cancelled as error:
+                    message = str(error)
                 except Exception as error:
                     message = f'Could not complete this operation: {error}'
                 GLib.idle_add(self.finished, str(message))
 
             threading.Thread(target=worker, daemon=False).start()
+
+        def confirm_requirement(self, message):
+            # Installation runs on a worker; GTK must stay on the main thread.
+            ready = threading.Event()
+            accepted = False
+
+            def respond(dialog, response):
+                nonlocal accepted
+                accepted = response == Gtk.ResponseType.OK
+                dialog.destroy()
+                ready.set()
+
+            def ask():
+                dialog = Gtk.MessageDialog(transient_for=self, modal=True,
+                                           text='Install theme requirements?', secondary_text=message)
+                dialog.add_buttons('Cancel', Gtk.ResponseType.CANCEL,
+                                   'Install and continue', Gtk.ResponseType.OK)
+                dialog.connect('response', respond)
+                dialog.present()
+                return False
+
+            GLib.idle_add(ask)
+            ready.wait()
+            return accepted
 
         def finished(self, message):
             self.busy = False

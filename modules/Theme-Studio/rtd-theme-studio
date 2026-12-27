@@ -235,7 +235,18 @@ theme_studio::main() {
 		return 1
 	fi
 
-	theme_studio::ensure_dependencies || return 1
+	# A local palette needs neither a compiler nor a Shell extension. Resolve
+	# optional tools on selection, not before opening the gallery. In particular,
+	# let Shell install missing extensions live rather than preinstalling an RPM
+	# or deb which Shell might not discover until the next session.
+	if ! python3 -c 'import sys, gi; from gi.repository import Gio, GLib
+if len(sys.argv) == 1:
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Gtk, Adw
+sys.exit(sys.version_info < (3, 10))' "$@" >/dev/null 2>&1; then
+		theme_studio::ensure_dependencies || return 1
+	fi
 	if ((EUID == 0)); then
 		theme_studio::error "Refusing to start the theme installer with administrator privileges."
 		return 1

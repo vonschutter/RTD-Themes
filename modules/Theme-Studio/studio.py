@@ -19,6 +19,9 @@ import time
 import urllib.request
 import uuid
 
+import theme_requirements as requirements
+import presets
+
 HERE = Path(__file__).resolve().parent
 INTERFACE = 'org.gnome.desktop.interface'
 BACKGROUND = 'org.gnome.desktop.background'
@@ -219,16 +222,19 @@ class Settings:
         self.load_shell_schema()
 
     def load_shell_schema(self):
-        from gnome_extensions import USER_THEMES, roots
+        from gnome_extensions import DOCK, PANEL, USER_THEMES, roots
         data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
-        for root in roots(data):
-            extension = root / USER_THEMES
-            if (extension / 'metadata.json').is_file():
+        self.source = self.Gio.SettingsSchemaSource.get_default()
+        for uuid, schema in ((USER_THEMES, SHELL), (DOCK, 'org.gnome.shell.extensions.dash-to-dock'),
+                             (PANEL, 'org.gnome.shell.extensions.dash-to-panel')):
+            self.cache.pop(schema, None)
+            for root in roots(data):
+                extension = root / uuid
+                if not (extension / 'metadata.json').is_file():
+                    continue
                 schemas = extension / 'schemas'
                 if (schemas / 'gschemas.compiled').is_file():
-                    self.source = self.Gio.SettingsSchemaSource.new_from_directory(
-                        str(schemas), self.Gio.SettingsSchemaSource.get_default(), False)
-                    self.cache.pop(SHELL, None)
+                    self.source = self.Gio.SettingsSchemaSource.new_from_directory(str(schemas), self.source, False)
                 break
 
     def setting(self, schema):
@@ -447,11 +453,7 @@ class Studio:
     def build(self, source, output, entry, profile="default"):
         if os.geteuid() == 0:
             raise StudioError('Refusing to build a per-user theme with administrator privileges.')
-        if not shutil.which('bwrap'):
-            raise StudioError('Source builds require bubblewrap (bwrap). Install it using your distribution tools, then retry.')
-        missing = [command for command in entry.get('requires', []) if not shutil.which(command)]
-        if missing:
-            raise StudioError('Missing build tools: ' + ', '.join(missing) + '. Install them with your distribution tools, then retry.')
+        requirements.require('bwrap', *entry.get('requires', []))
         build_dir = entry.get('build_dir', '.')
         if not (source / build_dir / 'install.sh').is_file():
             raise StudioError('The pinned source has no supported install.sh.')
@@ -554,14 +556,14 @@ class Studio:
         if failures:
             raise StudioError('Some settings could not be restored: ' + '; '.join(failures))
 
-    def transaction(self, changes, gtk4=None, reset_gtk4=False):
+    def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None):
         for schema, key, value in changes:
             self.settings.check(schema, key, value)
         with self.lock():
             pending = self.state / 'pending.json'
             if pending.exists():
                 raise StudioError('An interrupted change needs recovery. Run rtd-theme-studio recover.')
-            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4))
+            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or highlight))
             atomic_json(pending, {'snapshot': folder.name})
             try:
                 if gtk4:
@@ -575,10 +577,18 @@ class Studio:
                         css = target / name
                         css.unlink(missing_ok=True)
                         css.write_text(stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')))
+                if highlight:
+                    from gtk4_styles import highlight_css
+                    target = self.safe(self.config / 'gtk-4.0')
+                    target.mkdir(parents=True, exist_ok=True)
+                    highlight_css(target / 'gtk.css', highlight)
                 if reset_gtk4:
                     self.clear_gtk4()
                 for schema, key, value in changes:
                     self.settings.set(schema, key, value)
+                    if schema == 'org.gnome.shell':
+                        from gnome_extensions import settle
+                        settle(key)
             except Exception as error:
                 try:
                     self.rollback(folder)
@@ -600,6 +610,7 @@ class Studio:
 
     def clear_gtk4(self):
         # Restore the user's original files when removing our override.
+        from gtk4_styles import highlight_css
         baseline = self.gtk4_baseline()
         target = self.safe(self.config / 'gtk-4.0')
         for name in ('gtk.css', 'gtk-dark.css'):
@@ -609,9 +620,11 @@ class Studio:
                 original = baseline / 'gtk-4.0' / name
                 if original.is_file() or original.is_symlink():
                     shutil.copy2(original, path, follow_symlinks=False)
+        # A first OS look can have been applied on top of a Plus! selection.
+        highlight_css(target / 'gtk.css')
 
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
-              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None):
+              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, highlight=None):
         inventory = self.installed()
         changes = []
         for kind, value, schema, key in [('gtk', gtk, INTERFACE, 'gtk-theme'),
@@ -662,7 +675,7 @@ class Studio:
             else:
                 # A GTK3-only theme must not leave the previous RTD look pinned.
                 css = self.config / 'gtk-4.0/gtk.css'
-                reset_gtk4 = css.is_file() and not css.is_symlink() and css.read_text().startswith('/* RTD Theme Studio */')
+                reset_gtk4 = css.is_file() and not css.is_symlink() and '/* RTD ' in css.read_text()
                 notice = ' No GTK4 CSS supplied; modern apps use their default styling.'
         if layout or shell:
             import gnome_extensions as extensions
@@ -673,15 +686,25 @@ class Studio:
                 requested.append(extensions.LAYOUTS[layout])
             self.safe(self.data / 'gnome-shell/extensions')
             extensions.ensure(self.data, requested)
-            if shell and isinstance(self.settings, Settings):
+            if isinstance(self.settings, Settings):
                 self.settings.load_shell_schema()
-            changes = extensions.activation(self.settings, requested) + changes
+                # A packaged extension can have matching metadata but lack
+                # both its local schema and a usable global schema.
+                if shell and not self.settings.has(SHELL, 'name'):
+                    extensions.install(self.data, extensions.USER_THEMES, extensions.shell_version())
+                    self.settings.load_shell_schema()
+            if desktop_style:
+                changes += extensions.desktop_settings(self.settings, desktop_style, mode, inventory['icons'][icons])
+            changes += extensions.activation(self.settings, requested)
         if not changes and not gtk4_path:
             raise StudioError('No appearance changes selected.')
         if icons:
             from shortcut_icons import install_fallbacks
             install_fallbacks(self, icons)
-        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4)
+        if highlight and ((self.config / 'gtk-4.0').is_symlink() or (self.config / 'gtk-4.0/gtk.css').is_symlink()):
+            notice += ' Kept your linked GTK4 stylesheet; no custom selection overlay was added.'
+            highlight = None
+        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, highlight=highlight)
         if layout or shell:
             notice += extensions.status(requested)
         return message + notice
@@ -819,7 +842,8 @@ def quote(value):
 def terminal(studio):
     actions = ['Browse/apply looks', 'Install a theme/icon family', 'Apply individual elements',
                'Remove a managed family', 'Save current look', 'Undo last change',
-               'Reset Ubuntu appearance', 'Reset distribution appearance', 'Recover interrupted change', 'Add to app grid']
+               'Reset Ubuntu appearance', 'Reset distribution appearance', 'Recover interrupted change', 'Add to app grid',
+               'OS Look', 'Plus! 98']
     while True:
         print('\nRTD Theme Studio\n' + '\n'.join(f'{i+1}. {name}' for i, name in enumerate(actions)) + '\n0. Exit')
         choice = input('Choose: ').strip()
@@ -860,7 +884,11 @@ def terminal(studio):
                 action = {'6': lambda: studio.recover(True), '7': lambda: studio.reset(True),
                           '8': studio.reset, '9': studio.recover, '10': studio.add_launcher}[choice]
                 print(action())
-        except (StudioError, OSError, ValueError) as error:
+            elif choice in ('11', '12'):
+                collection = presets.os_looks() if choice == '11' else presets.plus_themes()
+                print('\n'.join(f"{item['id']}: {item['name']}" for item in collection))
+                print(presets.apply(studio, 'os' if choice == '11' else 'plus', input('Preset ID: ').strip()))
+        except (StudioError, OSError, ValueError, requirements.Cancelled) as error:
             print(f'Error: {error}', file=sys.stderr)
 
 
@@ -869,9 +897,9 @@ def main(argv=None):
     parser.add_argument('--terminal', action='store_true', help='Open the interactive terminal interface')
     sub = parser.add_subparsers(dest='command')
     listing = sub.add_parser('list', help='List catalog, looks, installed components, or managed families')
-    listing.add_argument('kind', choices=['catalog', 'looks', 'installed', 'managed'])
+    listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed'])
     listing.add_argument('--search', default='')
-    for name in ('install', 'uninstall', 'apply-look', 'save-look'):
+    for name in ('install', 'uninstall', 'apply-look', 'apply-os', 'apply-plus', 'save-look'):
         p = sub.add_parser(name)
         p.add_argument('id')
         if name == 'install':
@@ -896,7 +924,8 @@ def main(argv=None):
             raise StudioError('Run Theme Studio as your logged-in desktop user, without sudo.')
         studio = Studio()
         if args.command == 'list':
-            data = {'catalog': catalog, 'looks': lambda: looks() + [{'id': k, **v} for k, v in read_json(studio.assets / 'looks.json', {}).items()],
+            data = {'catalog': catalog, 'os': presets.os_looks, 'plus': presets.plus_themes,
+                    'looks': lambda: looks() + [{'id': k, **v} for k, v in read_json(studio.assets / 'looks.json', {}).items()],
                     'installed': studio.installed, 'managed': studio.registry}[args.kind]()
             if args.search:
                 if isinstance(data, list):
@@ -913,6 +942,8 @@ def main(argv=None):
         elif not args.command:
             from studio_gtk import launch
             launch(studio)
+        elif args.command in ('apply-os', 'apply-plus'):
+            print(presets.apply(studio, args.command.removeprefix('apply-'), args.id))
         elif args.command == 'apply':
             print(studio.apply(**{k: v for k, v in vars(args).items() if k not in ('command', 'terminal')}))
         else:
@@ -922,6 +953,9 @@ def main(argv=None):
                        'recover': studio.recover, 'add-launcher': studio.add_launcher}
             print(actions[args.command]())
         return 0
+    except requirements.Cancelled as error:
+        print(error, file=sys.stderr)
+        return 125
     except (StudioError, OSError, ValueError, tarfile.TarError) as error:
         print(f'Theme Studio: {error}', file=sys.stderr)
         return 1
@@ -930,4 +964,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    # The GTK frontend and the shared archive reader import this same backend.
+    sys.modules['studio'] = sys.modules[__name__]
     sys.exit(main())

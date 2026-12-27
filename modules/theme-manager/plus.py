@@ -14,34 +14,77 @@ HERE = Path(__file__).resolve().parent
 BASE = HERE.parents[1]
 ROOT = BASE if (BASE / "packs.json").is_file() else BASE / "themes"
 # Reuse the non-GTK settings engine. Never import Studio's GTK4 UI into GTK3.
-sys.path.insert(0, str(HERE.parent / "Theme-Studio"))
+if str(HERE.parent / "Theme-Studio") not in sys.path:
+    sys.path.insert(0, str(HERE.parent / "Theme-Studio"))
 from studio import Studio, StudioError, atomic_json, read_json
+import theme_requirements as requirements
 
 FIELDS = {"gtk": "Applications", "icons": "Icons", "cursor": "Pointer",
           "shell": "Shell", "layout": "Layout", "mode": "Color mode", "wallpaper": "Wallpaper"}
 
 
+def autoar(archive, dest):
+    import gi
+    gi.require_version("GnomeAutoar", "0.1")
+    from gi.repository import Gio, GnomeAutoar
+    errors = []
+    job = GnomeAutoar.Extractor.new(Gio.File.new_for_path(str(archive)),
+                                    Gio.File.new_for_path(str(dest)))
+    job.connect("error", lambda _, error: errors.append(str(error)))
+    job.start()
+    if errors:
+        raise StudioError(errors[0])
+
+
+def unpack_with(tool, archive, dest):
+    if tool == "GnomeAutoar":
+        autoar(archive, dest)
+    else:
+        command = ([tool, "-xf", str(archive), "-C", str(dest)] if tool == "bsdtar"
+                   else [tool, "x", "-y", "-o" + str(dest), "--", str(archive)])
+        result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.PIPE, text=True, errors="replace", check=False)
+        if result.returncode:
+            raise StudioError(result.stderr.strip()[:300] or f"{tool} exited {result.returncode}")
+    root = dest / archive.stem
+    if root.is_symlink() or not root.is_dir():
+        raise StudioError(f"Missing theme folder: {archive.stem}")
+    return root
+
+
+def archive_readers():
+    """Only request a package if all installed readers failed on this pack."""
+    seen = set()
+    for reader in ("bsdtar", "GnomeAutoar", "7zz", "7z", "7za", "7zr"):
+        if reader == "GnomeAutoar":
+            yield reader
+            continue
+        command = shutil.which(reader)
+        if command and os.path.realpath(command) not in seen:
+            seen.add(os.path.realpath(command))
+            yield reader
+    if not shutil.which("bsdtar"):
+        requirements.require("bsdtar")
+        yield "bsdtar"
+
+
 def extract(archive, expected, dest):
-    """Expand verified data in private staging, never run archive install scripts."""
+    """Expand only verified assets. Never run an archive's install scripts."""
     if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
         raise StudioError(f"Unexpected contents in {archive.name}. Repair RTD before applying.")
-    if shutil.which("bsdtar"):
-        subprocess.run(["bsdtar", "-xf", str(archive), "-C", str(dest)], check=True)
-    else:
-        try:
-            import gi
-            gi.require_version("GnomeAutoar", "0.1")
-            from gi.repository import Gio, GnomeAutoar
-        except (ImportError, ValueError):
-            raise StudioError("Install bsdtar (libarchive-tools on Debian/Ubuntu) or GnomeAutoar to use bundled packs.")
-        errors = []
-        job = GnomeAutoar.Extractor.new(Gio.File.new_for_path(str(archive)),
-                                       Gio.File.new_for_path(str(dest)))
-        job.connect("error", lambda _, error: errors.append(str(error)))
-        job.start()
-        if errors:
-            raise StudioError(errors[0])
-    return dest / archive.stem
+    errors = []
+    # Some 7-Zip builds deliberately refuse links used by icon packs. Never
+    # disable those protections or publish a partial extraction.
+    for reader in archive_readers():
+        with tempfile.TemporaryDirectory(dir=dest) as work:
+            try:
+                root = unpack_with(reader, archive, Path(work))
+            except (ImportError, ValueError, OSError, StudioError) as error:
+                errors.append(f"{reader}: {error}")
+                continue
+            root.rename(dest / archive.stem)
+            return dest / archive.stem
+    raise StudioError(f"Could not unpack {archive.name}. Check free space and retry. " + "; ".join(errors))
 
 
 def deploy(source, target, marker):
@@ -61,9 +104,10 @@ def deploy(source, target, marker):
 
 
 class Library:
-    def __init__(self):
-        self.engine = Studio()
-        self.engine.state = self.engine.state.with_name("rtd-theme-manager")
+    def __init__(self, engine=None):
+        self.engine = engine or Studio()
+        if engine is None:
+            self.engine.state = self.engine.state.with_name("rtd-theme-manager")
         self.custom = self.engine.safe(self.engine.data / "rtd-theme-manager/packs")
         self.catalog = read_json(ROOT / "packs.json", None)
         if not self.catalog:
@@ -110,6 +154,11 @@ class Library:
             raise StudioError("Select at least one component.")
         if "wallpaper" in values and not Path(values["wallpaper"]).is_file():
             raise StudioError("Wallpaper not found: " + values["wallpaper"])
+        self.prepare(values)
+        return self.engine.apply(**values)
+
+    def prepare(self, values):
+        """Share verified archive deployment, not Manager history, with Studio."""
         inventory = self.engine.installed()
         # A saved look can also reference components provided by a bundled pack.
         for kind, folder, marker in (("gtk", "themes", "gtk-3.0/gtk.css"),
@@ -127,7 +176,6 @@ class Library:
                 source = self.unpack(filename, Path(tmp)) / member
                 target = self.engine.safe(self.engine.data / folder / name)
                 deploy(source, target, marker)
-        return self.engine.apply(**values)
 
     def install_plasma(self):
         data = self.engine.data
@@ -223,5 +271,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except requirements.Cancelled as error:
+        print(error, file=sys.stderr)
+        sys.exit(125)
     except (StudioError, OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
