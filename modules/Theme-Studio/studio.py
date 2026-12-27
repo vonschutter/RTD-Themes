@@ -825,7 +825,7 @@ class Studio:
         executable = str(HERE / 'rtd-theme-studio')
         escaped = executable.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
         path.write_text('[Desktop Entry]\nType=Application\nName=RTD Theme Studio\nComment=Create and manage your GNOME appearance\n'
-                        f'Exec="{escaped}"\nIcon=preferences-desktop-theme\nTerminal=false\nCategories=Settings;DesktopSettings;\n')
+                        f'Exec="{escaped}"\nIcon=preferences-desktop-theme\nTerminal=false\nCategories=X-RTD;\n')
         return 'Theme Studio added to your app grid.'
 
 
