@@ -1,182 +1,194 @@
 # RTD Theme Studio
 
-[RTD Themes](../../README.md) · [Local Plus! themes](../theme-manager/README.md) · [Tool Reference](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/TOOLS.md) · [Research and feature mapping](REFERENCES.md)
+[RTD Themes](../../README.md) · [Desktop screenshots](../../GALLERY.md) · [Sources](REFERENCES.md) · [Validation](VALIDATION.md)
 
-A GTK4/Libadwaita GNOME appearance studio, inspired by the public LinuxTex ThemeStudio feature description. It provides a visual look gallery, searchable community theme and icon catalogs, a component mixer, saved looks, and reversible user-local changes. It does not contain the paid application's code, screenshots, or wallpapers.
+Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. Open **RTD → RTD Theme Studio** or run `rtd-theme-studio` as your desktop user. From a checkout, use `./plus-themes.sh --studio` instead. Do not start Studio with sudo.
 
-![Theme Studio look gallery](Media_files/preview.png)
+| I want to… | Open |
+| --- | --- |
+| Apply a coordinated theme, icons and wallpaper | [Looks](#looks) |
+| Use a Windows taskbar or a Mac-style dock | [OS Look](#os-look-and-plus) |
+| Change colors and wallpaper without rearranging my desktop | [Plus!](#plus-palettes) |
+| Install a GTK or icon family for later use | [Themes or Icons](#themes-and-icons) |
+| Change terminal colors, the prompt or fonts | [Terminal](#terminal) |
+| Mix installed components or use my own wallpaper | [Customize](#customize) |
+| Save, undo, reset, recover or remove a theme | [Library & Recovery](#library-and-recovery) |
+
+## Looks
+
+Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card previews the wallpaper and names the GTK and icon families. It is not a screenshot of the resulting desktop.
+
+![Looks tab with Aurora, Graphite and Lagoon in light and dark versions](Media_files/preview.png)
+
+The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent or family. For example, search for **Aurora** to find its two versions. [See Aurora Light applied to GNOME](../../GALLERY.md#a-community-look).
 
 ## OS Look and Plus!
 
-**OS Look** changes desktop structure. Choose a light or dark version of any of these:
+**OS Look** changes the desktop layout. **Plus!** changes the colors and artwork on top of it. You can use either tab by itself.
 
-| Look | Applications and Shell | Icons | Layout |
-| --- | --- | --- | --- |
-| Windows 95 Classic | B00merang Windows 95 or an RTD dark adaptation | Chicago95 | Bottom taskbar, separate windows |
-| Windows 10 | B00merang Windows 10 | We10X special | Bottom taskbar, grouped windows |
-| Mac | WhiteSur | WhiteSur light or dark | Bottom dock, left-hand window controls |
+![OS Look tab showing all three desktop styles in light and dark versions](Media_files/os-look.png)
 
-The previews are layout illustrations. Windows assets use the [verified bundled archives](../../packs.json) and the shared Theme Manager reader, not its profile scripts. Mac uses Studio's pinned GitHub builds when the right WhiteSur variants aren't installed. User Themes styles the Shell. Dash to Panel and Dash to Dock are mutually exclusive; Studio preserves unrelated extensions and saves affected layout preferences for Undo.
+| OS Look | Applications and icons | What changes |
+| --- | --- | --- |
+| Windows 95 Classic | B00merang Windows 95 and [Chicago95](../../icon/README.md) | Compact title bars, controls on the right, bottom taskbar with separate windows. RTD supplies the dark variant. |
+| Windows 10 | B00merang Windows 10 and We10X | Controls on the right and a bottom taskbar with grouped windows. |
+| Mac | WhiteSur GTK and icons | Controls on the left, a centered bottom dock and Mojave wallpaper. |
 
-![OS Look gallery](Media_files/os-look.png)
+Select **Apply OS Look** on a light or dark card. Studio uses **User Themes** for GNOME Shell, **Dash to Panel** for the Windows taskbar and **Dash to Dock** for Mac. It switches off competing docks, not unrelated extensions. [Compare all six applied desktops](../../GALLERY.md#os-look).
 
-**Plus!** is independent of the OS look. The 18 [wallpapers](Media_files/plus98/ARTWORK.md) reinterpret the Plus! 98 lineup rather than redistributing original files. Each palette has a matching set of desktop and folder icons, a native accent on GNOME 47+, and a small selection-color override for compatible GTK 4 apps. Studio chooses a suitable installed cursor, or keeps the current pointer. It does not change the application theme, light/dark mode, Shell theme, layout or extensions. Linked GTK stylesheets are left alone.
+### Plus! palettes
 
-![Plus! gallery](Media_files/plus-gallery.png)
+![Plus! tab showing six of the 18 wallpapers, including Falling Leaves](Media_files/plus-gallery.png)
 
-Apply **OS Look** first, then **Plus!**. For example, choose Mac Dark and then Falling Leaves to keep the dock and window controls but use autumn colors. Restart open apps to pick up CSS. **Undo last change** restores the last Studio appearance, not an earlier Theme Manager profile. Installed assets stay available.
+Choose **Apply Plus! theme** to set the wallpaper, matching desktop and folder icons, a native accent where supported, and highlights in compatible GTK 4 applications. Studio selects a suitable installed pointer if it finds one. It leaves the GTK theme, light/dark mode, Shell theme, window buttons, layout and terminal settings alone.
 
-## Switching full looks
+#### Falling Leaves
 
-An OS Look, a gallery look or a saved look applies in one undoable operation. Studio restores the dock and panel settings it changed when you leave a layout, without disabling unrelated extensions. Mac uses left-hand controls; other full looks put them on the right. Missing accents and cursors return to their desktop defaults. Plus! palettes and individual component edits do not reset the layout.
+![Falling Leaves wallpaper with red, orange and gold autumn leaves](Media_files/plus98/falling-leaves.jpg)
 
-Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Toolbars with extra controls, subtitles or larger fonts can grow to fit. Reopen applications to reload the CSS. Switching away removes only RTD's compact block from the GTK 3 stylesheet. Linked personal GTK 3 stylesheets are not replaced.
+Apply **Mac · Dark**, then **Falling Leaves**. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers and IDs](../../GALLERY.md#plus-98-palettes).
 
-The categorized GNOME overview persists through changes and resets. Studio adds missing RTD categories without clearing your own folders, names, apps or exclusions. It never resets the entire GNOME settings tree.
+### Switching full looks
+
+A full look replaces the previous look in one undoable change. Leaving an OS layout restores the dock and panel preferences Studio changed. Mac moves the window controls to the left; other full looks put them on the right. When a full look omits a cursor or accent, the desktop default is used. Your existing app folders and custom names remain in the GNOME overview alongside RTD categories.
+
+Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra toolbar controls, subtitles or larger fonts can increase their height. Switching away removes the compact rules. Reopen applications to reload styles.
+
+## Themes and Icons
+
+| [Themes](Media_files/themes.png) | [Icons](Media_files/icons.png) |
+| --- | --- |
+| [![GTK family cards with build-profile selectors and install buttons](Media_files/themes.png)](Media_files/themes.png) | [![Tela, Tela Circle, WhiteSur and other icon families](Media_files/icons.png)](Media_files/icons.png) |
+
+1. Search for a family. **Preview & upstream documentation** opens its GitHub page.
+2. Choose a build profile. Options vary by family and can include compact, all colors, solid and high definition.
+3. Select **Install family / profile**. This adds variants to your account **without applying them**.
+4. Open **Customize** to select the installed variants.
+
+All 16 GTK and 17 icon families have [local, checksum-verified source archives](../../archive/README.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. To switch build profiles for an installed family, first apply a different look or reset, then remove the inactive family in **Library & Recovery** and reinstall it.
 
 ## Terminal
 
-![Terminal appearance and font installer](Media_files/terminal.png)
+[Compare the six palette previews](../../GALLERY.md#terminal-palettes) · [Install fonts](#fonts)
 
-1. Choose your terminal and one of six palettes. Click a swatch to edit the background, foreground, cursor or any of the 16 ANSI colors. **Reset colors** returns to the selected preset. Choose **Keep current** to change only the prompt or font.
-2. Select Bash or Zsh and choose **Starship · Developer** (user, host, directory and Git status), **Starship · Compact**, **Classic user@host**, or **Minimal path**. The two built-in prompts do not require Starship. Keep the current prompt to leave shell initialization alone.
-3. Choose an installed monospace family or a catalog family and set the font size. **Apply terminal theme** offers to install missing prerequisites and continues with the same selection. Open a new terminal window to load the changes.
+![Terminal tab with Violet colors, the Starship Developer prompt and JetBrainsMono Nerd Font Mono](Media_files/terminal.png)
 
-Ptyxis, GNOME Terminal and Tilix use the default profile. Ptyxis shares the font across profiles. For other terminals, the portable option emits OSC 4/10/11/12 colors in interactive shells; support depends on the emulator. Set the font in that emulator’s preferences. Switching back to a native palette removes Studio’s portable colors from the selected shell.
+1. Select the terminal. **Ptyxis**, **GNOME Terminal** and **Tilix** use their default profile. Ptyxis shares the font across profiles. For other terminals, choose **Other terminal · shell colors (OSC)**. The emulator must support OSC 4/10/11/12; set its font in the emulator itself.
+2. Choose **Midnight**, **Copper**, **Moss**, **Violet**, **Paper** or **Classic**. Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
+3. Select **Bash** or **Zsh**. Choose **Starship · Developer** for user, host, directory and Git status, or **Starship · Compact** for a shorter prompt. **Classic user@host** and **Minimal path** do not need Starship.
+4. Pick a font and size, or leave any component you don’t want to change on **Keep current**. Click **Apply terminal theme**. Open a new terminal window to load the changes.
 
-Studio adds marked sections to the selected shell’s `.bashrc` or `.zshrc`, never replaces an existing Starship configuration, and refuses to overwrite linked startup files. Prompt changes affect that shell across terminals. **Undo terminal change** restores the last terminal settings or recovers an interrupted terminal update. It preserves edits outside the marked sections and does not use up desktop Undo. Installed fonts, Starship and generated palettes remain available.
+The prompt applies to new interactive sessions of the selected shell, even in other terminals. Studio uses marked sections in `.bashrc` or `.zshrc` and its own Starship configuration. It does not replace your existing Starship configuration or write through linked startup files. Switching from portable colors to a native palette removes Studio’s portable color section for that shell.
+
+**Remove Studio prompt** removes the managed prompt when you apply. **Undo terminal change** restores the previous terminal settings or recovers an interrupted terminal update. It preserves edits outside the marked sections and does not consume your desktop Undo. Installed fonts, Starship and generated palettes remain available.
 
 ### Fonts
 
-**Install fonts** works independently of Apply. Fontconfig checks existing families first. The default option installs the missing fixed-width variants from the [bundled Nerd Font archive](../../font/oem-nerd-fonts-selection.7z) without running its scripts. Choose a single family to save space. All ten together take about 222 MiB.
+Use **Install fonts → Install…** to add fonts without changing your terminal. Fontconfig checks what is already installed. You can also choose a catalog font while applying a theme and approve installation if needed.
 
-- **Bundled:** FiraCode, Hack, JetBrainsMono, SauceCodePro, DroidSansM, LiterationMono, NotoMono, NotoSansM, OpenDyslexicM and UbuntuMono Nerd Font Mono.
-- **Online, per user:** Microsoft Cascadia Code and Cascadia Mono, plus MesloLGS, CaskaydiaCove and Iosevka Nerd Font Mono. The installer checks pinned SHA-256 values, retains licence files, refreshes Fontconfig and verifies the family. Fonts are stored under `$XDG_DATA_HOME/fonts` (normally `~/.local/share/fonts`).
-- **Microsoft Core Fonts for the Web:** a separate, optional Debian/Ubuntu system package including Courier New, Arial and Times New Roman. Requires contrib or multiverse, Internet access and sudo. Review any licence prompt yourself in the terminal. Studio does not accept a licence on your behalf.
+| Source | Choices |
+| --- | --- |
+| [Local Nerd Fonts archive](../../font/oem-nerd-fonts-selection.7z) | FiraCode, Hack, JetBrainsMono, SauceCodePro, DroidSansM, LiterationMono, NotoMono, NotoSansM, OpenDyslexicM and UbuntuMono. Choose one Mono family or all ten (about 222 MiB installed). |
+| [Online, per user](terminal_fonts.json) | Microsoft Cascadia Code and Cascadia Mono, plus MesloLGS, CaskaydiaCove and Iosevka Nerd Font Mono. Studio verifies the downloads, keeps license files and checks that Fontconfig sees the family. |
+| Microsoft Core Fonts, system-wide | Optional Debian/Ubuntu package including Courier New, Arial and Times New Roman. Requires contrib or multiverse, Internet access and sudo. Review any license prompt yourself in the terminal. |
 
-Studio reuses a working Starship installation. Otherwise it offers an account-only copy of the bundled x86-64 executable or a checksum-verified upstream release on supported architectures. It does not run the legacy machine-wide Bash installer.
+Studio reuses a working Starship installation. Otherwise it offers an account-only copy of the bundled x86-64 executable or a verified release on supported architectures.
 
-```bash
-rtd-theme-studio list terminal
-rtd-theme-studio list fonts
-rtd-theme-studio install-font bundled
-rtd-theme-studio apply-terminal --palette midnight --shell bash --prompt starship --font jetbrains --size 12
-rtd-theme-studio apply-terminal --target tilix --palette paper --prompt minimal
-rtd-theme-studio undo-terminal
-```
+> `rtd-theme-studio --terminal` opens the interactive text menu. From a checkout, use `./plus-themes.sh --studio --terminal`. The top-level `./plus-themes.sh --terminal` is a different, **system-wide** Bash and Starship installer.
 
-From a checkout, use `./plus-themes.sh --studio` in place of `rtd-theme-studio`. The top-level `./plus-themes.sh --terminal` is the **older system-wide installer**, not this tab.
+## Customize
 
-## Missing tools and extensions
+![Customize with Orchis Light, Tela, Adwaita, light mode and a blue accent selected](Media_files/customize.png)
 
-Theme Studio rechecks required build tools when installing a source theme. If a compiler or sandbox tool is missing, approve the named native package installation to continue. Only package installation needs administrator authorization. GNOME extension versions and schemas are checked when applying a Shell or layout selection; compatible plugins are installed in the current user's account, not as root.
+Choose an application theme, Shell theme, icon set, cursor, appearance or accent. Use **Browse…** for your own wallpaper. **Keep current** leaves that component alone. Choose **GNOME default** to clear a custom Shell theme. Select **Apply selected elements** when ready. If another tool installed a theme while Studio was open, use **Refresh installed variants**.
 
-## Launch
+The GTK 4 checkbox applies available CSS. With it checked, switching to a GTK 3-only theme clears the previous RTD GTK 4 override. Uncheck it to leave GTK 4 styling untouched. On the command line, `--gtk4` requires compatible CSS, `--no-gtk4` leaves it alone and `--gtk4-theme` selects a different GTK 4 variant.
 
-From the checkout:
+## Library and recovery
 
-```bash
-./modules/Theme-Studio/rtd-theme-studio
-```
+![Library and Recovery showing an installed family, a saved workday look, and desktop undo and reset controls](Media_files/library.png)
 
-After RTD registers the module commands:
+Open **Library & Recovery** and enter a name such as `workday`. Use lowercase letters, numbers and hyphens, starting with a letter or number, up to 64 characters. Select **Save current look**. To reuse it, select the saved name and click **Apply saved look**.
 
-```bash
-rtd-theme-studio
-rtd-theme-studio --terminal
-rtd-theme-studio --help
-```
+A saved look records the appearance components, local wallpaper path, mode, accent, recognized GTK 4 theme and managed family profiles. It is not a backup of the entire desktop, extensions or terminal. Keep personal wallpapers in place. Studio reinstalls missing managed families when applying the saved look.
 
-Run as your logged-in GNOME desktop user, without sudo. At startup, Studio checks its runtime and GUI bindings. Working installations can open the galleries without first installing build tools or extensions. When resolvable components are missing, it explains what is needed, asks permission, and uses the RTD dependency installer plus the system package manager to install them. Only the dependency helper is elevated, and it exits after installing system packages; downloads, isolated builds, theme copies, and desktop-setting changes run as the logged-in user. An upstream installer's `/output` path is a temporary Bubblewrap staging mount, not root's home or a system theme directory. Existing RTD registration discovers the executable automatically. Use **Library & Recovery → Add Theme Studio to app grid** for a user-local desktop launcher.
+| What happened? | What to use |
+| --- | --- |
+| You want the previous Studio desktop back | **Undo last appearance change** or **Undo last change** on OS Look or Plus!. This is one step, not a history browser. |
+| Studio stopped during a desktop change | **Recover interrupted change** before applying anything else. Keep the state directory until recovery succeeds. |
+| You want a clean starting point | **Reset to distribution defaults** or **Reset to Ubuntu defaults (Yaru)**. The Ubuntu option needs installed Yaru GTK and icon themes. |
+| You want to remove a downloaded family | Switch away from it first, then **Remove selected managed family**. Studio refuses to remove active or unmanaged themes. |
+| You started from a checkout | **Add Theme Studio to app grid** creates a personal launcher. Keep the checkout in place so the launcher still works. |
 
-## Features
+For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop and terminal Undo leave installed assets in place.
 
-- **30 original RTD looks** pair community GTK/icon families with appearance preferences, native accents where supported, Shell styling where provided, and original 3840×2160 SVG wallpapers. Applying a look installs missing families first. Previews depict the wallpaper/palette, not a screenshot of the resulting desktop.
-- **16 GTK families and 17 icon families**, pinned to Git commits. The extra GTK family includes Catppuccin alongside Orchis, WhiteSur, Colloid, Graphite, Fluent, Layan, Qogir, Matcha, Mojave, Nordic, Dracula, Everforest, Gruvbox, Rose Pine, and Tokyo Night.
-- **Build profiles** expose supported upstream options, including all colors, compact, compact with all colors, solid, and WhiteSur high-definition. Available profiles depend on the family. Default installation includes the upstream default variants; **Customize** lists the actual installed GTK/Shell/icon/cursor variants. Reset/remove a family before installing it with a different profile.
-- **Component mixing** controls GTK3, Shell, icons, installed cursors, light/dark preference, native GNOME accents, and custom wallpapers. Theme names, accent support, and write permissions are checked before appearance changes.
-- **GTK4/Libadwaita CSS** is applied automatically when available, including themes backed by GTK resources. Restart open applications. Uncheck the CSS option in Customize or use `--no-gtk4` to leave CSS untouched. Use `--gtk4` to require compatible CSS. Switching to a GTK3-only theme in automatic mode clears the previous RTD override.
-- **Saved looks** capture selected components, wallpaper, mode, accent, GTK4 override use, and managed family/build-profile dependencies. Reapplying a saved look installs missing managed families.
-- **Undo and crash recovery**, Ubuntu/Yaru reset, distribution-default reset, active-theme protection, and removal restricted to assets installed by this module.
-- Both a graphical interface and an interactive terminal menu use the same backend. Scriptable commands emit clear errors and nonzero status on failure; list commands emit JSON.
+## Requirements and troubleshooting
 
-The paid product advertises exactly 1,057 variants. Its manifest is unavailable publicly; this module does **not** claim that count. Catalog families and build profiles are real upstream integrations, and installed variant totals are measured from disk. Some dark-only families retain their dark artwork even when GNOME's application appearance preference is light.
-
-Gallery previews are rasterized at 560×315 before creating GTK textures.
-Applying a look still uses the full-resolution wallpaper. Preview layout dimensions
-alone do not limit decoded image memory.
-
-## Requirements
-
-- Linux with GNOME; Python 3.10+ and Python GObject bindings (`gi`, Gio/GLib).
-- GUI: GTK4 and Libadwaita introspection bindings and a graphical display.
-- Fedora/RHEL resource compiler: `glib2-devel` provides `glib-compile-resources`; `glib2` alone is insufficient. Distribution-packaged User Themes can use the global GLib schema source without an extension-local `schemas/` directory.
-- Source builds: Bubblewrap (`bwrap`) with unprivileged namespaces, Bash, standard Unix build tools, and `sassc` for GTK source themes. The sanitized build environment supplies `TERM=dumb` for upstream scripts that use terminal helpers. WhiteSur also requires `glib-compile-resources` and `xmllint`. Some upstream themes require Murrine and gnome-themes-extra for rendering.
-- The [local source mirror](../../archive/README.md) contains all 33 families. GitHub is used only if a matching archive is absent. A checksum mismatch stops installation; restore the archive before retrying.
-- Shell themes: Studio reuses compatible installed extensions. For a new extension, the running Shell can ask for confirmation, install it from extensions.gnome.org and activate it over D-Bus. Cancel to leave the selection unapplied. Studio checks the live state. If the service is unavailable or a local copy needs replacing, Studio offers a version-matched user install instead. Already loaded updates or files Shell has not discovered may need one new login. No forced restart. Undo restores settings, not the installed files.
-- GNOME 47+ for native accent colors. Complete looks retain the existing accent on earlier releases and report that limitation. Explicit unsupported accent requests fail before settings change.
-
-The launcher resolves these requirements through `_rtd_library` on supported Debian/Ubuntu, Fedora/RHEL, and openSUSE/SUSE systems. It asks before changing system packages and verifies both packages and actual commands/imports afterward. If repository, package-manager, authorization, or distribution support prevents automatic installation, it reports the remaining capabilities and an exact distribution-appropriate command to try manually.
-
-GTK4 overrides are not a stable Libadwaita theming API. Application and GNOME Shell compatibility depends on the upstream theme and GNOME version. Flatpak/Snap applications may use independent themes; this module does not broaden their filesystem permissions. KDE, XFCE, Cinnamon and GDM/login-screen customization are outside this GNOME user-session module.
+- **Runtime:** GNOME on Linux, Python 3.10+ and PyGObject with Gio/GLib. The graphical interface also needs GTK 4, Libadwaita and a display. Run in your desktop session without sudo.
+- **Missing prerequisites:** Review the named packages and select **Install and continue** to resume the same selection. Only system package installation needs administrator authorization. If you cancel, you can retry the selection later.
+- **Source builds:** Bubblewrap needs unprivileged namespaces. GTK source themes may need Sass, Murrine or GNOME extra themes. WhiteSur also needs `glib-compile-resources` and `xmllint`. On Fedora/RHEL the resource compiler comes from `glib2-devel`.
+- **Shell and layout:** Studio checks compatible installed extensions first. GNOME can prompt to install and activate missing extensions during the session. If the running Shell has not discovered a staged installation or is still using an older loaded version, sign out and back in once. Check GNOME Extensions for any remaining errors.
+- **Colors and borders:** Native accents require GNOME 47+. Older systems can still use Plus! highlights in compatible GTK 4 apps. Flatpaks, Snaps and apps with their own decorations may look different. Studio does not broaden sandbox permissions.
+- **Archive mismatch:** Restore the matching archive or repair the RTD installation. Studio rejects a bad checksum rather than running unverified content.
 
 ## Command examples
 
+Use `rtd-theme-studio --help` for the installed commands. In a checkout, replace `rtd-theme-studio` with `./plus-themes.sh --studio`. The list commands return JSON.
+
 ```bash
-rtd-theme-studio list catalog --search orchis
 rtd-theme-studio list looks
 rtd-theme-studio list os
-rtd-theme-studio apply-os mac-dark
-rtd-theme-studio list plus
-rtd-theme-studio apply-plus falling-leaves
-rtd-theme-studio install orchis --profile compact-all-colors
+rtd-theme-studio list plus --search leaves
+rtd-theme-studio list catalog --search orchis
 rtd-theme-studio list installed
-rtd-theme-studio apply --gtk Orchis-Dark --mode dark
-rtd-theme-studio apply --gtk Orchis-Dark --gtk4
-rtd-theme-studio apply --gtk Adwaita --gtk4-theme Orchis-Dark
-rtd-theme-studio apply --shell ''
-rtd-theme-studio apply --wallpaper "$HOME/Pictures/wallpaper.jpg"
-rtd-theme-studio apply-look aurora-dark
-rtd-theme-studio save-look my-workspace
-rtd-theme-studio apply-look my-workspace
-rtd-theme-studio undo
-rtd-theme-studio reset --ubuntu
-rtd-theme-studio reset
-rtd-theme-studio uninstall orchis
-rtd-theme-studio recover
-rtd-theme-studio add-launcher
+rtd-theme-studio list managed
+rtd-theme-studio list terminal
+rtd-theme-studio list fonts
 ```
 
-Variant names depend on the chosen profile. Use `list installed` before specifying them. Ubuntu reset requires installed Yaru GTK/icon themes; distribution reset uses the session's schema defaults. Resets affect only supported appearance keys, not all GNOME settings. Undo restores the last appearance snapshot; interrupted transactions must be recovered first.
+**Apply a layout, add a palette and undo the palette:**
+
+```bash
+rtd-theme-studio apply-os mac-dark
+rtd-theme-studio apply-plus falling-leaves
+rtd-theme-studio undo
+```
+
+**Install a family and use a variant.** Check `list installed` for the exact names your build produced.
+
+```bash
+rtd-theme-studio install orchis
+rtd-theme-studio apply --gtk Orchis-Light --mode light
+rtd-theme-studio save-look workday
+rtd-theme-studio apply-look workday
+```
+
+**Set up the terminal independently:**
+
+```bash
+rtd-theme-studio install-font jetbrains
+rtd-theme-studio apply-terminal --palette violet --shell bash --prompt starship --font jetbrains --size 12
+rtd-theme-studio undo-terminal
+```
+
+For all ten bundled families use `rtd-theme-studio install-font bundled`. For an interrupted desktop operation use `rtd-theme-studio recover`; for a distribution reset use `rtd-theme-studio reset`.
 
 ## Files and recovery
 
-The module respects absolute XDG data/config/state paths **inside the user's home**. With default paths:
+Studio accepts absolute XDG data, config and state paths inside your home. The default locations are:
 
 | Location | Contents |
 | --- | --- |
-| `~/.local/share/themes/`, `~/.local/share/icons/` | Managed community assets |
-| `~/.local/share/rtd-theme-studio/` | Generated wallpapers, saved looks, source notices and temporary builds |
-| `~/.config/gtk-4.0/` | Optional GTK4 CSS import files |
-| `~/.config/gtk-3.0/gtk.css` | Marked compact header rules on classic looks only |
-| `~/.local/state/rtd-themes/layout.json` | Original dock and panel preferences shared by Studio and Manager |
-| `~/.local/state/rtd-theme-studio/installed.json` | Ownership, source commit, download digest, build profile |
-| `~/.local/state/rtd-theme-studio/history/` | Appearance and GTK4 snapshots |
-| `~/.local/state/rtd-themes/gtk4-original/` | Original GTK4 styles shared by Manager and Studio (existing Studio backups are reused) |
-| `~/.local/state/rtd-theme-studio/pending.json` | Interrupted appearance transaction pointer |
-| `~/.local/share/applications/rtd-theme-studio.desktop` | Optional app-grid entry |
+| `~/.local/share/themes/`, `~/.local/share/icons/` | Installed themes, icons and generated Plus! sets |
+| `~/.local/share/rtd-theme-studio/` | Wallpapers, saved looks, source notices and terminal assets |
+| `~/.local/share/fonts/` | Per-user terminal fonts |
+| `~/.config/gtk-3.0/gtk.css` | Marked compact header rules on classic looks |
+| `~/.config/gtk-4.0/` | GTK 4 overrides and Plus! highlights |
+| `~/.local/state/rtd-theme-studio/` | Managed-family registry, desktop snapshots and recovery markers |
+| `~/.local/state/rtd-theme-studio/terminal/` | Separate terminal history and recovery markers |
+| `~/.local/state/rtd-themes/` | Shared dock and panel preferences and original GTK 4 styles |
+| `~/.local/share/applications/rtd-theme-studio.desktop` | Optional personal launcher |
 
-A snapshot is written before settings change. On an ordinary failure, the backend restores all captured settings and GTK4 files. After interruption, run `recover`; the pending marker prevents further appearance changes until recovery succeeds. Keep the state directory when troubleshooting. Snapshots are retained deliberately; deleting them removes the corresponding recovery ability.
+Studio checks archive paths and links, builds with networking disabled and keeps rollback snapshots. A failed appearance change triggers rollback. Undo can refer to an asset you later removed; reinstall the family before retrying.
 
-Removal refuses active components and GTK4 references, never overwrites an existing theme directory, and never removes assets outside the managed themes/icons directories. Theme installs use bounded archive extraction, reject traversal and unknown external links, and compile scripts in a network-disabled Bubblewrap sandbox with a private home and read-only system mounts. Package managers/elevation commands are disabled inside the build sandbox. Legitimate internal links are preserved, dangling upstream links are omitted with a notice, and narrowly recorded upstream link corrections are applied before extraction. Upstream licenses/notices are saved with the installed source metadata.
-
-Appearance rollback does not uninstall families downloaded for a look. A hard interruption during asset installation can leave unregistered partial assets; these are never silently overwritten. Inspect and remove such partial directories manually before retrying. Existing backups can refer to themes later removed explicitly; reinstall the family before restoring such a backup.
-
-## Validation
-
-```bash
-python3 -m unittest discover -s modules/Theme-Studio/tests -v
-bash -n modules/Theme-Studio/rtd-theme-studio
-```
-
-Unit tests use temporary homes and simulated settings, covering transactional failures, recovery, concurrent operations, GTK4 preservation, protected removal, path validation, and archive handling. The GTK smoke test requires a display and opens the actual application with a temporary home and the GSettings memory backend; it does not alter desktop appearance. Online catalog/build validation is documented in [Validation](VALIDATION.md).
+[Validation and test commands](VALIDATION.md) · [Upstream projects and asset provenance](REFERENCES.md)

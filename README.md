@@ -1,58 +1,63 @@
 # RTD Themes
 
-**[Theme Manager](modules/theme-manager/README.md)** is the place to apply the local RTD collection and save your own combinations. **[Theme Studio](modules/Theme-Studio/README.md)** is a separate app for discovering, downloading and mixing community themes. Both ship with the [RTD desktop and VDI installer](https://github.com/vonschutter/RTD-Setup). Open either from the applications menu or a terminal, without sudo.
+Use **RTD Theme Studio** to give GNOME a familiar layout, change the colors and wallpaper, or set up your terminal.
 
-![Plus! theme gallery](modules/theme-manager/Media_files/main-window.png)
+[Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](GALLERY.md) · [Install RTD](https://github.com/vonschutter/RTD-Setup#install)
+
+![Falling Leaves wallpaper with orange and red maple leaves on a dark forest floor](modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg)
+
+*Falling Leaves is one of 18 Plus! palettes. [See it applied to Mac Dark](GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers](GALLERY.md#plus-98-palettes).*
+
+## Getting started
+
+RTD desktop and VDI installations include Theme Studio. Open **RTD → RTD Theme Studio** in the applications menu, or run one of these commands **as your desktop user, without sudo**.
+
+| Open | Installed command | From this checkout |
+| --- | --- | --- |
+| Theme Studio on GNOME | `rtd-theme-studio` | `./plus-themes.sh --studio` |
+| Studio’s interactive text menu | `rtd-theme-studio --terminal` | `./plus-themes.sh --studio --terminal` |
+
+If you already have RTD but don’t see **OS Look**, **Plus!** and **Terminal**, close Studio, run `rtd-self-update`, then reopen it. The updater uses the Themes revision selected by RTD Setup. If an older updater only downloaded the installer, follow the [upgrade instructions](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation).
 
 ## Theme Studio on GNOME
 
-Launch **RTD Theme Studio** or run `./plus-themes.sh --studio`. Choose **OS Look** for Windows 95 Classic, Windows 10 or Mac in light or dark mode. Choose **Plus!** for 18 [Plus! 98-inspired palettes](modules/Theme-Studio/README.md#os-look-and-plus) that change the wallpaper, highlights, icons and available pointer without rearranging the desktop. Apply an OS look first, then a palette. Both use Studio’s **Undo last change**.
+Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Windows 95 Classic, Windows 10 or Mac in light or dark mode.
 
-Switching full looks restores the previous layout preferences before applying the next look. Only Mac places the controls on the left. Classic themes use compact title bars. Plus! palettes and individual selections leave the layout alone. RTD keeps the categorized GNOME app overview and personal folders.
+| [OS Look](modules/Theme-Studio/README.md#os-look-and-plus) | [Plus!](modules/Theme-Studio/README.md#plus-palettes) |
+| --- | --- |
+| [![All six OS layout choices in Theme Studio](modules/Theme-Studio/Media_files/os-look.png)](modules/Theme-Studio/Media_files/os-look.png) | [![Plus! 98 wallpaper cards with matching accent colors](modules/Theme-Studio/Media_files/plus-gallery.png)](modules/Theme-Studio/Media_files/plus-gallery.png) |
+| Changes the taskbar or dock, window controls, application style, icons and wallpaper. | Pick from 18 palettes. Change highlights, icons, wallpaper and an available pointer without moving the panel or window buttons. |
 
-All 33 community theme and icon sources are [archived locally](archive/README.md). Installing a new family does not require GitHub when the archive matches. Missing build tools or GNOME extensions can still need a connection.
+### Try Falling Leaves on Mac Dark
 
-## Theme Manager
+1. In **OS Look**, select **Apply OS Look** on **Mac · Dark**. Skip this step to keep your current layout.
+2. In **Plus!**, select **Apply Plus! theme** on **Falling Leaves**.
+3. In **Terminal**, choose **Violet** and **Starship · Compact**, then select **Apply terminal theme**. Open a new terminal window.
 
-On GNOME, open **Plus! Themes**, select a wallpaper preview, check the parts you want and click **Apply selected parts**. Use **Individual Elements → Save as Plus! theme** to keep a personal combination, or **Undo last theme** to restore the previous Plus! settings. Applications include GTK 3 and available GTK 4 styles, including client-drawn window borders. Restart open apps after applying. Classic 95 includes [Chicago95 icons](icon/README.md). **Shell** and **Layout** install missing GNOME extensions for your account; leave both unchecked for an offline change without extension setup.
+![Falling Leaves applied to GNOME with orange folders, a Mac-style dock and the Violet terminal palette](image/README/falling-leaves.jpg)
 
-From a checkout, the same choices are available without a system-wide theme install:
+To go back from Falling Leaves to Mac Dark, click **Undo last change**. The terminal has its own Undo. Switching full looks restores the layout settings the previous look changed. RTD keeps the categorized GNOME overview and your personal folders.
 
-```bash
-./plus-themes.sh --manager
-./plus-themes.sh --list-packs
-./plus-themes.sh --apply-pack classic-95 --only gtk wallpaper
-./plus-themes.sh --undo-pack
-./plus-themes.sh --studio
-```
-
-Plasma users can add RTD Crisp and the two RTD Windows 11 variants with `./plus-themes.sh --install-plasma`, then choose a theme in **System Settings → Global Theme**. The GNOME controls do not write Plasma settings.
-
-The [pack catalog](packs.json) references the existing archives and wallpapers. RTD tries bsdtar, GnomeAutoar and available 7-Zip readers to unpack verified local assets under the current account. If none can handle the selected pack, RTD offers to install a reader and automatically retries your selection. They do not execute archive installers. The legacy administrator options in [plus-themes.sh](plus-themes.sh), including `--all`, are for machine-wide provisioning and can run package installers. The [look-switcher command](modules/rtd-desktop-look-switcher.mod/README.md) remains an alias.
+Use **Themes** and **Icons** to install individual families, **Customize** to mix them and **Library & Recovery** to save or restore a look. The [local source archive](archive/README.md) covers all 16 GTK and 17 icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
 
 ## Terminal themes
 
-Open **Theme Studio → [Terminal](modules/Theme-Studio/README.md#terminal)** for a live preview, editable colors, Bash and Zsh prompts, user-local Nerd Fonts and optional Microsoft fonts. Use **Undo terminal change** to restore the previous prompt and palette independently of your desktop look.
+[![Terminal tab showing the Starship Developer preview, editable ANSI colors and bundled font installer](modules/Theme-Studio/Media_files/terminal.png)](modules/Theme-Studio/README.md#terminal)
 
-**Legacy administrator command:** `./plus-themes.sh --terminal` (also `--term` or `--bash`) installs the bundled Nerd Fonts system-wide, refreshes Fontconfig and verifies SauceCodePro before running the Starship setup. This administrator operation also changes Bash startup files. Use `./plus-themes.sh --fonts` for fonts alone. Both require 7-Zip and Fontconfig.
+Choose a [terminal palette, prompt and font](modules/Theme-Studio/README.md#terminal) independently. Studio supports Ptyxis, GNOME Terminal and Tilix, with portable shell colors for other compatible terminals. Install one or all ten bundled Nerd Font Mono families, or choose online Nerd Fonts or Microsoft fonts.
+
+> **Two different terminal commands:** `rtd-theme-studio --terminal` opens Studio’s text menu. The top-level `./plus-themes.sh --terminal` is a legacy **system-wide** Nerd Fonts and Starship installer that changes Bash startup files. Use the Studio tab for per-user changes.
+
+## KDE Plasma
+
+From a checkout, run `./plus-themes.sh --install-plasma`. Choose RTD Crisp, RTD Windows 11 Light or RTD Windows 11 Dark in **System Settings → Global Theme**. The GNOME controls do not configure Plasma.
+
+## Installation and recovery
+
+- Themes are applied to the current account. Review any package or extension prompt. Restart open apps after changing GTK styles. A newly installed or updated extension may occasionally require signing out and back in.
+- Use [Library & Recovery](modules/Theme-Studio/README.md#library-and-recovery) for desktop changes. Use **Undo terminal change** on the Terminal tab for shell and terminal changes.
+- The [legacy installer](plus-themes.sh) also provides administrator options such as `--all`, `--gtk`, `--kde`, `--icons`, `--fonts`, `--wallpaper` and `--bash`. These can install software and run archive scripts. They are not required to use the galleries.
 
 ## Development
 
-Keep Core and Desktop as sibling checkouts for dependency and extension integration. Run these checks from the Themes checkout:
-
-```bash
-RTD_TEST_ARCHIVES=1 python3 -B -m unittest discover -s modules/theme-manager/tests
-python3 -B -m unittest discover -s modules/Theme-Studio/tests
-python3 ../RTD-Core-Admin-Tools/core/sync-module-bootstraps.py --check --modules modules
-```
-
-## Samples of themes:
-
----
-
-| ![Plus Themes](image/README/ScrKDE-Win11.png "Windows Light") | ![Plus Themes](image/README/ScrWinDk.jpg "Windows Dark") |
-| -------------------------------------------------------- | --------------------------------------------------- |
-| ![Plus Themes](image/README/ScrKDE-Crisp.jpg "KDE Crisp")     | ![Plus Themes](image/README/ScrMacDk.jpg "Mac Dark")     |
-
----
-
+See [validation and test commands](modules/Theme-Studio/VALIDATION.md), [theme sources and licenses](modules/Theme-Studio/REFERENCES.md), the [archive maintenance guide](archive/README.md) and the [local pack catalog](packs.json).

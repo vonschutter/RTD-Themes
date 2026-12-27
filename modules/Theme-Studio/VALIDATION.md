@@ -1,135 +1,69 @@
-# Theme Studio validation
+# RTD Themes validation
 
-## Terminal tab (2026-12-27)
+[Theme Studio guide](README.md) · [Screenshot gallery](../../GALLERY.md) · [Source mirror](../../archive/README.md)
 
-- 38 Studio tests and 22 Manager tests passed with archive checks enabled. The native GTK window applied a terminal profile and undid it in a disposable home.
-- Queried background, foreground and ANSI green in running Ptyxis and Tilix windows using OSC reports. The colors matched the selected palettes. Tested GNOME Terminal profile writes using the distribution schema in an isolated settings store. Verified Bash and Zsh prompts and the bundled Starship executable.
-- Verified all 10 offline Mono families (87 files) via Fontconfig without a network download, plus the 5 additional online families. The system-wide Microsoft Core Fonts path used simulated approval, package execution and verification; no Microsoft licence was accepted or system package installed.
+## Reproduce the checks
 
-## Transitions and offline archives (2026-12-27)
-
-- 27 Studio tests and 22 Manager tests passed with the release archive checks enabled. All 33 catalog families installed with the default build profile in disposable homes with Python network downloads blocked. The same sandbox and link validation run for mirrored and online sources.
-- A private GNOME Shell 50.1 session started with Ubuntu Dock and switched from Mac to Windows 95 Classic, back to Mac, to Aurora, and through Classic Dark and Windows 10. Aurora restored Ubuntu Dock, the default pointer and right-hand window controls. Applying Jazz preserved the OS layout. Distribution Reset retained a personal app folder and the user's Games label.
-- Single-line Windows 95 title bars measured 24 logical pixels in both GTK 3 and GTK 4 after the change. The GTK 4 sample initially measured 43 pixels. Mac and Aurora used their own heights after switching. Controls and subtitles may require additional space.
-
-## OS Look and Plus! (2026-12-27)
-
-- 19 Studio tests and 22 Manager tests passed with the release archives enabled. The galleries expose 87 cards across seven tabs. The GTK smoke test covered search, applying Jazz, Undo and cancellation of the prerequisite dialog.
-- The six OS looks and 18 Plus! palettes applied and undid in a disposable home. GTK 4 parsed each stylesheet, and all 342 generated desktop/folder icons decoded successfully. WhiteSur GTK and icons built from the catalog commits in Bubblewrap.
-- An isolated headless GNOME Shell 50.1 on a private session bus switched between all six OS looks, including from Ubuntu Dock, without a logout. The test connected Studio to that temporary Shell explicitly. User Themes and the selected dock or panel reached active state after each change. Redundant extension setting writes previously caused a double activation and a Dash to Panel error on switching back.
-- The live session used already installed extensions. Native remote installation and cancellation were tested with simulated D-Bus responses, not by accepting an installation prompt on the user's desktop.
-
-## Earlier catalog validation
-
-Validation performed through 2026-10-27. All appearance tests used temporary homes and fake or in-memory settings. The user's GNOME appearance was not changed.
-
-## Automated and UI checks
-
-- **47 unit/regression tests** pass: snapshots, undo, rollback on injected failure, pending-change recovery, locking, GTK4 original-file and symlink preservation, saved GTK4 components, ownership and active-theme protection, local extension schema/permission repair, preservation of distribution system-schema lookup, User Themes activation and next-login fallback, catalog/preset consistency, archive traversal/link handling, import rollback, source notices, and relocated/cross-family icon links.
-- **Native GTK4/Libadwaita smoke test** passes: opens the real window, checks 63 look/family cards, verifies the multi-column gallery, visits all five pages, searches, runs an asynchronous action, refreshes selectors and closes cleanly.
-- Inspected an actual [rendered application preview](Media_files/preview.png); fixed SVG intrinsic sizing that initially prevented the gallery from forming columns.
-- Real **Gio.Settings** validation/write/read roundtrip passes with `GSETTINGS_BACKEND=memory`.
-- Launcher passes `bash -n` and ShellCheck. Launching through a temporary symlink successfully locates the sibling Python backend.
-- Generated desktop entry passes `desktop-file-validate`.
-- Python compilation, CLI help/JSON catalog listing and whitespace checks pass.
-
-## Online source/build checks
-
-Each family was downloaded at its catalog commit, extracted and installed under a disposable home. Source installers ran inside the production Bubblewrap sandbox. No tests installed packages or changed system directories. After fixing importer and sandbox-environment issues, **33 of 33 families installed successfully**. WhiteSur GTK was retested with its build tools mounted from extracted distribution packages; the build produced 12 variants without changing the host system.
-
-The table reports the upstream **default profile**, not every possible build combination. Counts exclude system-installed themes. Default-profile installation success does not establish visual correctness on every GNOME release.
-
-| Family | Kind | Result | Installed variants |
-| --- | --- | --- | ---: |
-| Orchis | theme | Pass | 6 |
-| WhiteSur | theme | Pass | 12 |
-| Colloid | theme | Pass | 3 |
-| Graphite | theme | Pass | 3 |
-| Fluent | theme | Pass | 6 |
-| Layan | theme | Pass | 6 |
-| Qogir | theme | Pass | 3 |
-| Matcha | theme | Pass | 12 |
-| Mojave | theme | Pass | 8 |
-| Nordic | theme | Pass | 1 |
-| Dracula | theme | Pass | 1 |
-| Everforest | theme | Pass | 2 |
-| Gruvbox | theme | Pass | 2 |
-| Rose Pine | theme | Pass | 2 |
-| Tokyo Night | theme | Pass | 2 |
-| Catppuccin | theme | Pass | 2 |
-| Tela | icons | Pass | 3 |
-| Tela Circle | icons | Pass | 3 |
-| WhiteSur Icons | icons | Pass | 3 |
-| Colloid Icons | icons | Pass | 3 |
-| Fluent Icons | icons | Pass | 3 |
-| Qogir Icons | icons | Pass | 9 |
-| Vimix | icons | Pass | 2 |
-| McMojave Circle | icons | Pass | 3 |
-| Reversal | icons | Pass | 2 |
-| La Capitaine | icons | Pass | 1 |
-| Papirus | icons | Pass | 3 |
-| Numix | icons | Pass | 2 |
-| Numix Circle | icons | Pass | 2 |
-| Candy | icons | Pass | 1 |
-| BeautyLine | icons | Pass | 5 |
-| Zafiro | icons | Pass | 2 |
-| Win11 | icons | Pass | 2 |
-
-An additional real build of **Orchis `compact-all-colors` produced 27 variants**, with installed links checked after extraction/build. Reversal, Win11 and Papirus were retested after their link-handling fixes. Catppuccin was retested after enabling its upstream batch mode. Not every family/profile combination was built.
-
-The regression fixes include theme sources nested under `themes/`, explicit BeautyLine author-path repair, omission of dangling upstream links, preservation of safe shared icon links, remapping sandbox `/output/` links, and refusal to overwrite unmanaged themes. Large concurrent catalog tests briefly exhausted temporary filesystem inodes; the checked-in smoke runner uses sequential builds to avoid that test-only resource pressure.
-
-## Reproduce
+Run these commands from the **RTD-Themes repository root**, not the module directory. Use a normal desktop account. The archive flag includes the bundled theme, Plasma and Nerd Font tests.
 
 ```bash
-python3 -m unittest discover -s modules/Theme-Studio/tests -v
-python3 modules/Theme-Studio/tests/smoke_gtk.py
-python3 modules/Theme-Studio/tests/smoke_catalog.py --family orchis --profile compact-all-colors
-python3 modules/Theme-Studio/tests/smoke_catalog.py --output /tmp/theme-studio-catalog-results.json
-shellcheck modules/Theme-Studio/rtd-theme-studio
+for suite in modules/*/tests; do
+    RTD_TEST_ARCHIVES=1 python3 -B -m unittest discover -s "$suite" || break
+done
+bash -n plus-themes.sh
 bash -n modules/Theme-Studio/rtd-theme-studio
+bash -n modules/rtd-desktop-look-switcher.mod/rtd-desktop-look-switcher
+shellcheck -S warning modules/Theme-Studio/rtd-theme-studio
+python3 ../RTD-Core-Admin-Tools/core/sync-module-bootstraps.py --check --modules modules
 ```
 
-The catalog smoke test downloads large archives and needs build prerequisites, disk space and inodes. Its temporary homes are cleaned on normal completion; it reports nonzero status for any failing family. The GUI test needs a display. Set `RTD_STUDIO_SMOKE_SCREENSHOT` to an output PNG path to capture its initial window.
+The last command needs a sibling RTD-Core-Admin-Tools checkout. Keep RTD-Desktop-Admin-Tools alongside it for the extension-repair tests. Some checks skip when a sibling repository, display, GTK bindings or a required command is unavailable. Check the reported skip count when comparing runs. The tests use disposable homes and simulated or isolated settings. No privileged installation is needed to run them.
 
-## Remaining limits
+To inspect the catalogs and launchers without applying a look:
 
-- WhiteSur GTK requires a defined `TERM` even for a noninteractive build. The sandbox supplies the safe `dumb` terminal type while continuing to clear the rest of the caller environment.
-- Actual GNOME Shell/GTK application rendering and logout/login behavior were not tested by changing a live desktop. Compatibility remains dependent on GNOME version and upstream theme quality.
-- Native accent behavior on pre-GNOME-47 systems is covered through simulated schema absence, not a second installed GNOME version.
-- The paid product's exact 1,057-variant inventory and original assets are not public and are not reproduced. The module exposes independently sourced families and supported build profiles; it does not claim exact paid-product parity.
+```bash
+./plus-themes.sh --studio list looks
+./plus-themes.sh --studio list os
+./plus-themes.sh --studio list plus
+./plus-themes.sh --studio list catalog
+./plus-themes.sh --studio list terminal
+./plus-themes.sh --studio list fonts
+./plus-themes.sh --list-packs
+```
 
+## Current release checks
 
-## Gallery memory regression (2026-11-03)
+The documentation refresh used RTD-Themes `6871b01` on 2026-12-27. The commands above passed: **60 tests across both suites**, no skipped tests, and no out-of-sync module bootstraps.
 
-Opening the real GTK gallery on the development desktop with temporary assets
-and in-memory GSettings reproduced excessive memory use. With the same renderer
-and five-second observation window, resident memory fell from 1,883,900 KiB to
-283,444 KiB; peak resident memory fell from 2,271,552 KiB to 290,292 KiB after
-replacing full-resolution image loads with bounded thumbnails. These are
-host measurements; a 2 GiB VM stress test has not been performed.
+| Area | Coverage |
+| --- | --- |
+| [Studio presets](tests/test_presets.py) | Six OS looks, 18 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
+| [Extension handling](tests/test_gnome_extensions.py) and [launcher prerequisites](tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
+| [Offline sources](tests/test_offline_sources.py) | All 33 catalog entries resolve to a matching local archive; corrupt archives fail and missing archives use the pinned fallback |
+| [Terminal themes](tests/test_terminal_themes.py) | Native profiles, shell markers, prompt changes, rollback, font verification and consent |
+| [Gallery rendering](tests/test_preview_memory.py) | Bounded thumbnails for 30 original looks and an actual GTK application launch with the Cairo renderer |
+| Local packs and requirements | Selective changes, checksums, GTK styles, recovery, local readers, package approval, launcher icons and Plasma assets |
+| Legacy terminal installer | Font installation before Starship, aliases and failure handling |
 
-Two additional native GTK tests verify that all thirty previews are 560×315,
-the original 3840×2160 SVGs remain unchanged, and a rendered gallery stays below
-a 768 MiB peak budget with the Cairo renderer. Run with:
+### Screenshots and manual checks
 
-    PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m unittest discover -s modules/Theme-Studio/tests -v
+The [desktop gallery](../../GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all eight Studio tabs.
 
-The gallery test skips without a graphical display; both tests require the
-GTK4/Libadwaita Python bindings.
+**To check a release in a disposable GNOME session:**
 
+1. Start with a personal app folder and the distribution’s usual dock. Apply **Mac · Light**, then **Windows 95 Classic · Light**. Check the button side, dock versus panel and title-bar height in a newly opened window.
+2. Switch from **Mac · Dark** to **Aurora Light**. Check that the ordinary layout and pointer return. The categorized app overview should still contain the personal folder.
+3. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.
+4. Apply a terminal palette and change the prompt. Open a new shell, then use **Undo terminal change**. Confirm that the desktop selection and personal startup-file edits remain intact.
+5. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
 
-## Fedora dependency validation (2026-11-04)
+### What was verified separately
 
-Fedora 45 repository metadata identifies glib2-devel as the provider of
-/usr/bin/glib-compile-resources. Added that package to the launcher dependencies.
-The User Themes capability check now accepts the distribution's global schema
-layout, while still detecting an unreadable extension or an uncompiled local
-schema directory. The shared repair helper continues removing empty local schema
-directories and compiling extensions which ship local XML.
+- All 33 source families installed with the default build profile in disposable homes with Python network downloads blocked. The automated digest test alone does not build every family or profile.
+- GNOME Shell switched between the six OS looks without a logout using installed extensions. Native remote installation and cancellation were tested with simulated D-Bus responses. Updated extensions can still require a new session.
+- The Classic sample measured 24 logical pixels for a single-line header in GTK 3 and GTK 4. Subtitles, extra controls, application styling and accessibility settings can change this.
+- Running Ptyxis and Tilix windows reported the selected background, foreground and ANSI green. GNOME Terminal writes were tested with the distribution schema in an isolated settings store. Bash, Zsh and the bundled Starship executable were exercised.
+- Fontconfig verified ten offline Mono families (87 files) and the five additional online families. The system-wide Core Fonts path used simulated approval, package execution and verification. No Microsoft license was accepted by the tests.
+- The native gallery check uses a 768 MiB peak budget. This is a process-level regression check, not a memory guarantee for a complete VM.
 
-Four launcher regression tests and the two existing native GTK preview tests
-pass. On the Fedora VM, the logged-in user's missing-capabilities check is empty,
-Gio resolves the User Themes schema globally, and the normal launcher opens the
-real gallery. Its systemd service used about 267 MiB during the check. No theme
-was applied or built during this validation.
+The [source and implementation notes](REFERENCES.md) cover the upstream projects, archive adaptations and licensing. A successful build or settings write does not guarantee identical rendering across distributions, GNOME versions or sandboxed applications.

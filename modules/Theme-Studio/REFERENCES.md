@@ -1,6 +1,8 @@
 # Theme Studio research and implementation mapping
 
-Public sources reviewed on 2026-10-22. This is an independent RTD implementation, not an upstream LinuxTex release or an affiliation claim.
+[Studio guide](README.md) · [Applied desktop gallery](../../GALLERY.md) · [Validation](VALIDATION.md)
+
+RTD Theme Studio is an independent implementation. The references below describe design influences, the community assets used by the app and the APIs it calls. They do not imply affiliation.
 
 ## OS Look, Plus! 98 and live extensions
 
@@ -33,7 +35,11 @@ Public sources reviewed on 2026-10-22. This is an independent RTD implementation
 | Coordinated looks | 30 independently composed presets; automatic installation of missing community families |
 | Original high-resolution wallpapers | 30 deterministic original vector compositions, 3840×2160, generated locally |
 | Theme/icon catalog | 16 GTK and 17 icon families with immutable source commits in [catalog.json](catalog.json) |
-| More than 1,000 variants | Supported family-specific build profiles and real installed-variant enumeration; the paid catalog's exact count is not reproduced or claimed |
+| OS Look | Six light and dark presets with GNOME Shell layouts, window controls and reversible dock or panel settings |
+| Plus! | 18 separate wallpaper and accent palettes, matching folder and desktop icons, and available cursors |
+| Terminal | Six editable palettes, native profile or portable shell colors, Starship and built-in prompts, independent Undo |
+| Fonts | Ten local Nerd Font Mono families, checked online downloads and optional distribution-managed Microsoft Core Fonts |
+| Build profiles | Family-specific options and installed variants detected from disk |
 | Light/dark, colors, compact, solid, scaling | Installed variants plus allowlisted upstream build profiles; WhiteSur high-definition assets and scalable icon families |
 | Shell themes | Installed Shell discovery and explicit User Themes extension checks |
 | GTK4/Libadwaita | Automatic CSS imports when available with original-file preservation, transactional rollback and reset |
@@ -47,10 +53,10 @@ Public sources reviewed on 2026-10-22. This is an independent RTD implementation
 
 ## Asset provenance and source adaptations
 
-The [source mirror](../../archive/README.md) packages the catalog’s pinned GitHub sources for offline use. The installer checks the manifest revision and SHA-256 before extraction. Their licenses remain the responsibility and property of their upstream authors; installed copies retain the available notices. SHA-256 digests are recorded for auditability, not described as prepublished signature verification.
+The [source mirror](../../archive/README.md) packages the catalog’s pinned GitHub sources for offline use. Studio checks the manifest revision and SHA-256 before extracting a mirrored source. Installed copies retain available upstream notices. Checksums verify local integrity; they are not upstream signatures.
 
 The built-in wallpaper generator and UI are original repository code. No paid LinuxTex assets or third-party application source were copied.
 
 Fausto-Korpsvart repositories build from their `themes` directory; unrelated bundled icon trees are omitted during GTK-source extraction. BeautyLine's pinned archive contains absolute links to its author's `/home/kde` directory. An explicit catalog mapping rewrites only that known prefix to the corresponding files inside the downloaded BeautyLine tree. Unknown external symlinks remain rejected. Dangling upstream links are omitted rather than copied as broken user assets.
 
-Previews are labeled palettes, not promises of exact rendering. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.
+The OS Look cards illustrate layout, while Looks and Plus! show wallpaper previews. The [desktop gallery](../../GALLERY.md) shows actual GNOME captures. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.

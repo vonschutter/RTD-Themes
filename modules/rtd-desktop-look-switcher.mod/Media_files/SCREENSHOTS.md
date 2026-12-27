@@ -1,19 +1,9 @@
-# RTD Desktop Look Switcher
-< [Back](https://github.com/vonschutter/RTD-Themes/blob/master/modules/rtd-desktop-look-switcher.mod/README.md) |
-## Screenshots
+# Desktop looks in GNOME
 
-![RTD Desktop Look Changer ScreenShot](ScrWinLi.jpg "Windows Light")
+[Back to the compatibility launcher](../README.md) · [All desktop screenshots](../../../GALLERY.md)
 
-![RTD Desktop Look Changer ScreenShot](ScrWinDk.jpg "Windows Dark")
+Open [Theme Studio → OS Look](../../Theme-Studio/README.md#os-look-and-plus) to choose a layout.
 
-![RTD Desktop Look Changer ScreenShot](ScrMacLi.jpg "Mac Light")
+![Theme Studio OS Look tab with Windows 95 Classic, Windows 10 and Mac](../../Theme-Studio/Media_files/os-look.png)
 
-![RTD Desktop Look Changer ScreenShot](ScrMacDk.jpg "Mac Dark")
-
-![RTD Desktop Look Changer ScreenShot](ScrProLi.jpg "Pro Light")
-
-![RTD Desktop Look Changer ScreenShot](ScrProDk.jpg "Pro Dark")
-
-![RTD Desktop Look Changer ScreenShot](ScrMocca.jpg "Mocca Smooth")
-
-![RTD Desktop Look Changer ScreenShot](ScrReset.jpg "Distributio Reset")
+[Compare the six applied GNOME desktops](../../../GALLERY.md#os-look) · [Preview all 18 Plus! palettes](../../../GALLERY.md#plus-98-palettes)

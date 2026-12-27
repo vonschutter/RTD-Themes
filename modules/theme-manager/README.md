@@ -1,135 +1,90 @@
-# RTD Theme Manager
+# RTD local theme packs
 
-![RTD GNOME Theme Manager banner](Media_files/theme-manager-banner.png)
+[RTD Themes](../../README.md) · [Theme Studio](../Theme-Studio/README.md) · [Desktop screenshots](../../GALLERY.md) · [RTD command reference](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/TOOLS.md)
 
-[Back to Tool Reference](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/TOOLS.md) | [RTD Themes](../../README.md)
+For the six OS layouts, the 18 Plus! palettes and terminal styling, use [RTD Theme Studio](../Theme-Studio/README.md). This page covers the legacy local packs and workstation profiles.
+
+From a checkout, run `./plus-themes.sh --manager` as your desktop user. GNOME opens a four-tab window. [KDE Plasma](#kde-plasma-behavior) opens its own Global Theme settings instead.
 
 ## Plus! Themes
 
-Open **RTD Theme Manager** as the logged-in user. On GNOME, choose Classic 95, Warp Station, Solaris, Luna Blue or Midnight. The preview shows the wallpaper; checkboxes select the application theme, icons, Shell, layout, color mode and wallpaper independently. Unchecked settings are left alone. Selecting a look does not change anything until you apply it.
+![Classic 95 selected with Applications, Icons, Color mode and Wallpaper checked](Media_files/main-window.png)
 
-![Plus! gallery](Media_files/main-window.png)
+1. Select a pack on the left. The picture previews the **wallpaper**. Nothing changes until you apply.
+2. Check the parts you want. In the example above, Classic 95 changes the applications, icons, color mode and wallpaper, but **Shell** and **Layout** are unchecked. Your current panel or dock stays in place.
+3. Click **Apply selected parts**. Review any missing requirements and reopen applications to pick up GTK styles.
+4. **Undo last theme** restores the last local appearance change or recovers an interrupted one. It leaves installed assets in place. Studio desktop changes, Studio terminal changes and legacy desktop profiles have separate controls.
 
-- **Apply selected parts** installs missing bundled GTK and icon assets under the user data directory. Existing installations are reused. It never runs the archive’s installer scripts.
-- **Applications** sets the GTK theme and window theme and applies available GTK 4 CSS. All five packs include GTK 4 support, including an RTD companion stylesheet for Luna Blue. Restart open applications. GNOME draws most borders inside the application; apps with custom decorations and sandboxed apps may not follow these styles.
-- **Icons** checks named application shortcuts and fills missing icons under the user’s `icons/hicolor` fallback without overwriting existing files. Classic 95 uses the bundled [Chicago95 theme](../../icon/README.md).
-- **Shell** uses User Themes. **Layout** selects Dash to Panel for the Windows looks and Dash to Dock for Warp Station and Solaris. It disables competing docks while preserving unrelated extensions. If a compatible extension is missing, RTD downloads it from extensions.gnome.org, verifies its UUID and Shell version and installs it under the user’s XDG data directory. Incompatible local copies are retained in `rtd-extension-backup-*` there. If Shell has not discovered a new extension, log out and back in once. For offline use without those extensions, uncheck both parts or use `--only gtk icons mode wallpaper`.
-- **Individual Elements → Save as Plus! theme** writes a named combination under `$XDG_DATA_HOME/rtd-theme-manager/packs` (normally `~/.local/share/rtd-theme-manager/packs`). Keep any personal wallpaper and installed themes available. The gallery reads those files on launch.
-- **Undo last theme** restores the last Plus! settings, or recovers an interrupted change. This includes the prior CSS and extension settings. It does not uninstall assets, fallback icons or extensions. Manager and Studio keep separate history. Undo does not cover the older Desktop Profiles or changes made by another application.
-- **Open Theme Studio** starts the independent [offline-capable catalog and mixer](../Theme-Studio/README.md). Installed user themes are available in Manager’s selectors after reopening.
-- **KDE Plasma** offers to add bundled RTD Global Themes before opening the native settings panel. To install directly use `rtd-theme-manager --install-plasma`.
+### Included packs
 
-```bash
-rtd-theme-manager --list-packs
-rtd-theme-manager --apply-pack classic-95
-rtd-theme-manager --apply-pack midnight --only icons wallpaper
-rtd-theme-manager --undo-pack
-```
+| Pack and command ID | Applications and Shell | Icons | Layout if selected |
+| --- | --- | --- | --- |
+| Classic 95 · `classic-95` | Windows 95 | [Chicago95](../../icon/README.md) | Dash to Panel |
+| Warp Station · `warp-station` | OS/2 Warp 4 | Arc | Dash to Dock |
+| Solaris · `solaris` | Solaris 9 | Arc | Dash to Dock |
+| Luna Blue · `luna-blue` | Windows XP Luna | Windows 10 | Dash to Panel |
+| Midnight · `midnight` | Windows 10 Dark | Flatery Dark | Dash to Panel |
 
-## Good For
+**Applications** sets the GTK and window themes, including available GTK 4 styles. Luna Blue has an RTD GTK 4 companion stylesheet. Classic looks use compact header bars. **Icons** checks named shortcuts and adds missing fallback icons without replacing existing files. **Color mode** changes the light or dark preference. **Wallpaper** alone needs neither an archive reader nor a GNOME extension.
 
-- Applying every available element from one installed theme.
-- Mixing application, Shell, icon, cursor, light or dark preference, and wallpapers from `/opt/rtd/themes/wallpaper`.
-- Applying complete RTD desktop profiles with screenshot previews.
-- Handing KDE Plasma users to the graphical KDE Global Theme settings module.
+**Shell** uses User Themes. **Layout** switches between the panel and dock extensions, avoiding competing docks. Studio uses the same extension setup. Missing extensions may require a download and GNOME confirmation. For an offline change without extension setup, leave **Shell** and **Layout** unchecked.
 
-## If a component is missing
-
-1. Choose a theme, check the parts you want and select **Apply selected parts**. A wallpaper-only change needs no archive reader.
-2. RTD verifies the bundled archive before extracting it. It tries local readers first. Some 7-Zip versions reject links in icon packs; RTD discards the partial output and tries another reader without weakening link protection.
-3. If a package is needed, review the proposed installation. Choose **Install and continue** and authorize the package manager. RTD checks that the tool is available and resumes the same operation. The theme itself is applied without sudo. Cancelling leaves the selected parts available to retry.
-4. Shell and layout choices use compatible GNOME extensions. RTD checks the installed version, obtains missing compatible extensions for the current user, and prepares their settings schemas. If GNOME cannot load a newly installed extension during this session, log out and back in once.
-
-## Requirements
-
-- A graphical desktop session, Python 3.10+ and PyGObject. Bundled archives use bsdtar, GnomeAutoar or a compatible 7-Zip reader. The GTK 3 gallery uses the same appearance backend as Theme Studio.
-- GNOME: `gsettings`, `gnome-shell`, `gnome-extensions`, `glib-compile-schemas`, Python GTK bindings, and themes installed under `~/.themes`, `~/.local/share/themes` or `/usr/share/themes`.
-- KDE Plasma: `kcmshell6`, `kcmshell5`, or `systemsettings` for the native Global Theme module.
-
-The launcher uses the polished Python GTK interface when possible. If its GTK
-bindings are missing, RTD installs the appropriate native packages for Debian,
-Ubuntu, Fedora, Red Hat, and SUSE families. If a repository cannot provide
-those bindings, the tool automatically installs and opens a YAD interface,
-with Zenity as the final fallback.
-
-Force a compatibility interface for testing or support:
+### Command examples
 
 ```bash
-rtd-theme-manager --yad
-rtd-theme-manager --zenity
+./plus-themes.sh --list-packs
+./plus-themes.sh --apply-pack classic-95 --only gtk icons mode wallpaper
+./plus-themes.sh --undo-pack
 ```
 
-## Quick Start
+Omit `--only` to apply the entire pack. The available component names are `gtk`, `icons`, `cursor`, `shell`, `layout`, `mode` and `wallpaper`; a pack only supplies the parts it contains. The five built-in packs do not set a cursor. You can include one in a personal pack.
 
-Run this command as the logged-in desktop user:
+## Complete Theme and Individual Elements
+
+| [Complete Theme](Media_files/complete.png) | [Individual Elements](Media_files/elements.png) |
+| --- | --- |
+| [![Orchis Light selected with Applications and Shell listed as available](Media_files/complete.png)](Media_files/complete.png) | [![Individual selectors for Orchis Light, Tela, Adwaita, color mode and wallpaper](Media_files/elements.png)](Media_files/elements.png) |
+
+**Complete Theme** matches installed components by name. Check **Available components**, optionally turn on **Use RTD wallpaper**, then click **Apply Complete Theme**. A full application theme can reset missing appearance components to their defaults and put window controls on the right. Use individual selections when you need to keep a particular component.
+
+**Individual Elements** starts with your current choices where available. Select application and Shell themes independently, mix icons and a cursor, set a color preference or turn on **Change wallpaper**. Click **Apply Selected Elements** to use the combination now.
+
+To reuse the combination, click **Save as Plus! theme…**, enter a unique name and click **Save**. The window returns to **Plus! Themes** with the new entry selected. The pack records component names and the optional wallpaper path, not copies of those files. Use `./plus-themes.sh --list-packs` to see the IDs of your saved packs.
+
+## RTD Desktop Profiles
+
+![The current RTD Desktop Profiles selector with Mac OS Bright highlighted](Media_files/profiles.png)
+
+These are the older workstation profiles from RTD Core. Their preview pictures are examples from those profiles, not the current [Studio OS Look desktops](../../GALLERY.md#os-look). Choose a profile and click **Apply Selected Profile**. Profiles can also change panel behavior, extensions and other workstation preferences. The pack Undo button does not reverse those changes.
+
+| Profile | ID |
+| --- | --- |
+| Windows 10 Light Mode / Dark Mode | `win10-light` / `win10-dark` |
+| Mac OS Bright / Dusk | `mac-bright` / `mac-dusk` |
+| Crisp Day / Evening | `crisp-day` / `crisp-evening` |
+| Moca Smooth | `moca-smooth` |
+| Distribution Reset | `distro-reset` |
+
+For example, `./plus-themes.sh --manager --apply-profile crisp-day` applies Crisp Day. **Distribution Reset** restores appearance defaults rather than clearing all GNOME settings. It keeps keyboard shortcuts, input sources and categorized app folders. It is not a full restoration of every earlier workstation preference.
+
+## KDE Plasma behavior
+
+The launcher offers to install the bundled RTD Global Themes before opening **System Settings → Global Theme**. Choose **RTD Crisp**, **RTD Windows 11 Light** or **RTD Windows 11 Dark** there. Installing the themes does not select one for you.
 
 ```bash
-rtd-theme-manager
+./plus-themes.sh --install-plasma
+./plus-themes.sh --manager --kde-look-settings
 ```
 
-Display built-in help:
+The first command adds the files for your account. The second opens the native settings panel using `kcmshell6`, `kcmshell5` or `systemsettings`. The GNOME theme controls do not write Plasma settings.
 
-```bash
-rtd-theme-manager --help
-```
+## Requirements and troubleshooting
 
-Open KDE's native Global Theme settings directly:
+- **GNOME:** Python 3.10+, PyGObject, GTK 3 bindings and GSettings. Shell and layout changes also need GNOME Shell and compatible extensions. Use the logged-in user account, not sudo.
+- **Missing tools:** The launcher checks local capabilities first. Review any proposed package changes. **Install and continue** authorizes package installation, rechecks the requirement and resumes the same selection. Cancelling leaves the selection available to retry.
+- **Archive errors:** The installer verifies the [pack catalog](../../packs.json) checksum, then tries bsdtar, GnomeAutoar and supported 7-Zip readers. It discards partial extractions and never runs a bundled pack’s installer scripts. A checksum mismatch requires a clean copy of the archive.
+- **Theme missing from a selector:** Check `~/.themes`, `~/.local/share/themes` or `/usr/share/themes` and the corresponding icon directories. Reopen the window after installing a family in Studio.
+- **Appearance did not change:** Restart open applications. If GNOME reports an inactive extension, check the Extensions app. An updated extension may require one sign-out and sign-in.
+- **Compatibility dialogs:** Use `./plus-themes.sh --manager --yad` or `./plus-themes.sh --manager --zenity` for the simplified dialog interface. Run `./plus-themes.sh --manager --help` for additional command options.
 
-```bash
-rtd-theme-manager --kde-look-settings
-```
-
-Apply a GNOME desktop profile from a script:
-
-```bash
-rtd-theme-manager --apply-profile crisp-day
-```
-
-## Interface
-
-- **Complete Theme** applies all matching components from one installed theme and can select an RTD wallpaper from `/opt/rtd/themes/wallpaper`.
-- **Individual Elements** provides separate selectors for every supported GNOME appearance element.
-- **RTD Desktop Profiles** shows a professional screenshot selector for familiar complete profiles and applies them directly.
-
-Available RTD desktop profile IDs:
-
-- `win10-light`
-- `win10-dark`
-- `mac-bright`
-- `mac-dusk`
-- `crisp-day`
-- `crisp-evening`
-- `moca-smooth`
-- `distro-reset`
-
-## KDE Plasma Behavior
-
-When `rtd-theme-manager` is launched in a KDE Plasma session, it uses the RTD library desktop detection helper and routes the user to KDE's own Global Theme settings module. The launcher tries these commands in order:
-
-1. `kcmshell6 kcm_lookandfeel`
-2. `kcmshell5 kcm_lookandfeel`
-3. `systemsettings kcm_lookandfeel`
-
-This is intentional. The GTK theme manager controls GNOME-specific settings such as `gsettings`, GNOME Shell themes, GNOME extensions, and GNOME desktop profiles. Those controls do not apply cleanly to Plasma, so KDE users get the native Plasma UI where installed global themes can be previewed and applied properly.
-
-The same behavior is available explicitly with:
-
-```bash
-rtd-theme-manager --kde-look-settings
-```
-
-## Switching themes
-
-Full packs and complete application themes restore missing appearance defaults and use right-hand window controls. Selecting individual components leaves unspecified components alone. Distribution Reset now resets appearance only: it preserves keyboard shortcuts, input sources, application folders and other non-theme preferences. Classic header sizing is removed when you change the application theme.
-
-## What It Changes
-
-In GNOME, the tool updates desktop theme and optional wallpaper settings for the current user. RTD desktop profiles may also install theme assets, enable GNOME extensions, adjust panel behavior, and change user appearance settings. When a Shell theme is selected, RTD installs and enables the GNOME User Themes extension when needed. GNOME may require a logout and login before a newly installed extension becomes active.
-
-In KDE Plasma, the tool does not directly write Plasma theme settings. It launches KDE's Global Theme settings module and lets KDE apply Plasma global themes through its supported configuration path.
-
-## Related Tools
-
-- [`rtd-desktop-look-switcher`](../rtd-desktop-look-switcher.mod/README.md) is retained as a compatibility launcher for this manager.
-- [`rtd-oem-tweaks`](https://github.com/vonschutter/RTD-Desktop-Admin-Tools/blob/main/modules/rtd-oem-tweaks.mod/README.md) applies selected workstation usability settings.
-- [`rtd-gnome-shell-extension-installer`](https://github.com/vonschutter/RTD-Desktop-Admin-Tools/blob/main/modules/gnome-shell-extension-installer.mod/README.md) installs extensions directly.
+The [Desktop Look Switcher](../rtd-desktop-look-switcher.mod/README.md) command remains available for existing shortcuts and scripts.
