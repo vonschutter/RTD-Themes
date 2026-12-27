@@ -1,0 +1,190 @@
+"""Terminal tests use isolated rc files, user font directories and settings."""
+import io
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+MODULE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(MODULE))
+import terminal_assets as assets
+import terminal_themes as themes
+from studio import Studio, StudioError
+import theme_requirements as requirements
+
+
+class TerminalTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = self.home = Path(tmp.name)
+        env = patch.dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / 'data'),
+                         XDG_STATE_HOME=str(home / 'state'), XDG_CONFIG_HOME=str(home / 'config'),
+                         XDG_CACHE_HOME=str(home / 'cache'), TERM='xterm-256color',
+                         GSETTINGS_BACKEND='memory', DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent')
+        env.start()
+        self.addCleanup(env.stop)
+        self.studio = Studio()
+        self.rc = home / '.bashrc'
+        guard = patch.object(requirements, 'confirm', side_effect=AssertionError('unexpected installation'))
+        guard.start()
+        self.addCleanup(guard.stop)
+
+    def test_portable_and_prompt_undo_preserve_personal_edits(self):
+        original = b'export MY_VAR=1'
+        self.rc.write_bytes(original)
+        self.rc.chmod(0o640)
+        themes.apply(self.studio, 'portable', 'bash', 'midnight', 'classic')
+        self.assertIn(b'\\033]11;#101927', self.rc.read_bytes())
+        self.assertIn(b'PS1=', self.rc.read_bytes())
+        self.assertEqual(self.rc.stat().st_mode & 0o777, 0o640)
+        self.assertFalse((self.studio.state / 'last.json').exists())
+        self.rc.write_bytes(self.rc.read_bytes() + b'\n# personal change\n')
+        themes.undo(self.studio)
+        self.assertEqual(self.rc.read_bytes(), original + b'\n# personal change\n')
+
+    def test_switch_and_remove_prompt(self):
+        themes.apply(self.studio, 'portable', 'bash', 'moss', 'classic')
+        before = self.rc.read_bytes()
+        themes.apply(self.studio, 'portable', 'bash', 'paper', 'minimal')
+        self.assertNotIn(b'#12211d', self.rc.read_bytes())
+        self.assertEqual(self.rc.read_bytes().count(b'>>> RTD Theme Studio: prompt'), 1)
+        themes.undo(self.studio)
+        self.assertEqual(self.rc.read_bytes(), before)
+        themes.apply(self.studio, 'portable', 'bash', prompt='remove')
+        self.assertNotIn('PS1=', self.rc.read_text())
+        self.assertIn('colors', self.rc.read_text())
+
+    def test_rejects_bad_color_and_malformed_or_linked_rc(self):
+        for color in ('red', '#ff0000; echo injected', '#123'):
+            with self.assertRaises(StudioError):
+                themes.apply(self.studio, 'portable', 'bash', colors=[color] * 19)
+        self.rc.symlink_to(self.home / 'target')
+        with self.assertRaises(StudioError):
+            themes.apply(self.studio, 'portable', 'bash', prompt='minimal')
+        self.assertTrue(self.rc.is_symlink())
+        self.rc.unlink()
+        self.rc.write_text('\n# >>> RTD Theme Studio: prompt >>>\nimportant')
+        with self.assertRaises(StudioError):
+            themes.apply(self.studio, 'portable', 'bash', prompt='minimal')
+        self.assertTrue(self.rc.read_text().endswith('important'))
+
+    def test_declined_font_prevents_prompt_change(self):
+        with patch.object(assets, 'installed_fonts', return_value=set()), \
+                patch.object(requirements, 'require'), patch.object(requirements, 'confirm', return_value=False), \
+                patch.object(assets, 'download', side_effect=AssertionError):
+            with self.assertRaises(requirements.Cancelled):
+                assets.install_font(self.studio, 'cascadia-mono')
+        self.assertFalse(self.rc.exists())
+        self.assertFalse((self.studio.data / 'fonts').exists())
+
+    def test_download_digest_is_checked_before_publication(self):
+        payload = io.BytesIO(b'untrusted')
+        payload.url = 'https://example.test/font'
+        with patch('urllib.request.urlopen', return_value=payload):
+            with self.assertRaisesRegex(StudioError, 'Unexpected download'):
+                assets.download(payload.url, self.home / 'test.ttf', 'incorrect')
+        self.assertFalse((self.home / 'test.ttf').exists())
+
+    def test_existing_font_requires_neither_download_nor_consent(self):
+        with patch.object(assets, 'installed_fonts', return_value={'Hack Nerd Font Mono'}), \
+                patch.object(requirements, 'require'), patch.object(assets, 'unpack', side_effect=AssertionError):
+            self.assertIn('Already installed', assets.install_font(self.studio, 'hack'))
+
+    @unittest.skipUnless(shutil.which('starship'), 'installed Starship required')
+    def test_existing_starship_config_remains_untouched(self):
+        self.studio.config.mkdir()
+        original = self.studio.config / 'starship.toml'
+        original.write_text('add_newline = true\n')
+        self.rc.write_text('eval "$(starship init bash)"\n')
+        themes.apply(self.studio, 'portable', 'bash', prompt='compact')
+        result = subprocess.run(['bash', '--noprofile', '--rcfile', self.rc, '-ic',
+                                 'echo "$STARSHIP_CONFIG"; echo "$PROMPT_COMMAND"; starship prompt'],
+                                cwd=self.home, text=True, capture_output=True, timeout=15, check=True)
+        self.assertIn('starship_precmd', result.stdout)
+        self.assertIn('❯', result.stdout)
+        self.assertIn(str(self.studio.assets / 'terminal'), result.stdout)
+        self.assertEqual(original.read_text(), 'add_newline = true\n')
+        themes.undo(self.studio)
+        self.assertEqual(self.rc.read_text(), 'eval "$(starship init bash)"\n')
+
+    def test_native_profiles_and_rollback(self):
+        # Gio caches the backend on first import. Always use a new process.
+        script = """
+import terminal_themes as t
+from studio import Studio
+s = Studio()
+for target in t.targets():
+    if target == 'portable':
+        continue
+    base, profile, prefix = t.PROFILES[target]
+    settings = t.engine(s).settings
+    group = settings.setting(base)
+    key = 'default-profile-uuid' if target == 'ptyxis' else 'default'
+    previous = group.get_string(key)
+    t.apply(s, target, 'bash', 'paper', 'classic')
+    selected = group.get_string(key)
+    current = settings.setting(profile + ':' + prefix + selected + '/')
+    if target == 'ptyxis':
+        palette = current.get_string('palette')
+        data = (s.data / 'org.gnome.Ptyxis/palettes' / (palette + '.palette')).read_text()
+        assert data.count('Background=#faf7ed') == 2 and data.count('Color15=') == 2
+    else:
+        assert current.get_string('background-color') == '#faf7ed'
+        assert len(current.get_strv('palette')) == 16
+        assert not current.get_boolean('use-theme-colors')
+    t.undo(s)
+    assert previous == group.get_string(key)
+    assert not (s.home / '.bashrc').exists()
+"""
+        result = subprocess.run([sys.executable, '-B', '-c', script], cwd=MODULE, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'requires the actual Nerd Font bundle')
+    def test_offline_bundle_installs_all_mono_families_once(self):
+        conf = self.home / 'fonts.conf'
+        conf.write_text(f'<fontconfig><dir>{self.studio.data}/fonts</dir><cachedir>{self.home}/cache</cachedir></fontconfig>')
+        with patch.dict(os.environ, FONTCONFIG_FILE=str(conf)), \
+                patch.object(requirements, 'confirm', return_value=True) as consent, \
+                patch.object(assets, 'download', side_effect=AssertionError), \
+                patch.object(assets, 'core_fonts', side_effect=AssertionError):
+            assets.install_font(self.studio, 'bundled')
+            self.assertTrue({assets.FAMILIES[k] for k in assets.BUNDLED} <= assets.installed_fonts())
+            assets.install_font(self.studio, 'jetbrains')
+            consent.assert_called_once()
+            self.assertFalse(self.rc.exists())
+
+    def test_core_fonts_require_interactive_approval_and_verification(self):
+        with patch.object(requirements, 'system_tool', side_effect=lambda name: '/usr/bin/' + name), \
+                patch.object(sys.stdin, 'isatty', return_value=True), \
+                patch.object(assets, 'installed_fonts', return_value=set()), \
+                patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run, \
+                patch.object(requirements, 'confirm', return_value=False) as consent:
+            with self.assertRaises(requirements.Cancelled):
+                assets.core_fonts()
+            run.assert_not_called()
+            self.assertIn('licence', consent.call_args.args[0])
+            consent.return_value = True
+            with self.assertRaisesRegex(StudioError, 'not verified'):
+                assets.core_fonts()
+            self.assertEqual(run.call_args.args[0],
+                             ['/usr/bin/sudo', '/usr/bin/apt-get', '--no-remove', 'install', 'ttf-mscorefonts-installer'])
+
+    def test_partial_failure_restores_both_shell_blocks(self):
+        self.rc.write_text('# personal\n')
+        original = themes.TerminalSettings.set
+
+        def fail(settings, schema, key, value):
+            if key == 'prompt' and value:
+                raise StudioError('Injected failure')
+            original(settings, schema, key, value)
+
+        with patch.object(themes.TerminalSettings, 'set', fail):
+            with self.assertRaisesRegex(StudioError, 'rolled back'):
+                themes.apply(self.studio, 'portable', 'bash', 'paper', 'minimal')
+        self.assertEqual(self.rc.read_text(), '# personal\n')
+        self.assertFalse((self.studio.state / 'terminal/pending.json').exists())

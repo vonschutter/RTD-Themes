@@ -1,0 +1,83 @@
+{
+  "cascadia-code": {
+    "family": "Cascadia Code",
+    "base": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cascadiacode/",
+    "files": {
+      "CascadiaCode[wght].ttf": "30f2e14a5c389b346b1fce110c4ddcf0dc5ce8265faf5eca2ab7323f49dba590",
+      "CascadiaCode-Italic[wght].ttf": "33559b4beb60523b824e25a416b5de2779a9bc7c7ce32ce128490b42acbf4681",
+      "OFL.txt": "82c05d6c53dfa0c9025985c19e371810020b74ed2c61d51d370f2a8ab2506d52"
+    }
+  },
+  "cascadia-mono": {
+    "family": "Cascadia Mono",
+    "base": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cascadiamono/",
+    "files": {
+      "CascadiaMono[wght].ttf": "78864a1b4d03767a44731454a6f24c6b7d6e93fb5f62932860eb02e409cd50cb",
+      "CascadiaMono-Italic[wght].ttf": "53f999d8032b8e16332507d0e18ad638e59cbe72cae52c3ee62ec99337942e51",
+      "OFL.txt": "82c05d6c53dfa0c9025985c19e371810020b74ed2c61d51d370f2a8ab2506d52"
+    }
+  },
+  "meslo": {
+    "family": "MesloLGS Nerd Font Mono",
+    "base": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/b894ea7803af6aade63d60a4381e006098ec9c4d/patched-fonts/Meslo/S/",
+    "files": {
+      "MesloLGSNerdFontMono-Regular.ttf": "d14fdc035e41392917b9d665f91af5570b717191b63875532b5bb1b5d5aafcf8",
+      "MesloLGSNerdFontMono-Bold.ttf": "640778cf27cf13d44f29d8d7cfddfdbd2979d6fce30732295d9ee5d610b000c4",
+      "LICENSE.txt": "e3c320c90d84c53de4d61afa417d2c19949fa95e12d1c14a2a38a23306ad07b9"
+    }
+  },
+  "caskaydia": {
+    "family": "CaskaydiaCove Nerd Font Mono",
+    "base": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/b894ea7803af6aade63d60a4381e006098ec9c4d/patched-fonts/CascadiaCode/",
+    "files": {
+      "CaskaydiaCoveNerdFontMono-Regular.ttf": "4e1e371b188bca589ec1ee7df494ca7bbb187c1c38228c059e5705f4029a9dc0",
+      "CaskaydiaCoveNerdFontMono-Bold.ttf": "fadc873712c25c12f1135709a6675f3a929bd624ddb77aecec3adb8db070592c",
+      "LICENSE": "82c05d6c53dfa0c9025985c19e371810020b74ed2c61d51d370f2a8ab2506d52"
+    }
+  },
+  "iosevka": {
+    "family": "Iosevka Nerd Font Mono",
+    "base": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/b894ea7803af6aade63d60a4381e006098ec9c4d/patched-fonts/Iosevka/",
+    "files": {
+      "IosevkaNerdFontMono-Regular.ttf": "f803b8eac0897b94eef776c54dd0468cd1780ec065b6877ad839cf79fcc6f162",
+      "IosevkaNerdFontMono-Bold.ttf": "cb71bce0356159a074a92c77ee9aff5317fd53b3ef374118332a7b544c6798d9",
+      "LICENSE.md": "7484961b97b41985d54c21700e53f7142a7007d72401acbd32c0b9c6a5a0b558"
+    }
+  },
+  "fira-code": {
+    "family": "FiraCode Nerd Font Mono",
+    "base": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/b894ea7803af6aade63d60a4381e006098ec9c4d/patched-fonts/FiraCode/",
+    "files": {
+      "FiraCodeNerdFontMono-Regular.ttf": "53eebbaaa09c483ebb27fdd5cf21073cc4b760308e5d666728e9db2f41616c00",
+      "FiraCodeNerdFontMono-Bold.ttf": "7435c06ecc46dc975d2c356bf9bf1d8bc2226fdb1a877e6e9580193aae429519",
+      "LICENSE": "1d41e10031ab125302780a05ec4c91d218e47db0c7e37cf315cce5e608cdc25c"
+    }
+  },
+  "jetbrains": {
+    "family": "JetBrainsMono Nerd Font Mono",
+    "base": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/b894ea7803af6aade63d60a4381e006098ec9c4d/patched-fonts/JetBrainsMono/Ligatures/",
+    "files": {
+      "JetBrainsMonoNerdFontMono-Regular.ttf": "f2a5ea6cfab397445ffab00c0370927b66d61e560a05db5db271b42006381c1a",
+      "JetBrainsMonoNerdFontMono-Bold.ttf": "bfcf9a917276ffc058867d87cbc8a5b2f1ab0f4b710e9170dc02763ccb80bd4b",
+      "OFL.txt": "30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad"
+    }
+  },
+  "sauce": {
+    "family": "SauceCodePro Nerd Font Mono",
+    "base": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/b894ea7803af6aade63d60a4381e006098ec9c4d/patched-fonts/SourceCodePro/",
+    "files": {
+      "SauceCodeProNerdFontMono-Regular.ttf": "cbfe6a91123b9d78a1b593cb2efa10a806a704490e3cea6b894078b86d67c0b1",
+      "SauceCodeProNerdFontMono-Bold.ttf": "fedd1dcdfc4228621075dc8a61190474aace7617aff61d1faca877d340a40ff6",
+      "LICENSE.txt": "37f1d07d235509973aeaff5d6f22378d8d812eb998a14d321d6562e5a4cb6a89"
+    }
+  },
+  "hack": {
+    "family": "Hack Nerd Font Mono",
+    "base": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/b894ea7803af6aade63d60a4381e006098ec9c4d/patched-fonts/Hack/",
+    "files": {
+      "HackNerdFontMono-Regular.ttf": "e5aeb58577a8acf2b42083e4a07ce48bd53116fdd868636403cadb5b547351be",
+      "HackNerdFontMono-Bold.ttf": "7c2c76c26ff80fb546798b204ae519335573417c969eb3142d202298722d3832",
+      "LICENSE.md": "1f61bb7c790c59b4b0ecdf304628b94e42ae4c8020094a8c3da73381ab212623"
+    }
+  }
+}

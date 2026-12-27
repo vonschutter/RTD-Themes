@@ -10,6 +10,12 @@ Public sources reviewed on 2026-10-22. This is an independent RTD implementation
 - [Extension Manager's implementation](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/exm-manager.c) uses the [Shell extensions D-Bus service](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/org.gnome.Shell.Extensions.xml). The [Shell downloader](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/extensionDownloader.js) prompts, downloads, registers and enables a new extension. [ReloadExtension is deprecated](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/shellDBus.js). Copying files on disk alone does not register them with the current Shell.
 - The [artwork notes](Media_files/plus98/ARTWORK.md) document the Plus! 98 reference material and generation prompts.
 
+## Terminal sources
+
+- [Starship integration](https://starship.rs/guide/) and [release binaries](https://github.com/starship/starship/releases/tag/v1.28.1). Starship reads Studio's own configuration via `STARSHIP_CONFIG`.
+- [Ptyxis palettes](https://gitlab.gnome.org/chergert/ptyxis/-/blob/main/README.md), GNOME Terminal and Tilix profile settings are written for the current desktop user only.
+- [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/patched-fonts) and [Microsoft Cascadia](https://github.com/microsoft/cascadia-code) via [Google Fonts](https://github.com/google/fonts/tree/main/ofl/cascadiacode). See the [pinned file catalog](terminal_fonts.json) for URLs and hashes. The optional [Microsoft Core Fonts installer](https://packages.debian.org/testing/fonts/ttf-mscorefonts-installer) is a distribution package, not part of RTD's font bundle.
+
 ## Product and application references
 
 - [LinuxTex ThemeStudio on Payhip](https://payhip.com/LinuxTex): primary feature/design brief. Describes 30 looks, 15 GTK families, 17 icon families, 1,057 installable variants, original wallpapers, GTK4/Libadwaita GUI, terminal UI, component selection, local installation, removal, and Ubuntu reset. The listing does not publish the application source, paid asset collection, or full variant manifest.

@@ -941,7 +941,7 @@ def terminal(studio):
     actions = ['Browse/apply looks', 'Install a theme/icon family', 'Apply individual elements',
                'Remove a managed family', 'Save current look', 'Undo last change',
                'Reset Ubuntu appearance', 'Reset distribution appearance', 'Recover interrupted change', 'Add to app grid',
-               'OS Look', 'Plus! 98']
+               'OS Look', 'Plus! 98', 'Terminal theme', 'Install fonts', 'Undo terminal theme']
     while True:
         print('\nRTD Theme Studio\n' + '\n'.join(f'{i+1}. {name}' for i, name in enumerate(actions)) + '\n0. Exit')
         choice = input('Choose: ').strip()
@@ -986,22 +986,54 @@ def terminal(studio):
                 collection = presets.os_looks() if choice == '11' else presets.plus_themes()
                 print('\n'.join(f"{item['id']}: {item['name']}" for item in collection))
                 print(presets.apply(studio, 'os' if choice == '11' else 'plus', input('Preset ID: ').strip()))
+            elif choice in ('13', '14', '15'):
+                import terminal_themes as themes
+                import terminal_assets as assets
+                if choice == '15':
+                    print(themes.undo(studio))
+                    continue
+                print('Fonts:', ', '.join(assets.FAMILIES))
+                if choice == '14':
+                    print(assets.install_font(studio, input('Font ID, bundled or microsoft-core: ').strip()))
+                    continue
+                print('Terminals:', ', '.join(themes.targets()))
+                target = input('Terminal [auto]: ').strip() or 'auto'
+                print('Colors:', ', '.join(themes.PALETTES))
+                palette = input('Palette [unchanged]: ').strip() or None
+                shell = input(f'Shell [{themes.default_shell()}]: ').strip() or None
+                print('Prompts:', ', '.join(themes.PROMPTS))
+                prompt = input('Prompt [keep]: ').strip() or 'keep'
+                font = input('Font ID or installed family [unchanged]: ').strip() or None
+                size = int(input('Size [12]: ') or '12') if font else 12
+                print(themes.apply(studio, target, shell, palette, prompt, font, size))
         except (StudioError, OSError, ValueError, requirements.Cancelled) as error:
             print(f'Error: {error}', file=sys.stderr)
 
 
 def main(argv=None):
+    import terminal_assets as assets
+    import terminal_themes as themes
     parser = argparse.ArgumentParser(prog='rtd-theme-studio', description=__doc__)
     parser.add_argument('--terminal', action='store_true', help='Open the interactive terminal interface')
     sub = parser.add_subparsers(dest='command')
     listing = sub.add_parser('list', help='List catalog, looks, installed components, or managed families')
-    listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed'])
+    listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed', 'terminal', 'fonts'])
     listing.add_argument('--search', default='')
     for name in ('install', 'uninstall', 'apply-look', 'apply-os', 'apply-plus', 'save-look'):
         p = sub.add_parser(name)
         p.add_argument('id')
         if name == 'install':
             p.add_argument('--profile', default='default', help='Family build profile; see list catalog for supported profiles')
+    term = sub.add_parser('apply-terminal', help='Style a default terminal profile and/or interactive prompt')
+    term.add_argument('--target', choices=['auto', *themes.TARGETS], default='auto')
+    term.add_argument('--shell', choices=themes.SHELLS)
+    term.add_argument('--palette', choices=themes.PALETTES)
+    term.add_argument('--prompt', choices=themes.PROMPTS, default='keep')
+    term.add_argument('--font', help='Font catalog ID or installed monospace family')
+    term.add_argument('--size', type=int, default=12)
+    sub.add_parser('undo-terminal', help='Recover or undo the last terminal change')
+    fonts = sub.add_parser('install-font', help='Install a bundled or online font family')
+    fonts.add_argument('id', choices=[*assets.FAMILIES, 'bundled', 'microsoft-core'])
     apply = sub.add_parser('apply', help='Mix individual installed components')
     for key in ('gtk', 'shell', 'icons', 'cursor', 'wallpaper'):
         apply.add_argument('--' + key)
@@ -1024,6 +1056,9 @@ def main(argv=None):
         if args.command == 'list':
             data = {'catalog': catalog, 'os': presets.os_looks, 'plus': presets.plus_themes,
                     'looks': lambda: looks() + [{'id': k, **v} for k, v in read_json(studio.assets / 'looks.json', {}).items()],
+                    'terminal': lambda: dict(targets=themes.targets(), prompts=themes.PROMPTS, palettes=themes.PALETTES),
+                    'fonts': lambda: dict(assets.FAMILIES, bundled='All bundled mono Nerd Fonts',
+                                          **{'microsoft-core': 'Microsoft Core Fonts for the Web'}),
                     'installed': studio.installed, 'managed': studio.registry}[args.kind]()
             if args.search:
                 if isinstance(data, list):
@@ -1031,6 +1066,15 @@ def main(argv=None):
                 else:
                     data = {k: v for k, v in data.items() if args.search.lower() in (k + json.dumps(v)).lower()}
             print(json.dumps(data, indent=2))
+            return 0
+        if args.command == 'apply-terminal':
+            print(themes.apply(studio, args.target, args.shell, args.palette, args.prompt, args.font, args.size))
+            return 0
+        if args.command == 'undo-terminal':
+            print(themes.undo(studio))
+            return 0
+        if args.command == 'install-font':
+            print(assets.install_font(studio, args.id))
             return 0
         desktop = os.environ.get('XDG_CURRENT_DESKTOP', '').lower()
         if desktop and 'gnome' not in desktop and 'ubuntu' not in desktop:

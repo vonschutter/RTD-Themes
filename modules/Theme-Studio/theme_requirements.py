@@ -21,6 +21,8 @@ class Cancelled(Exception):
 
 # Executable -> package provider for APT, DNF/Yum and Zypper, respectively.
 PROVIDERS = {
+    **{tool: ('fontconfig',) * 3 for tool in ('fc-list', 'fc-cache', 'fc-scan')},
+    **{tool: (tool,) * 3 for tool in ('starship', 'bash', 'zsh', 'xterm', 'gnome-terminal', 'tilix', 'ptyxis')},
     'bsdtar': ('libarchive-tools', 'bsdtar', 'bsdtar'),
     'gsettings': ('libglib2.0-bin', 'glib2', 'glib2-tools'),
     'gtk3-bindings': ('python3-gi gir1.2-gtk-3.0', 'python3-gobject gtk3',

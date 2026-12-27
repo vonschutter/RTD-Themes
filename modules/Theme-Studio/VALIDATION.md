@@ -1,5 +1,11 @@
 # Theme Studio validation
 
+## Terminal tab (2026-12-27)
+
+- 38 Studio tests and 22 Manager tests passed with archive checks enabled. The native GTK window applied a terminal profile and undid it in a disposable home.
+- Queried background, foreground and ANSI green in running Ptyxis and Tilix windows using OSC reports. The colors matched the selected palettes. Tested GNOME Terminal profile writes using the distribution schema in an isolated settings store. Verified Bash and Zsh prompts and the bundled Starship executable.
+- Verified all 10 offline Mono families (87 files) via Fontconfig without a network download, plus the 5 additional online families. The system-wide Microsoft Core Fonts path used simulated approval, package execution and verification; no Microsoft licence was accepted or system package installed.
+
 ## Transitions and offline archives (2026-12-27)
 
 - 27 Studio tests and 22 Manager tests passed with the release archive checks enabled. All 33 catalog families installed with the default build profile in disposable homes with Python network downloads blocked. The same sandbox and link validation run for mirrored and online sources.

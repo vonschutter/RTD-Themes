@@ -84,7 +84,7 @@ def create_application(studio):
             super().__init__(application=app, title='RTD Theme Studio', default_width=1120, default_height=800)
             self.busy = False
             provider = Gtk.CssProvider()
-            provider.load_from_data(b'.studio-card { padding: 14px; }')
+            provider.load_from_data(b'.studio-card { padding: 14px; } .studio-tabs button { padding: 5px 10px; }')
             Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             self.connect('close-request', lambda *_: self.busy)
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -100,6 +100,7 @@ def create_application(studio):
             self.content.append(self.search)
             self.stack = Gtk.Stack(vexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
             switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER)
+            switcher.add_css_class('studio-tabs')
             tabs = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
                                        vscrollbar_policy=Gtk.PolicyType.NEVER)
             tabs.set_child(switcher)
@@ -164,6 +165,8 @@ def create_application(studio):
                     if entry['kind'] == kind:
                         flow.append(box)
                         self.cards.append((box.get_parent(), (entry['name'] + ' ' + entry['repository']).lower()))
+            import terminal_gtk
+            terminal_gtk.build(self, studio)
             self.elements()
             self.manage()
             status = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10,
