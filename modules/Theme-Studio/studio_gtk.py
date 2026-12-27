@@ -245,7 +245,7 @@ def create_application(studio):
             self.busy = True
             self.content.set_sensitive(False)
             self.spinner.start()
-            self.message.set_label('Working… downloads and source builds may take several minutes. Please keep this window open.')
+            self.message.set_label('Working… preparing themes and building sources can take several minutes. Please keep this window open.')
 
             def worker():
                 requirements.dialog.confirm = self.confirm_requirement

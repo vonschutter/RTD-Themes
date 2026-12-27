@@ -24,6 +24,9 @@ class Settings:
     def get(self, schema, key):
         return self.values.get((schema, key), "'original'")
 
+    def default(self, schema, key):
+        return "'default'"
+
     def check(self, *args):
         pass
 
@@ -108,7 +111,115 @@ class Presets(unittest.TestCase):
                 self.assertEqual(self.settings.get(WM, 'button-layout'), "'original'")
                 self.assertEqual(self.css.read_text(), '/* independent styling */')
 
+    def test_mac_to_community_look_restores_layout_across_processes(self):
+        dock = 'org.gnome.shell.extensions.dash-to-dock'
+        self.settings.values[dock, 'dock-position'] = "'LEFT'"
+        self.settings.values[INTERFACE, 'cursor-theme'] = "'custom'"
+        studio = self.studio
+        for name in ('WhiteSur-Dark', 'Orchis-Light'):
+            for asset in ('gtk-4.0/gtk.css', 'gnome-shell/gnome-shell.css'):
+                path = studio.data / 'themes' / name / asset
+                path.parent.mkdir(parents=True)
+                path.touch()
+        for name in ('WhiteSur-dark', 'Tela'):
+            path = studio.data / 'icons' / name
+            path.mkdir(parents=True)
+            (path / 'index.theme').touch()
+        registry = {'orchis': {'paths': ['Orchis-Light']}, 'tela': {'paths': ['Tela']}}
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''), \
+                patch.object(Studio, 'install'), patch.object(Studio, 'registry', return_value=registry):
+            presets.apply(studio, 'os', 'mac-dark')
+            self.assertEqual(self.settings.get(dock, 'dock-position'), "'BOTTOM'")
+            self.assertEqual(self.settings.get(WM, 'button-layout'), "'close,minimize,maximize:'")
+            self.settings.values[ext.SHELL, 'enabled-extensions'] = repr([ext.DOCK, 'new@example', ext.USER_THEMES])
+            studio = Studio(settings=self.settings)
+            studio.apply_look('aurora-light')
+            self.assertEqual(self.settings.get(WM, 'button-layout'), "':minimize,maximize,close'")
+            self.assertEqual(self.settings.get(INTERFACE, 'cursor-theme'), "'default'")
+            self.assertEqual(self.settings.get(dock, 'dock-position'), "'LEFT'")
+            enabled = self.settings.get(ext.SHELL, 'enabled-extensions')
+            self.assertNotIn(ext.DOCK, enabled)
+            self.assertIn(ext.UBUNTU_DOCK, enabled)
+            self.assertIn('new@example', enabled)
+            studio.recover(True)
+            self.assertEqual(self.settings.get(dock, 'dock-position'), "'BOTTOM'")
+            self.assertEqual(self.settings.get(WM, 'button-layout'), "'close,minimize,maximize:'")
+            studio.apply_look('aurora-light')
+            self.assertEqual(self.settings.get(dock, 'dock-position'), "'LEFT'")
+
+    def test_compact_css_is_scoped_and_reversible(self):
+        css3 = self.studio.config / 'gtk-3.0/gtk.css'
+        css3.parent.mkdir()
+        css3.write_bytes(b'/* user CSS */\r\n')
+        style = self.studio.data / 'themes/Windows-95/gtk-4.0/gtk.css'
+        style.parent.mkdir(parents=True)
+        style.touch()
+        self.studio.apply(gtk='Windows-95')
+        self.assertIn('min-height: 22px', self.css.read_text())
+        self.assertIn('min-height: 22px', css3.read_text())
+        presets.apply(self.studio, 'plus', 'jazz')
+        self.assertIn('min-height: 22px', self.css.read_text())
+        self.studio.apply(gtk='Adwaita', complete=True)
+        self.assertEqual(self.css.read_text(), '/* independent styling */')
+        self.assertEqual(css3.read_bytes(), b'/* user CSS */\r\n')
+        self.studio.recover(True)
+        self.assertIn('min-height: 22px', css3.read_text())
+        self.assertIn('min-height: 22px', self.css.read_text())
+        self.assertIn('#167e84', self.css.read_text())
+
+    def test_partial_selection_skips_layout_and_gtk(self):
+        self.settings.values[WM, 'button-layout'] = "'close,minimize,maximize:'"
+        self.studio.apply(mode='dark')
+        self.assertEqual(self.settings.get(WM, 'button-layout'), "'close,minimize,maximize:'")
+        self.assertFalse(self.studio.layout_file().exists())
+        self.assertEqual(self.css.read_text(), '/* independent styling */')
+
     def test_unknown_preset_never_installs(self):
         with patch.object(self.studio, 'install', side_effect=AssertionError):
             with self.assertRaises(StudioError):
                 presets.apply(self.studio, 'os', '../../bad')
+
+    def test_upgrade_from_previous_os_snapshot(self):
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
+            self.studio.transaction([(WM, 'button-layout', "'close,minimize,maximize:'"),
+                                     ('org.gnome.shell.extensions.dash-to-dock', 'dock-fixed', 'true'),
+                                     (ext.SHELL, 'enabled-extensions', repr(['other', ext.DOCK]))])
+            self.studio.apply(gtk='Adwaita', complete=True)
+            self.assertEqual(self.settings.get(WM, 'button-layout'), "':minimize,maximize,close'")
+            self.assertIn(ext.UBUNTU_DOCK, self.settings.get(ext.SHELL, 'enabled-extensions'))
+            self.assertNotIn(ext.DOCK, self.settings.get(ext.SHELL, 'enabled-extensions'))
+
+    def test_overview_merge_and_reset_keep_custom_categories(self):
+        # Gio caches the backend on first use: isolate the entire process.
+        import subprocess
+        code = """
+from studio import Studio
+from desktop import CATEGORIES
+s = Studio()
+schema = 'org.gnome.desktop.app-folders'
+if not s.settings.has(schema, 'folder-children'):
+    raise SystemExit(77)
+grid = s.settings.setting(schema)
+grid.set_strv('folder-children', ['personal', 'games'])
+def folder(name):
+    return s.settings.Gio.Settings.new_with_path(
+        schema + '.folder', f'/org/gnome/desktop/app-folders/folders/{name}/')
+games = folder('games')
+games.set_string('name', 'Custom games')
+games.set_strv('categories', ['MyGames'])
+s.apply(gtk='Adwaita', complete=True)
+s.reset()
+s.recover(True)
+children = grid.get_strv('folder-children')
+assert children[:2] == ['personal', 'games']
+assert set(CATEGORIES) <= set(children) and len(children) == len(set(children))
+assert games.get_string('name') == 'Custom games'
+assert games.get_strv('categories') == ['MyGames']
+assert 'X-RTD' in folder('RTD').get_strv('categories')
+"""
+        result = subprocess.run([sys.executable, '-B', '-c', code], cwd=Path(__file__).resolve().parents[1],
+                                env=dict(os.environ, GSETTINGS_BACKEND='memory', DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent'),
+                                capture_output=True, text=True)
+        if result.returncode == 77:
+            self.skipTest('GNOME app-folder schemas unavailable')
+        self.assertEqual(result.returncode, 0, result.stderr)

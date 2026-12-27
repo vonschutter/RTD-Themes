@@ -1,0 +1,20 @@
+/* Compact classic title bars. Let taller child controls request their own space. */
+window headerbar, window headerbar:not(.titlebar), window .titlebar {
+  min-height: 22px;
+  padding: 1px 3px;
+  margin: 0;
+}
+window headerbar .title, window headerbar .subtitle {
+  margin: 0;
+  padding: 0 3px;
+  font-size: 0.92em;
+}
+window headerbar button, window headerbar:not(.titlebar) button,
+window headerbar button.titlebutton, window headerbar entry {
+  min-height: 16px;
+  min-width: 16px;
+  padding: 1px 3px;
+  margin: 0;
+}
+window headerbar button.titlebutton { padding: 0; }
+window headerbar .subtitle { font-size: 0.8em; }

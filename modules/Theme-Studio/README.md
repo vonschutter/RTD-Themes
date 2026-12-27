@@ -26,6 +26,14 @@ The previews are layout illustrations. Windows assets use the [verified bundled 
 
 Apply **OS Look** first, then **Plus!**. For example, choose Mac Dark and then Falling Leaves to keep the dock and window controls but use autumn colors. Restart open apps to pick up CSS. **Undo last change** restores the last Studio appearance, not an earlier Theme Manager profile. Installed assets stay available.
 
+## Switching full looks
+
+An OS Look, a gallery look or a saved look applies in one undoable operation. Studio restores the dock and panel settings it changed when you leave a layout, without disabling unrelated extensions. Mac uses left-hand controls; other full looks put them on the right. Missing accents and cursors return to their desktop defaults. Plus! palettes and individual component edits do not reset the layout.
+
+Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Toolbars with extra controls, subtitles or larger fonts can grow to fit. Reopen applications to reload the CSS. Switching away removes only RTD's compact block from the GTK 3 stylesheet. Linked personal GTK 3 stylesheets are not replaced.
+
+The categorized GNOME overview persists through changes and resets. Studio adds missing RTD categories without clearing your own folders, names, apps or exclusions. It never resets the entire GNOME settings tree.
+
 ## Missing tools and extensions
 
 Theme Studio rechecks required build tools when installing a source theme. If a compiler or sandbox tool is missing, approve the named native package installation to continue. Only package installation needs administrator authorization. GNOME extension versions and schemas are checked when applying a Shell or layout selection; compatible plugins are installed in the current user's account, not as root.
@@ -71,7 +79,7 @@ alone do not limit decoded image memory.
 - GUI: GTK4 and Libadwaita introspection bindings and a graphical display.
 - Fedora/RHEL resource compiler: `glib2-devel` provides `glib-compile-resources`; `glib2` alone is insufficient. Distribution-packaged User Themes can use the global GLib schema source without an extension-local `schemas/` directory.
 - Source builds: Bubblewrap (`bwrap`) with unprivileged namespaces, Bash, standard Unix build tools, and `sassc` for GTK source themes. The sanitized build environment supplies `TERM=dumb` for upstream scripts that use terminal helpers. WhiteSur also requires `glib-compile-resources` and `xmllint`. Some upstream themes require Murrine and gnome-themes-extra for rendering.
-- Internet access to GitHub's codeload service when installing a family. Applying installed components works offline.
+- The [local source mirror](../../archive/README.md) contains all 33 families. GitHub is used only if a matching archive is absent. A checksum mismatch stops installation; restore the archive before retrying.
 - Shell themes: Studio reuses compatible installed extensions. For a new extension, the running Shell can ask for confirmation, install it from extensions.gnome.org and activate it over D-Bus. Cancel to leave the selection unapplied. Studio checks the live state. If the service is unavailable or a local copy needs replacing, Studio offers a version-matched user install instead. Already loaded updates or files Shell has not discovered may need one new login. No forced restart. Undo restores settings, not the installed files.
 - GNOME 47+ for native accent colors. Complete looks retain the existing accent on earlier releases and report that limitation. Explicit unsupported accent requests fail before settings change.
 
@@ -117,6 +125,8 @@ The module respects absolute XDG data/config/state paths **inside the user's hom
 | `~/.local/share/themes/`, `~/.local/share/icons/` | Managed community assets |
 | `~/.local/share/rtd-theme-studio/` | Generated wallpapers, saved looks, source notices and temporary builds |
 | `~/.config/gtk-4.0/` | Optional GTK4 CSS import files |
+| `~/.config/gtk-3.0/gtk.css` | Marked compact header rules on classic looks only |
+| `~/.local/state/rtd-themes/layout.json` | Original dock and panel preferences shared by Studio and Manager |
 | `~/.local/state/rtd-theme-studio/installed.json` | Ownership, source commit, download digest, build profile |
 | `~/.local/state/rtd-theme-studio/history/` | Appearance and GTK4 snapshots |
 | `~/.local/state/rtd-themes/gtk4-original/` | Original GTK4 styles shared by Manager and Studio (existing Studio backups are reused) |

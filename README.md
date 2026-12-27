@@ -8,6 +8,10 @@
 
 Launch **RTD Theme Studio** or run `./plus-themes.sh --studio`. Choose **OS Look** for Windows 95 Classic, Windows 10 or Mac in light or dark mode. Choose **Plus!** for 18 [Plus! 98-inspired palettes](modules/Theme-Studio/README.md#os-look-and-plus) that change the wallpaper, highlights, icons and available pointer without rearranging the desktop. Apply an OS look first, then a palette. Both use Studio’s **Undo last change**.
 
+Switching full looks restores the previous layout preferences before applying the next look. Only Mac places the controls on the left. Classic themes use compact title bars. Plus! palettes and individual selections leave the layout alone. RTD keeps the categorized GNOME app overview and personal folders.
+
+All 33 community theme and icon sources are [archived locally](archive/README.md). Installing a new family does not require GitHub when the archive matches. Missing build tools or GNOME extensions can still need a connection.
+
 ## Theme Manager
 
 On GNOME, open **Plus! Themes**, select a wallpaper preview, check the parts you want and click **Apply selected parts**. Use **Individual Elements → Save as Plus! theme** to keep a personal combination, or **Undo last theme** to restore the previous Plus! settings. Applications include GTK 3 and available GTK 4 styles, including client-drawn window borders. Restart open apps after applying. Classic 95 includes [Chicago95 icons](icon/README.md). **Shell** and **Layout** install missing GNOME extensions for your account; leave both unchecked for an offline change without extension setup.

@@ -1,0 +1,14 @@
+window headerbar > windowhandle, window headerbar > windowhandle > box,
+window headerbar windowcontrols, window headerbar windowcontrols button,
+window headerbar:not(.titlebar) windowcontrols button {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+window headerbar windowcontrols button > image {
+  min-height: 14px;
+  min-width: 14px;
+  padding: 1px;
+  margin: 0;
+  -gtk-icon-size: 14px;
+}

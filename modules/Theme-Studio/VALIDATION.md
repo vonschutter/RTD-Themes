@@ -1,5 +1,11 @@
 # Theme Studio validation
 
+## Transitions and offline archives (2026-12-27)
+
+- 27 Studio tests and 22 Manager tests passed with the release archive checks enabled. All 33 catalog families installed with the default build profile in disposable homes with Python network downloads blocked. The same sandbox and link validation run for mirrored and online sources.
+- A private GNOME Shell 50.1 session started with Ubuntu Dock and switched from Mac to Windows 95 Classic, back to Mac, to Aurora, and through Classic Dark and Windows 10. Aurora restored Ubuntu Dock, the default pointer and right-hand window controls. Applying Jazz preserved the OS layout. Distribution Reset retained a personal app folder and the user's Games label.
+- Single-line Windows 95 title bars measured 24 logical pixels in both GTK 3 and GTK 4 after the change. The GTK 4 sample initially measured 43 pixels. Mac and Aurora used their own heights after switching. Controls and subtitles may require additional space.
+
 ## OS Look and Plus! (2026-12-27)
 
 - 19 Studio tests and 22 Manager tests passed with the release archives enabled. The galleries expose 87 cards across seven tabs. The GTK smoke test covered search, applying Jazz, Undo and cancellation of the prerequisite dialog.

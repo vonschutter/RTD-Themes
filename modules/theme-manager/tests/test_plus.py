@@ -26,6 +26,9 @@ class Settings:
     def get(self, schema, key):
         return self.values.get(key, "'original'")
 
+    def default(self, schema, key):
+        return "'default'"
+
     def check(self, schema, key, value):
         pass
 

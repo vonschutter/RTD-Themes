@@ -41,7 +41,7 @@ Public sources reviewed on 2026-10-22. This is an independent RTD implementation
 
 ## Asset provenance and source adaptations
 
-The module vendors no third-party theme assets. Sources are fetched from HTTPS codeload URLs at the commits recorded in the catalog. Their licenses remain the responsibility and property of their upstream authors; installed copies retain the available notices. SHA-256 digests are recorded for auditability, not described as prepublished signature verification.
+The [source mirror](../../archive/README.md) packages the catalog’s pinned GitHub sources for offline use. The installer checks the manifest revision and SHA-256 before extraction. Their licenses remain the responsibility and property of their upstream authors; installed copies retain the available notices. SHA-256 digests are recorded for auditability, not described as prepublished signature verification.
 
 The built-in wallpaper generator and UI are original repository code. No paid LinuxTex assets or third-party application source were copied.
 

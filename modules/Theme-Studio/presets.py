@@ -130,11 +130,11 @@ def apply(studio, group, key):
         values['cursor'] = pointer(studio, key in ('cityscape', 'corbis', 'jazz', 'horror',
                                                   'photodisc', 'rock-n-roll', 'science-fiction'), accent=item['accent'])
         values['highlight'] = item['color']
-    result = studio.apply(**values)
+    result = studio.apply(complete=group == 'os', **values)
     if not native:
         result += ' This GNOME version has no native accent setting.'
     if not values['cursor']:
-        result += ' No matching cursor installed; kept your pointer.'
+        result += (' Using the default pointer.' if group == 'os' else ' No matching cursor installed; kept your pointer.')
     return result
 
 

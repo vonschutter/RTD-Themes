@@ -6,6 +6,9 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent / 'gtk4'
 MARKER = '/* RTD Theme Studio */'
+COMPACT = {'Windows-95', 'RTD-Classic-Dark', 'Windows XP Luna', 'OS-2-Warp-4', 'Solaris-9'}
+COMPACT_START = '\n/* RTD compact title bars */\n'
+COMPACT_END = '/* End RTD compact title bars */\n'
 LEGACY = {'Windows-95', 'RTD-Classic-Dark', 'Windows-10', 'OS-2-Warp-4', 'Solaris-9', 'Windows-10-Dark'}
 
 
@@ -51,7 +54,32 @@ def unpack_resources(bundle, cache):
     return target
 
 
+CLEANED = '/* RTD GTK4 compatibility */'
+
+
+def clean_legacy(text):
+    return re.sub(r'(?m)^\s*(?:-(?:Gtk|NaTrayApplet|UnityDecoration|gtk-outline-radius|treeview-)[\w-]*:|'
+                  r'background-image: -gtk-gradient\()[^;]*;', '', text)
+
+
+def prepare_legacy(source):
+    # GTK loads a named theme before user CSS. Clean newly staged files too,
+    # so the first pass does not emit GTK3-only property errors on launch.
+    path = source / 'gtk-4.0/gtk.css'
+    if path.is_file() and not path.is_symlink() and not path.parent.is_symlink():
+        text = path.read_text()
+        if '-UnityDecoration-' in text:
+            path.write_text(CLEANED + '\n' + clean_legacy(text))
+
+
 def stylesheet(theme_dir, name, cache):
+    text = theme_css(theme_dir, name, cache)
+    if theme_dir == HERE or theme_dir.parent.name in COMPACT:
+        text += '\n' + (HERE / 'compact.css').read_text() + (HERE / 'compact-controls.css').read_text()
+    return text
+
+
+def theme_css(theme_dir, name, cache):
     source = theme_dir / name
     if not source.is_file():
         source = theme_dir / 'gtk.css'
@@ -64,11 +92,10 @@ def stylesheet(theme_dir, name, cache):
         return f'{MARKER}\n/* {source.as_uri()} */\n{text}\n'
     if theme_dir.parent.name in LEGACY:
         text = source.read_text()
-        if '-UnityDecoration-' in text:
+        if '-UnityDecoration-' in text or text.startswith(CLEANED):
             # The legacy pack's GTK 4 ports still contain GTK 3-only properties.
             # Inline just these ports, retaining their original asset locations.
-            text = re.sub(r'(?m)^\s*(?:-(?:Gtk|NaTrayApplet|UnityDecoration|gtk-outline-radius|treeview-)[\w-]*:|'
-                          r'background-image: -gtk-gradient\()[^;]*;', '', text)
+            text = clean_legacy(text)
             text = text.replace('url("assets/', f'url("{theme_dir.as_uri()}/assets/')
             return f'{MARKER}\n/* {source.as_uri()} */\n{text}\n' + (HERE / 'legacy.css').read_text()
     return f'{MARKER}\n@import url("{source.as_uri()}");\n'
@@ -78,17 +105,37 @@ PLUS_START = '\n/* RTD Plus! highlight */\n'
 PLUS_END = '/* End RTD Plus! highlight */\n'
 
 
-def highlight_css(path, color=None):
-    """Replace only the managed accent block, preserving the underlying look."""
+def managed_block(path, start_marker, end_marker, contents):
+    """Keep personal styles and edits outside the RTD section intact."""
     if path.is_symlink():
         return False
-    text = path.read_text() if path.exists() else ''
-    before, start, tail = text.partition(PLUS_START)
+    text = path.read_bytes() if path.exists() else b''
+    before, start, tail = text.partition(start_marker.encode())
     if start:
-        _, end, after = tail.partition(PLUS_END)
+        _, end, after = tail.partition(end_marker.encode())
         if not end:
-            raise ValueError(f'Incomplete Plus! highlight in {path}. Restore the closing comment and retry.')
+            raise ValueError(f'Incomplete RTD styling in {path}. Restore the closing comment and retry.')
         text = before + after
+    if contents:
+        text += (start_marker + contents + end_marker).encode()
+    if start or contents:
+        if text:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+                tmp.write(text)
+            Path(tmp.name).replace(path)
+        else:
+            path.unlink()
+    return True
+
+
+def compact_gtk3(path, enabled):
+    return managed_block(path, COMPACT_START, COMPACT_END,
+                         (HERE / 'compact.css').read_text() if enabled else '')
+
+
+def highlight_css(path, color=None):
+    text = ''
     if color:
         if not re.fullmatch('#[0-9a-fA-F]{6}', color):
             raise ValueError('Invalid Plus! highlight.')
@@ -97,7 +144,7 @@ def highlight_css(path, color=None):
         luminance = sum(weight * ((v + .055) / 1.055) ** 2.4
                         for weight, v in zip((.2126, .7152, .0722), channels))
         ink = '#101010' if luminance > .18 else '#ffffff'
-        text += PLUS_START + f'''@define-color accent_bg_color {color};
+        text = f'''@define-color accent_bg_color {color};
 @define-color accent_fg_color {ink};
 @define-color theme_selected_bg_color {color};
 @define-color theme_selected_fg_color {ink};
@@ -106,12 +153,5 @@ switch:checked, progressbar progress, scale highlight {{
   background-color: {color};
   color: {ink};
 }}
-''' + PLUS_END
-    if start or color:
-        if text:
-            with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as tmp:
-                tmp.write(text)
-            Path(tmp.name).replace(path)
-        else:
-            path.unlink()
-    return True
+'''
+    return managed_block(path, PLUS_START, PLUS_END, text)

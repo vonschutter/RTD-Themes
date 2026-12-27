@@ -16,7 +16,7 @@ Open **RTD Theme Manager** as the logged-in user. On GNOME, choose Classic 95, W
 - **Shell** uses User Themes. **Layout** selects Dash to Panel for the Windows looks and Dash to Dock for Warp Station and Solaris. It disables competing docks while preserving unrelated extensions. If a compatible extension is missing, RTD downloads it from extensions.gnome.org, verifies its UUID and Shell version and installs it under the user’s XDG data directory. Incompatible local copies are retained in `rtd-extension-backup-*` there. If Shell has not discovered a new extension, log out and back in once. For offline use without those extensions, uncheck both parts or use `--only gtk icons mode wallpaper`.
 - **Individual Elements → Save as Plus! theme** writes a named combination under `$XDG_DATA_HOME/rtd-theme-manager/packs` (normally `~/.local/share/rtd-theme-manager/packs`). Keep any personal wallpaper and installed themes available. The gallery reads those files on launch.
 - **Undo last theme** restores the last Plus! settings, or recovers an interrupted change. This includes the prior CSS and extension settings. It does not uninstall assets, fallback icons or extensions. Manager and Studio keep separate history. Undo does not cover the older Desktop Profiles or changes made by another application.
-- **Open Theme Studio** starts the independent [online catalog and mixer](../Theme-Studio/README.md). Installed user themes are available in Manager’s selectors after reopening.
+- **Open Theme Studio** starts the independent [offline-capable catalog and mixer](../Theme-Studio/README.md). Installed user themes are available in Manager’s selectors after reopening.
 - **KDE Plasma** offers to add bundled RTD Global Themes before opening the native settings panel. To install directly use `rtd-theme-manager --install-plasma`.
 
 ```bash
@@ -117,6 +117,10 @@ The same behavior is available explicitly with:
 ```bash
 rtd-theme-manager --kde-look-settings
 ```
+
+## Switching themes
+
+Full packs and complete application themes restore missing appearance defaults and use right-hand window controls. Selecting individual components leaves unspecified components alone. Distribution Reset now resets appearance only: it preserves keyboard shortcuts, input sources, application folders and other non-theme preferences. Classic header sizing is removed when you change the application theme.
 
 ## What It Changes
 

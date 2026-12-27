@@ -75,6 +75,38 @@ def catalog():
     return read_json(HERE / 'catalog.json', [])
 
 
+def family_source(entry, stage):
+    """Use only the exact pinned revision. Never extract a corrupt local mirror."""
+    mirror = presets.ROOT / 'archive'
+    local = mirror / (entry['id'] + '.tar.xz')
+    index = read_json(mirror / 'manifest.json', {})
+    record = index.get(entry['id'], {})
+    digest = hashlib.sha256()
+    if local.is_file() and all(record.get(k) == entry[k] for k in ('repository', 'revision')):
+        with local.open('rb') as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                digest.update(chunk)
+        if digest.hexdigest() != record.get('sha256'):
+            raise StudioError(f'Checksum mismatch for {local.name}. Repair RTD or restore the archive and retry.')
+        return local, digest.hexdigest()
+
+    # Older/minimal installations and newly pinned families may lack a mirror.
+    archive = stage / 'source.tar.gz'
+    url = f"https://codeload.github.com/{entry['repository']}/tar.gz/{entry['revision']}"
+    try:
+        with urllib.request.urlopen(url, timeout=45) as response, archive.open('wb') as output:
+            total = 0
+            while chunk := response.read(1024 * 1024):
+                total += len(chunk)
+                if total > 250 * 1024 * 1024:
+                    raise StudioError('Download exceeds 250 MiB limit.')
+                digest.update(chunk)
+                output.write(chunk)
+    except OSError as error:
+        raise StudioError(f'Download failed: {error}. Restore the bundled archive or retry online.') from error
+    return archive, digest.hexdigest()
+
+
 def looks():
     """Thirty original coordinated presets using pinned community theme families."""
     names = ['Aurora', 'Graphite', 'Lagoon', 'Ember', 'Orchid', 'Forest', 'Rose',
@@ -381,20 +413,7 @@ class Studio:
             self.safe(self.assets).mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix='build-', dir=self.assets) as directory:
                 stage = Path(directory)
-                archive = stage / 'source.tar.gz'
-                url = f"https://codeload.github.com/{entry['repository']}/tar.gz/{entry['revision']}"
-                digest = hashlib.sha256()
-                try:
-                    with urllib.request.urlopen(url, timeout=45) as response, archive.open('wb') as output:
-                        total = 0
-                        while chunk := response.read(1024 * 1024):
-                            total += len(chunk)
-                            if total > 250 * 1024 * 1024:
-                                raise StudioError('Download exceeds 250 MiB limit.')
-                            digest.update(chunk)
-                            output.write(chunk)
-                except OSError as error:
-                    raise StudioError(f'Download failed: {error}') from error
+                archive, digest = family_source(entry, stage)
                 source = stage / 'source'
                 source.mkdir()
                 extract_archive(archive, source, exclude_top=('icons',) if entry['kind'] == 'theme' else (),
@@ -435,10 +454,12 @@ class Studio:
                     notice_dir = self.safe(self.assets / 'sources' / family_id)
                     notice_dir.mkdir(parents=True, exist_ok=True)
                     for item in root.iterdir():
-                        if item.is_file() and re.match(r'(licen[sc]e|copying|notice|readme)', item.name, re.I):
+                        if item.is_file() and re.match(r'(licen[sc]e|copying|notice|readme|authors|credits)', item.name, re.I):
                             shutil.copy2(item, notice_dir / item.name)
+                    if family_id == 'tela-circle' and (presets.ROOT / 'archive/GPL-3.txt').is_file():
+                        shutil.copy2(presets.ROOT / 'archive/GPL-3.txt', notice_dir / 'GPL-3.txt')
                     registry[family_id] = dict(paths=[str(p) for p in targets], repository=entry['repository'],
-                                               revision=entry['revision'], sha256=digest.hexdigest(), profile=profile)
+                                               revision=entry['revision'], sha256=digest, profile=profile)
                     atomic_json(self.state / 'installed.json', registry)
                 except Exception:
                     for target in copied:
@@ -506,12 +527,20 @@ class Studio:
             atomic_json(self.state / 'installed.json', registry)
             return 'Removed managed family.'
 
-    def snapshot(self, changes, include_gtk4=True):
+    def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None):
         folder = self.safe(self.state / 'history' / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8]))
         folder.mkdir(parents=True)
         settings = [[schema, key, self.settings.get(schema, key)] for schema, key, _ in changes]
+        snapshot = {'settings': settings}
+        if layout is not None:
+            snapshot['layout'] = layout
+        if include_gtk3:
+            path = self.safe(self.config / 'gtk-3.0/gtk.css')
+            snapshot['gtk3_exists'] = path.is_file()
+            if path.is_file():
+                shutil.copy2(path, folder / 'gtk3.css')
         if not include_gtk4:
-            atomic_json(folder / 'snapshot.json', {'settings': settings})
+            atomic_json(folder / 'snapshot.json', snapshot)
             return folder
         gtk = self.safe(self.config / 'gtk-4.0')
         if gtk.is_symlink():
@@ -523,7 +552,7 @@ class Studio:
                 path = gtk / name
                 if path.is_file() or path.is_symlink():
                     shutil.copy2(path, backup / name, follow_symlinks=False)
-        atomic_json(folder / 'snapshot.json', {'settings': settings, 'gtk4_exists': gtk.exists()})
+        atomic_json(folder / 'snapshot.json', dict(snapshot, gtk4_exists=gtk.exists()))
         return folder
 
     def restore_files(self, folder, snapshot):
@@ -553,19 +582,71 @@ class Studio:
                 failures.append(str(error))
         if 'gtk4_exists' in snapshot:
             self.restore_files(folder, snapshot)
+        if 'gtk3_exists' in snapshot:
+            path = self.safe(self.config / 'gtk-3.0/gtk.css')
+            if path.is_symlink() or path.parent.is_symlink():
+                raise StudioError('Refusing to overwrite linked GTK3 styles during recovery.')
+            if snapshot['gtk3_exists']:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(folder / 'gtk3.css', path)
+            else:
+                path.unlink(missing_ok=True)
+        if 'layout' in snapshot:
+            atomic_json(self.layout_file(), snapshot['layout'])
         if failures:
             raise StudioError('Some settings could not be restored: ' + '; '.join(failures))
 
-    def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None):
-        for schema, key, value in changes:
-            self.settings.check(schema, key, value)
+    def layout_file(self):
+        return self.safe(self.state.parent / 'rtd-themes/layout.json')
+
+    def prior_layout(self):
+        previous = read_json(self.layout_file(), None)
+        if previous is not None:
+            return previous
+        # The previous release captured layout settings for Undo, but did not
+        # keep a separate baseline. Reuse that snapshot on the first upgrade.
+        from desktop import DASH, DASH_SCHEMAS, LISTS, SHELL as GNOME_SHELL
+        from gi.repository import GLib
+        record = read_json(self.state / 'last.json', {})
+        name = record.get('snapshot', '')
+        if not re.fullmatch(r'\d{8}-\d{6}-[0-9a-f]{8}', name):
+            return {}
+        folder = self.safe(self.state / 'history' / name)
+        saved = read_json(folder / 'snapshot.json', {}).get('settings', [])
+        prefs = [[schema, key, value, self.settings.get(schema, key)]
+                 for schema, key, value in saved if schema in DASH_SCHEMAS and self.settings.has(schema, key)]
+        if not prefs:
+            return {}
+        baseline = {'preferences': prefs}
+        for schema, key, value in saved:
+            if schema == GNOME_SHELL and key in LISTS:
+                items = GLib.Variant.parse(None, value, None, None).unpack()
+                baseline[key] = [item for item in items if item in DASH]
+        return baseline
+
+    def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None, compact=None,
+                    complete=False, layout=None):
+        from desktop import ensure_overview, transition
         with self.lock():
             pending = self.state / 'pending.json'
             if pending.exists():
                 raise StudioError('An interrupted change needs recovery. Run rtd-theme-studio recover.')
-            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or highlight))
+            previous = None
+            if complete or layout:
+                previous = self.prior_layout()
+                changes, next_layout = transition(self.settings, changes, previous, layout)
+            for schema, key, value in changes:
+                self.settings.check(schema, key, value)
+            from gtk4_styles import COMPACT_START, compact_gtk3
+            gtk3 = self.config / 'gtk-3.0/gtk.css'
+            edit_gtk3 = (compact is not None and not gtk3.is_symlink() and not gtk3.parent.is_symlink()
+                         and (compact or (gtk3.is_file() and COMPACT_START.encode() in gtk3.read_bytes())))
+            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or highlight),
+                                   include_gtk3=edit_gtk3, layout=previous)
             atomic_json(pending, {'snapshot': folder.name})
             try:
+                if edit_gtk3:
+                    compact_gtk3(gtk3, compact)
                 if gtk4:
                     from gtk4_styles import stylesheet
                     baseline = self.gtk4_baseline()
@@ -589,6 +670,10 @@ class Studio:
                     if schema == 'org.gnome.shell':
                         from gnome_extensions import settle
                         settle(key)
+                if complete or layout:
+                    atomic_json(self.layout_file(), next_layout)
+                if complete and isinstance(self.settings, Settings):
+                    ensure_overview(self.settings)
             except Exception as error:
                 try:
                     self.rollback(folder)
@@ -624,9 +709,20 @@ class Studio:
         highlight_css(target / 'gtk.css')
 
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
-              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, highlight=None):
+              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, highlight=None, complete=False):
         inventory = self.installed()
         changes = []
+        if complete:
+            # One preflighted write set: reset omitted appearance components
+            # without a visible intermediate reset or a second undo operation.
+            if not desktop_style and self.settings.has(WM, 'button-layout'):
+                changes.append((WM, 'button-layout', quote(':minimize,maximize,close')))
+            if shell is None:
+                shell = ''
+            for value, key in ((cursor, 'cursor-theme'), (accent, 'accent-color'),
+                               (icons, 'icon-theme'), (mode, 'color-scheme')):
+                if value is None and self.settings.has(INTERFACE, key):
+                    changes.append((INTERFACE, key, self.settings.default(INTERFACE, key)))
         for kind, value, schema, key in [('gtk', gtk, INTERFACE, 'gtk-theme'),
                                          ('icons', icons, INTERFACE, 'icon-theme'),
                                          ('cursor', cursor, INTERFACE, 'cursor-theme'),
@@ -704,7 +800,9 @@ class Studio:
         if highlight and ((self.config / 'gtk-4.0').is_symlink() or (self.config / 'gtk-4.0/gtk.css').is_symlink()):
             notice += ' Kept your linked GTK4 stylesheet; no custom selection overlay was added.'
             highlight = None
-        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, highlight=highlight)
+        from gtk4_styles import COMPACT
+        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, highlight=highlight,
+                                   compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout)
         if layout or shell:
             notice += extensions.status(requested)
         return message + notice
@@ -725,7 +823,7 @@ class Studio:
                 raise StudioError('Invalid saved-look dependencies.')
             for family in look.get('families', []):
                 self.install(family, look.get('profiles', {}).get(family, 'default'))
-            return self.apply(**look['settings'])
+            return self.apply(complete=True, **look['settings'])
         for family in (look['theme_family'], look['icon_family']):
             self.install(family)
         registry = self.registry()
@@ -746,7 +844,7 @@ class Studio:
         shell = gtk if gtk in inventory['shell'] else ''
         accent = look['accent'] if self.settings.has(INTERFACE, 'accent-color') else None
         message = self.apply(gtk=gtk, shell=shell, icons=icons, mode=look['mode'],
-                             accent=accent, wallpaper=str(self.wallpaper(look)))
+                             accent=accent, wallpaper=str(self.wallpaper(look)), complete=True)
         if accent is None:
             message += ' Native accent unchanged: this GNOME version has no accent-color setting.'
         return message
@@ -794,7 +892,7 @@ class Studio:
         if ubuntu and ('Yaru' not in inventory['gtk'] or 'Yaru' not in inventory['icons']):
             raise StudioError('Ubuntu reset requires the Yaru GTK and icon themes to be installed.')
         for schema, keys in [(INTERFACE, ('gtk-theme', 'icon-theme', 'cursor-theme', 'color-scheme', 'accent-color')),
-                             (BACKGROUND, ('picture-uri', 'picture-uri-dark', 'picture-options')), (WM, ('theme',)), (SHELL, ('name',))]:
+                             (BACKGROUND, ('picture-uri', 'picture-uri-dark', 'picture-options')), (WM, ('theme', 'button-layout')), (SHELL, ('name',))]:
             for key in keys:
                 if self.settings.has(schema, key):
                     value = self.settings.default(schema, key)
@@ -805,7 +903,7 @@ class Studio:
                     if key == 'name':
                         value = quote('')
                     changes.append((schema, key, value))
-        return self.transaction(changes, reset_gtk4=True)
+        return self.transaction(changes, reset_gtk4=True, compact=False, complete=True)
 
     def recover(self, undo=False):
         with self.lock():

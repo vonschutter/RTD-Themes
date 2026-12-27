@@ -361,7 +361,7 @@ run_dialog_fallback() {
 					awk '!seen[$0]++' | sort -f
 			)
 			theme="$(dialog_list "$backend" "Complete Theme" "Select an installed theme." "${themes[@]}")" || exit 0
-			apply_theme \
+			python3 "$PACKS" --complete --apply \
 				"$(component_value_or_keep gtk "$theme")" \
 				"$(component_value_or_keep shell "$theme")" \
 				"$(component_value_or_keep icons "$theme")" \
@@ -427,9 +427,7 @@ apply_desktop_profile() {
 	fi
 
 	local previous="" schemas
-	if [[ "$profile" == distro-reset ]]; then
-		run_profile_settings "$profile"
-	else
+	if [[ "$profile" != distro-reset ]]; then
 		previous="$(gsettings get org.gnome.shell enabled-extensions)"
 		schemas="$(python3 "$PACKS" --profile-schemas "$profile")" || return 1
 		if [[ -n "$schemas" ]]; then
@@ -439,6 +437,8 @@ apply_desktop_profile() {
 		# settings.ini. Defer that part to Plus! instead, preserving user files.
 		gnome::_reset_ui_theme_settings() { :; }
 		gnome::_apply_gtk4_theme() { :; }
+		# Core's old helper replaces folder-children. Merge via Studio instead.
+		gnome::organize_overlay_menu() { :; }
 		# Optional legacy tweaks (e.g. GNOME Terminal keys) may be unavailable.
 		run_profile_settings "$profile" || warn "Some legacy profile settings were unavailable."
 	fi
@@ -448,7 +448,7 @@ apply_desktop_profile() {
 }
 
 run_profile_settings() {
-	local profile="$1" keyboard_language
+	local profile="$1"
 	case "$profile" in
 		win10-dark)
 			gnome::set_ui_win10_tweaks_for_user Dark
@@ -470,17 +470,6 @@ run_profile_settings() {
 			;;
 		moca-smooth)
 			gnome::set_ui_moca_tweaks_for_user
-			;;
-		distro-reset)
-			keyboard_language="$(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null || true)"
-			if command -v dconf >/dev/null 2>&1; then
-				dconf reset -f /org/gnome/
-			else
-				warn "dconf is not installed; GNOME settings could not be fully reset."
-			fi
-			busctl --user call org.gnome.Shell /org/gnome/Shell org.gnome.Shell Eval s 'Meta.restart("Reloading GNOME with the new settings...")' >/dev/null 2>&1 || true
-			[[ -n "$keyboard_language" ]] &&
-				gsettings set org.gnome.desktop.input-sources sources "$keyboard_language" || true
 			;;
 		*)
 			die "Unknown RTD desktop profile: $profile"
@@ -565,6 +554,10 @@ main() {
     case "${1:-}" in
         --list-packs|--apply-pack|--undo-pack|--install-plasma)
             exec python3 "$PACKS" "$@" ;;
+		--apply-complete)
+			shift
+			exec python3 "$PACKS" --complete --apply "$@"
+			;;
 		--apply)
 			[[ $# -eq 7 ]] || die "--apply requires six values."
 			apply_theme "$2" "$3" "$4" "$5" "$6" "$7"

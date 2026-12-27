@@ -690,7 +690,7 @@ class ThemeManager(Gtk.Window):
             name if name in self.icon_themes else KEEP,
             name if name in self.cursor_themes else KEEP,
             KEEP,
-            wallpaper,
+            wallpaper, complete=True,
         )
 
     def apply_custom(self, _button):
@@ -707,8 +707,8 @@ class ThemeManager(Gtk.Window):
             wallpaper,
         )
 
-    def apply(self, *values):
-        self.run_backend(["--apply", *values])
+    def apply(self, *values, complete=False):
+        self.run_backend(["--apply-complete" if complete else "--apply", *values])
 
     def select_profile(self, _listbox, row):
         if row is None:

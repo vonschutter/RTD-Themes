@@ -99,6 +99,10 @@ def deploy(source, target, marker):
         if path.is_symlink() and (path.readlink().is_absolute() or
                                  not path.resolve().is_relative_to(source.resolve())):
             raise StudioError(f"Link leaves the theme: {path.name}")
+    if target.parent.name == "themes":
+        from gtk4_styles import LEGACY, prepare_legacy
+        if target.name in LEGACY:
+            prepare_legacy(source)
     target.parent.mkdir(parents=True, exist_ok=True)
     source.rename(target)
 
@@ -155,7 +159,8 @@ class Library:
         if "wallpaper" in values and not Path(values["wallpaper"]).is_file():
             raise StudioError("Wallpaper not found: " + values["wallpaper"])
         self.prepare(values)
-        return self.engine.apply(**values)
+        complete = "gtk" in values and set(values) == set(pack).intersection(FIELDS)
+        return self.engine.apply(complete=complete, **values)
 
     def prepare(self, values):
         """Share verified archive deployment, not Manager history, with Studio."""
@@ -201,7 +206,7 @@ def profile_extensions(engine, profile, previous=None):
     from gi.repository import GLib
 
     if profile == "distro-reset":
-        engine.clear_gtk4()
+        print(engine.reset())
         return
     engine.safe(engine.data / "gnome-shell/extensions")
     requested = extensions.profile_dependencies(engine.data, profile)
@@ -225,7 +230,9 @@ def profile_extensions(engine, profile, previous=None):
         raise StudioError(f"Profile icon theme is missing: {icons}")
     # Core controls the desktop profile; use the same CSS and icon handling as Plus!
     engine.state = engine.state.with_name("rtd-desktop-profiles")
+    from desktop import ensure_overview
     print(engine.apply(gtk=gtk, icons=icons))
+    ensure_overview(engine.settings)
 
 
 def main():
@@ -233,6 +240,7 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--profile-schemas", help=argparse.SUPPRESS)
     action.add_argument("--finish-profile", nargs=2, help=argparse.SUPPRESS)
+    parser.add_argument("--complete", action="store_true", help=argparse.SUPPRESS)
     action.add_argument("--apply", nargs=6, metavar=("GTK", "SHELL", "ICONS", "CURSOR", "COLOR", "WALLPAPER"))
     action.add_argument("--list-packs", action="store_true")
     action.add_argument("--apply-pack", metavar="ID")
@@ -257,7 +265,7 @@ def main():
                   if v != "__KEEP__"}
         if "mode" in values:
             values["mode"] = {"default": "light", "prefer-dark": "dark"}.get(values["mode"], values["mode"])
-        print(library.engine.apply(**values))
+        print(library.engine.apply(complete=args.complete and "gtk" in values, **values))
     elif args.install_plasma:
         print(library.install_plasma())
     elif args.undo_pack:

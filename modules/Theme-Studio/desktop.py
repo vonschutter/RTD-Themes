@@ -1,0 +1,100 @@
+"""Appearance-only transitions. Never clear the GNOME settings tree."""
+from gnome_extensions import DOCK, PANEL, SHELL, UBUNTU_DOCK
+
+DASH = {PANEL, DOCK, UBUNTU_DOCK}
+DASH_SCHEMAS = {'org.gnome.shell.extensions.dash-to-dock', 'org.gnome.shell.extensions.dash-to-panel'}
+LISTS = ('disabled-extensions', 'enabled-extensions')
+
+
+def transition(settings, changes, previous, layout):
+    """Fold removal of the previous layout into the incoming transaction.
+
+    Save the user's actual pre-layout preferences, not a series of intermediate
+    Mac/Windows states. Never restore an unrelated extension list wholesale.
+    """
+    from gi.repository import GLib
+
+    def unpack(value):
+        return GLib.Variant.parse(None, value, None, None).unpack()
+
+    incoming = {(schema, key): value for schema, key, value in changes}
+    original = {}
+    for schema, key, before, applied in previous.get('preferences', []):
+        if schema not in DASH_SCHEMAS or not settings.has(schema, key):
+            continue
+        if settings.get(schema, key) == applied:
+            original[schema, key] = before
+    # Return settings we no longer own (including inactive dock/panel settings).
+    restore = [(schema, key, value) for (schema, key), value in original.items()
+               if (schema, key) not in incoming]
+    baseline = {}
+    if layout:
+        baseline['preferences'] = [
+            [schema, key, original.get((schema, key), settings.get(schema, key)), value]
+            for (schema, key), value in incoming.items() if schema in DASH_SCHEMAS]
+    for key in LISTS:
+        if not settings.has(SHELL, key):
+            continue
+        if layout:
+            baseline[key] = previous.get(key, [item for item in unpack(settings.get(SHELL, key)) if item in DASH])
+        elif key in previous:
+            current = settings.get(SHELL, key)
+            values = unpack(incoming.get((SHELL, key), current))
+            values = [item for item in values if item not in DASH]
+            values.extend(item for item in previous[key] if item in DASH)
+            if values != unpack(current):
+                incoming[SHELL, key] = GLib.Variant('as', values).print_(True)
+    # A mode-provided Ubuntu Dock must be suppressed before the replacement
+    # starts. Restore it only after the replacement has been disabled.
+    order = LISTS if layout else reversed(LISTS)
+    toggles = [(SHELL, key, incoming.pop((SHELL, key))) for key in order if (SHELL, key) in incoming]
+    return restore + [(s, k, v) for (s, k), v in incoming.items()] + toggles, baseline
+
+
+# Same category IDs as Core's gnome::organize_overlay_menu. Unlike the legacy
+# helper, preserve the user's folder order, additions, names and exclusions.
+CATEGORIES = {
+    'accessories': ('Accessories', ['Utility']),
+    'chrome-apps': ('Chrome Apps', ['chrome-apps']),
+    'games': ('Games', ['Game']),
+    'graphics': ('Graphics', ['Graphics']),
+    'internet': ('Internet', ['Network', 'WebBrowser', 'Email']),
+    'office': ('Office', ['Office']),
+    'programming': ('Programming', ['Development']),
+    'science': ('Science', ['Science']),
+    'sound---video': ('Sound & Video', ['AudioVideo', 'Audio', 'Video']),
+    'system-tools': ('System Tools', ['System', 'Settings']),
+    'universal-access': ('Universal Access', ['Accessibility']),
+    'wine': ('Wine', ['Wine', 'X-Wine', 'Wine-Programs-Accessories']),
+    'OEM': ('OEM', ['OEM']),
+    '3D-Printing': ('3D-Printing', ['3D-Printing', 'CAD', '3DGraphics']),
+    'Cloud': ('Cloud', ['Cloud-Management', 'Cloud', 'aws', 'azure', 'gcp']),
+    'RTD': ('RTD', ['X-RTD']),
+}
+
+
+def ensure_overview(settings):
+    """Keep categorization independent of theme undo, including on first use."""
+    schema = 'org.gnome.desktop.app-folders'
+    if not settings.has(schema, 'folder-children') or not settings.source.lookup(schema + '.folder', True):
+        return
+    grid = settings.setting(schema)
+    if not grid.is_writable('folder-children'):
+        return
+    existing = grid.get_strv('folder-children')
+    result = list(existing)
+    for folder_id, (title, categories) in CATEGORIES.items():
+        folder = settings.Gio.Settings.new_with_path(
+            schema + '.folder', f'/org/gnome/desktop/app-folders/folders/{folder_id}/')
+        if not folder.get_string('name') and folder.is_writable('name'):
+            folder.set_string('name', title)
+        current = folder.get_strv('categories')
+        if not current and not folder.get_strv('apps') and folder.is_writable('categories'):
+            folder.set_strv('categories', categories)
+        elif folder_id == 'RTD' and 'X-RTD' not in current and folder.is_writable('categories'):
+            folder.set_strv('categories', [*current, 'X-RTD'])
+        if folder_id not in existing:
+            result.append(folder_id)
+    if result != existing:
+        grid.set_strv('folder-children', result)
+    settings.Gio.Settings.sync()
