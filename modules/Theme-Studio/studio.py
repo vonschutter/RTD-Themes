@@ -692,8 +692,8 @@ class Studio:
         return 'Appearance applied. Restart open applications to pick up the new styles.'
 
     def gtk4_baseline(self):
-        # Manager, Studio and profiles all style the same two files. Don't
-        # mistake another RTD application's override for the user's original.
+        # Reuse an existing backup so that switching looks never saves a
+        # generated stylesheet as the user's original.
         previous = self.state.parent / 'rtd-theme-studio/gtk4-original'
         if previous.exists():
             return self.safe(previous)

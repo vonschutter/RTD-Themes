@@ -116,8 +116,12 @@ class ArchiveTests(unittest.TestCase):
         self.assertIn(imported.as_uri(), (engine.config / "gtk-4.0/gtk.css").read_text())
         self.assertEqual(imported.read_text(), "button { color: red; }")
 
-    def test_launcher_icon_is_bundled(self):
-        entry, = json.loads((theme_archives.HERE / "tools.json").read_text()).values()
+    def test_studio_is_the_only_registered_theme_app_and_has_a_bundled_icon(self):
+        registries = list((theme_archives.ROOT / "modules").glob("*/*tools.json"))
+        self.assertEqual(registries, [theme_archives.HERE / "tools.json"])
+        tools = json.loads(registries[0].read_text())
+        self.assertEqual(list(tools), ["rtd-theme-studio"])
+        entry = tools["rtd-theme-studio"]
         path = Path(entry["icon"]).relative_to("/opt/rtd/modules/Theme-Studio")
         self.assertTrue((theme_archives.HERE / path).is_file())
         engine = self.library.engine

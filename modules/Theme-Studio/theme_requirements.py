@@ -25,8 +25,6 @@ PROVIDERS = {
     **{tool: (tool,) * 3 for tool in ('starship', 'bash', 'zsh', 'xterm', 'gnome-terminal', 'tilix', 'ptyxis')},
     'bsdtar': ('libarchive-tools', 'bsdtar', 'bsdtar'),
     'gsettings': ('libglib2.0-bin', 'glib2', 'glib2-tools'),
-    'gtk3-bindings': ('python3-gi gir1.2-gtk-3.0', 'python3-gobject gtk3',
-                      'python3-gobject-Gdk typelib-1_0-Gtk-3_0'),
     'gnome-extensions': ('gnome-shell', 'gnome-shell', 'gnome-shell'),
     'gnome-shell': ('gnome-shell', 'gnome-shell', 'gnome-shell'),
     'glib-compile-schemas': ('libglib2.0-bin', 'glib2', 'glib2-tools'),
@@ -64,7 +62,7 @@ def confirm(message):
             tool = system_tool(name)
             if tool:
                 return subprocess.run([tool, *args], check=False).returncode == 0
-        # The GTK manager can be installed without any external dialog utility.
+        # Standalone prompts can fall back to GTK without an external dialog tool.
         try:
             import gi
             gi.require_version('Gtk', '3.0')
@@ -83,17 +81,8 @@ def confirm(message):
     raise ValueError(message + ' Open RTD Theme Studio in a desktop session or terminal to approve installation.')
 
 
-def available(command):
-    if command == 'gtk3-bindings':
-        return subprocess.run(
-            [sys.executable, '-c', 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk, GdkPixbuf'],
-            stderr=subprocess.DEVNULL, check=False,
-        ).returncode == 0
-    return bool(shutil.which(command))
-
-
 def require(*commands):
-    missing = [cmd for cmd in dict.fromkeys(commands) if not available(cmd)]
+    missing = [cmd for cmd in dict.fromkeys(commands) if not shutil.which(cmd)]
     if not missing:
         return
     if any(cmd not in PROVIDERS for cmd in missing):
@@ -119,7 +108,7 @@ def require(*commands):
                             text=True, errors='replace', check=False)
     if result.returncode == 126:
         raise Cancelled('Authorization cancelled. Your selection is unchanged.')
-    if result.returncode or any(not available(cmd) for cmd in missing):
+    if result.returncode or any(not shutil.which(cmd) for cmd in missing):
         details = (result.stdout or '').strip()[-800:]
         raise ValueError(f'Could not prepare {names}. Check authorization and the package repositories, '
                          f'then retry the same selection.\n{details}')
