@@ -1,6 +1,6 @@
 # Theme Studio research and implementation mapping
 
-[Studio guide](README.md) · [Applied desktop gallery](../../GALLERY.md) · [Validation](VALIDATION.md)
+[Studio guide](README.md) · [Applied desktop gallery](../../doc/GALLERY.md) · [Validation](VALIDATION.md)
 
 RTD Theme Studio is an independent implementation. The references below describe design influences, the community assets used by the app and the APIs it calls. They do not imply affiliation.
 
@@ -60,4 +60,4 @@ The built-in wallpaper generator and UI are original repository code. No paid Li
 
 Fausto-Korpsvart repositories build from their `themes` directory; unrelated bundled icon trees are omitted during GTK-source extraction. BeautyLine's pinned archive contains absolute links to its author's `/home/kde` directory. An explicit catalog mapping rewrites only that known prefix to the corresponding files inside the downloaded BeautyLine tree. Unknown external symlinks remain rejected. Dangling upstream links are omitted rather than copied as broken user assets.
 
-The OS Look cards illustrate layout, while Looks and Plus! show wallpaper previews. The [desktop gallery](../../GALLERY.md) shows actual GNOME captures. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.
+The OS Look cards illustrate layout, while Looks and Plus! show wallpaper previews. The [desktop gallery](../../doc/GALLERY.md) shows actual GNOME captures. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.

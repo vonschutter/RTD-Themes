@@ -4,7 +4,7 @@ This directory contains an XZ-compressed source tarball for each of the 16 GTK a
 
 Studio reuses installed families first. For a new installation it checks that the local repository and revision match the catalog and verifies the archive checksum before extraction. It refuses to open a corrupt archive. If a family has no matching local archive, Studio can still fetch that pinned commit from GitHub. All installations use the same bounded extraction, link checks and network-isolated builds. No archive installer runs as root.
 
-These are theme sources, not preinstalled packages. The distro build tools and version-compatible GNOME Shell extensions are separate dependencies. The Windows and Classic packs already have their own [bundled archives](../packs.json).
+These are theme sources, not preinstalled packages. The distro build tools and version-compatible GNOME Shell extensions are separate dependencies. The Windows and Classic packs already have their own [bundled archives](../modules/Theme-Studio/packs.json).
 
 ## Provenance and maintenance
 

@@ -10,4 +10,4 @@ For new GNOME installations, open **RTD Theme Studio** or run `rtd-theme-studio`
 - Choose **Plus!** to change the wallpaper, colors, icons and pointer without moving the taskbar or dock.
 - Choose **Terminal** to edit terminal colors, fonts and the shell prompt separately.
 
-[Compare the six desktop layouts](../../GALLERY.md#os-look) · [Install or update RTD](https://github.com/vonschutter/RTD-Setup)
+[Compare the six desktop layouts](../../doc/GALLERY.md#os-look) · [Install or update RTD](https://github.com/vonschutter/RTD-Setup)

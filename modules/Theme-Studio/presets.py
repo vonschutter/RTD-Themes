@@ -7,7 +7,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parents[1]
-ROOT = BASE if (BASE / 'packs.json').is_file() else BASE / 'themes'
+ROOT = BASE if (BASE / 'plus-themes.sh').is_file() else BASE / 'themes'
 MEDIA = HERE / 'Media_files'
 CLASSIC_DARK = 'RTD-Classic-Dark'
 

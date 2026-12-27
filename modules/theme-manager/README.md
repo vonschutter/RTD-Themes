@@ -1,6 +1,6 @@
 # RTD local theme packs
 
-[RTD Themes](../../README.md) · [Theme Studio](../Theme-Studio/README.md) · [Desktop screenshots](../../GALLERY.md) · [RTD command reference](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/TOOLS.md)
+[RTD Themes](../../README.md) · [Theme Studio](../Theme-Studio/README.md) · [Desktop screenshots](../../doc/GALLERY.md) · [RTD command reference](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/TOOLS.md)
 
 For the six OS layouts, the 18 Plus! palettes and terminal styling, use [RTD Theme Studio](../Theme-Studio/README.md). This page covers the legacy local packs and workstation profiles.
 
@@ -55,7 +55,7 @@ To reuse the combination, click **Save as Plus! theme…**, enter a unique name 
 
 ![The current RTD Desktop Profiles selector with Mac OS Bright highlighted](Media_files/profiles.png)
 
-These are the older workstation profiles from RTD Core. Their preview pictures are examples from those profiles, not the current [Studio OS Look desktops](../../GALLERY.md#os-look). Choose a profile and click **Apply Selected Profile**. Profiles can also change panel behavior, extensions and other workstation preferences. The pack Undo button does not reverse those changes.
+These are the older workstation profiles from RTD Core. Their preview pictures are examples from those profiles, not the current [Studio OS Look desktops](../../doc/GALLERY.md#os-look). Choose a profile and click **Apply Selected Profile**. Profiles can also change panel behavior, extensions and other workstation preferences. The pack Undo button does not reverse those changes.
 
 | Profile | ID |
 | --- | --- |
@@ -82,7 +82,7 @@ The first command adds the files for your account. The second opens the native s
 
 - **GNOME:** Python 3.10+, PyGObject, GTK 3 bindings and GSettings. Shell and layout changes also need GNOME Shell and compatible extensions. Use the logged-in user account, not sudo.
 - **Missing tools:** The launcher checks local capabilities first. Review any proposed package changes. **Install and continue** authorizes package installation, rechecks the requirement and resumes the same selection. Cancelling leaves the selection available to retry.
-- **Archive errors:** The installer verifies the [pack catalog](../../packs.json) checksum, then tries bsdtar, GnomeAutoar and supported 7-Zip readers. It discards partial extractions and never runs a bundled pack’s installer scripts. A checksum mismatch requires a clean copy of the archive.
+- **Archive errors:** The installer verifies the [pack catalog](../Theme-Studio/packs.json) checksum, then tries bsdtar, GnomeAutoar and supported 7-Zip readers. It discards partial extractions and never runs a bundled pack’s installer scripts. A checksum mismatch requires a clean copy of the archive.
 - **Theme missing from a selector:** Check `~/.themes`, `~/.local/share/themes` or `/usr/share/themes` and the corresponding icon directories. Reopen the window after installing a family in Studio.
 - **Appearance did not change:** Restart open applications. If GNOME reports an inactive extension, check the Extensions app. An updated extension may require one sign-out and sign-in.
 - **Compatibility dialogs:** Use `./plus-themes.sh --manager --yad` or `./plus-themes.sh --manager --zenity` for the simplified dialog interface. Run `./plus-themes.sh --manager --help` for additional command options.

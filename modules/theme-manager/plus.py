@@ -12,7 +12,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 BASE = HERE.parents[1]
-ROOT = BASE if (BASE / "packs.json").is_file() else BASE / "themes"
+ROOT = BASE if (BASE / "plus-themes.sh").is_file() else BASE / "themes"
 # Reuse the non-GTK settings engine. Never import Studio's GTK4 UI into GTK3.
 if str(HERE.parent / "Theme-Studio") not in sys.path:
     sys.path.insert(0, str(HERE.parent / "Theme-Studio"))
@@ -119,9 +119,9 @@ class Library:
         if engine is None:
             self.engine.state = self.engine.state.with_name("rtd-theme-manager")
         self.custom = self.engine.safe(self.engine.data / "rtd-theme-manager/packs")
-        self.catalog = read_json(ROOT / "packs.json", None)
+        self.catalog = read_json(HERE.parent / "Theme-Studio" / "packs.json", None)
         if not self.catalog:
-            raise StudioError(f"Missing RTD theme catalog in {ROOT}")
+            raise StudioError(f"Missing RTD theme catalog in {HERE.parent / 'Theme-Studio'}")
 
     def packs(self):
         for key, pack in self.catalog["packs"].items():

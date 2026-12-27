@@ -1,6 +1,6 @@
 # RTD Theme Studio
 
-[RTD Themes](../../README.md) · [Desktop screenshots](../../GALLERY.md) · [Sources](REFERENCES.md) · [Validation](VALIDATION.md)
+[RTD Themes](../../README.md) · [Desktop screenshots](../../doc/GALLERY.md) · [Sources](REFERENCES.md) · [Validation](VALIDATION.md)
 
 Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **RTD Themes**, or open **RTD → RTD Theme Studio** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
 
@@ -21,7 +21,7 @@ Choose **Apply Look** for a complete combination. Studio installs missing famili
 
 ![Looks tab with Aurora, Graphite and Lagoon in light and dark versions](Media_files/preview.png)
 
-The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent or family. For example, search for **Aurora** to find its two versions. [See Aurora Light applied to GNOME](../../GALLERY.md#a-community-look).
+The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent or family. For example, search for **Aurora** to find its two versions. [See Aurora Light applied to GNOME](../../doc/GALLERY.md#a-community-look).
 
 ## OS Look and Plus!
 
@@ -35,7 +35,7 @@ The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent o
 | Windows 10 | B00merang Windows 10 and We10X | Controls on the right and a bottom taskbar with grouped windows. |
 | Mac | WhiteSur GTK and icons | Controls on the left, a centered bottom dock and Mojave wallpaper. |
 
-Select **Apply OS Look** on a light or dark card. Studio uses **User Themes** for GNOME Shell, **Dash to Panel** for the Windows taskbar and **Dash to Dock** for Mac. It switches off competing docks, not unrelated extensions. [Compare all six applied desktops](../../GALLERY.md#os-look).
+Select **Apply OS Look** on a light or dark card. Studio uses **User Themes** for GNOME Shell, **Dash to Panel** for the Windows taskbar and **Dash to Dock** for Mac. It switches off competing docks, not unrelated extensions. [Compare all six applied desktops](../../doc/GALLERY.md#os-look).
 
 ### Plus! palettes
 
@@ -47,7 +47,7 @@ Choose **Apply Plus! theme** to set the wallpaper, matching desktop and folder i
 
 ![Falling Leaves wallpaper with red, orange and gold autumn leaves](Media_files/plus98/falling-leaves.jpg)
 
-Apply **Mac · Dark**, then **Falling Leaves**. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers and IDs](../../GALLERY.md#plus-98-palettes).
+Apply **Mac · Dark**, then **Falling Leaves**. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers and IDs](../../doc/GALLERY.md#plus-98-palettes).
 
 ### Switching full looks
 
@@ -72,13 +72,13 @@ All 16 GTK and 17 icon families have [local, checksum-verified source archives](
 
 ## Terminal
 
-[Compare live prompts](../../GALLERY.md#titus-prompts) · [Install fonts](#fonts) · [Troubleshooting](#terminal-troubleshooting)
+[Compare live prompts](../../doc/GALLERY.md#titus-prompts) · [Install fonts](#fonts) · [Troubleshooting](#terminal-troubleshooting)
 
 ![Terminal tab with GNOME Dark, Starship · Titus Rounded and DroidSansM Nerd Font](Media_files/terminal.png)
 
 1. Select the terminal. **Ptyxis**, **GNOME Terminal** and **Tilix** use their default profile. Ptyxis shares the font across profiles. For other terminals, choose **Other terminal · shell colors (OSC)**. The emulator must support OSC 4/10/11/12; set its font in the emulator itself.
 2. Select **Bash** or **Zsh**, then choose the **Prompt** before editing colors or fonts. The [Titus prompts](#titus-prompts) set both controls when selected. **Starship · Developer** shows user, host, directory and Git status. **Starship · Compact** shows the path and a prompt symbol. **Classic user@host** and **Minimal path** work without Starship.
-3. Keep the suggested colors or [pick a palette](../../GALLERY.md#terminal-palettes). Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
+3. Keep the suggested colors or [pick a palette](../../doc/GALLERY.md#terminal-palettes). Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
 4. Pick a font and size. Set any component you don’t want to change to **Keep current**. Click **Apply terminal theme**, review any installation prompts, then open a **new terminal window**.
 
 The prompt applies to new interactive sessions of the selected shell, even in other terminals. Studio uses marked sections in `.bashrc` or `.zshrc` and its own Starship configuration. It does not replace your existing Starship configuration or write through linked startup files. Switching from portable colors to a native palette removes Studio’s portable color section for that shell.
@@ -87,7 +87,7 @@ The prompt applies to new interactive sessions of the selected shell, even in ot
 
 ### Titus prompts
 
-**Starship · Titus Rounded** uses [RTD’s Chris Titus-inspired configuration](titus.toml). **Starship · Titus Sharp** changes only the two ends of the bar. [Compare both in a running Bash session](../../GALLERY.md#titus-prompts).
+**Starship · Titus Rounded** uses [RTD’s Chris Titus-inspired configuration](titus.toml). **Starship · Titus Sharp** changes only the two ends of the bar. [Compare both in a running Bash session](../../doc/GALLERY.md#titus-prompts).
 
 | What you want | After choosing the prompt |
 | --- | --- |

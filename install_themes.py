@@ -75,7 +75,7 @@ def build_icons(pack, icons, name):
 
 
 def extract_icons(source, icons):
-    catalog = json.loads((source / 'packs.json').read_text())['archives']
+    catalog = json.loads((source / 'modules/Theme-Studio/packs.json').read_text())['archives']
     archives = sorted((source / 'icon').glob('*.7z'))
     expected = {key for key in catalog if key.startswith('icon/')}
     require(archives and {str(p.relative_to(source)) for p in archives} == expected,

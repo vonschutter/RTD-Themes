@@ -1,6 +1,6 @@
 # RTD Themes validation
 
-[Theme Studio guide](README.md) · [Screenshot gallery](../../GALLERY.md) · [Source mirror](../../archive/README.md)
+[Theme Studio guide](README.md) · [Screenshot gallery](../../doc/GALLERY.md) · [Source mirror](../../archive/README.md)
 
 ## Reproduce the checks
 
@@ -62,14 +62,14 @@ Check that the receipt lists 40 icon variants and 87 wallpapers. After inspectio
 
 ### Screenshots and manual checks
 
-The [desktop gallery](../../GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all eight Studio tabs.
+The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all eight Studio tabs.
 
 **To check a release in a disposable GNOME session:**
 
 1. Start with a personal app folder and the distribution’s usual dock. Apply **Mac · Light**, then **Windows 95 Classic · Light**. Check the button side, dock versus panel and title-bar height in a newly opened window.
 2. Switch from **Mac · Dark** to **Aurora Light**. Check that the ordinary layout and pointer return. The categorized app overview should still contain the personal folder.
 3. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.
-4. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](../../GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
+4. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](../../doc/GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
 5. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
 
 ### What was verified separately

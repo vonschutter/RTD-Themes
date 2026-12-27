@@ -2,11 +2,11 @@
 
 Use **RTD Theme Studio** to give GNOME a familiar layout, change the colors and wallpaper, or set up your terminal.
 
-[Install RTD Themes](#install-rtd-themes) · [Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](GALLERY.md) · [Terminal themes](#terminal-themes) · [Full RTD Setup](https://github.com/vonschutter/RTD-Setup#install)
+[Install RTD Themes](#install-rtd-themes) · [Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](doc/GALLERY.md) · [Terminal themes](#terminal-themes) · [Full RTD Setup](https://github.com/vonschutter/RTD-Setup#install)
 
 ![Falling Leaves wallpaper with orange and red maple leaves on a dark forest floor](modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg)
 
-*Falling Leaves is one of 18 Plus! palettes. [See it applied to Mac Dark](GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers](GALLERY.md#plus-98-palettes).*
+*Falling Leaves is one of 18 Plus! palettes. [See it applied to Mac Dark](doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers](doc/GALLERY.md#plus-98-palettes).*
 
 ## Install RTD Themes
 
@@ -58,7 +58,7 @@ Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Wind
 2. In **Plus!**, select **Apply Plus! theme** on **Falling Leaves**.
 3. In **Terminal**, choose **Violet** and **Starship · Compact**, then select **Apply terminal theme**. Open a new terminal window.
 
-![Falling Leaves applied to GNOME with orange folders, a Mac-style dock and the Violet terminal palette](image/README/falling-leaves.jpg)
+![Falling Leaves applied to GNOME with orange folders, a Mac-style dock and the Violet terminal palette](doc/image/README/falling-leaves.jpg)
 
 To go back from Falling Leaves to Mac Dark, click **Undo last change**. The terminal has its own Undo. Switching full looks restores the layout settings the previous look changed. RTD keeps the categorized GNOME overview and your personal folders.
 
@@ -66,17 +66,17 @@ Use **Themes** and **Icons** to install individual families, **Customize** to mi
 
 ## Terminal themes
 
-The Chris Titus-inspired Starship prompts show your username, directory and local time. [See how the prompt changes in a Git project](GALLERY.md#titus-prompts) as you stage a file.
+The Chris Titus-inspired Starship prompts show your username, directory and local time. [See how the prompt changes in a Git project](doc/GALLERY.md#titus-prompts) as you stage a file.
 
 | Starship · Titus Rounded | Starship · Titus Sharp |
 | --- | --- |
-| ![Studio preview with rounded ends](image/README/terminal/titus-rounded.png) | ![Studio preview with pointed ends](image/README/terminal/titus-sharp.png) |
+| ![Studio preview with rounded ends](doc/image/README/terminal/titus-rounded.png) | ![Studio preview with pointed ends](doc/image/README/terminal/titus-sharp.png) |
 
 1. In [**Theme Studio → Terminal**](modules/Theme-Studio/README.md#terminal), select your terminal and the shell you use (**Bash** or **Zsh**).
 2. Under **Prompt**, choose **Starship · Titus Rounded** or **Starship · Titus Sharp**. For the look above, keep **GNOME Dark** and **DroidSansM Nerd Font** at **10 pt**.
 3. Click **Apply terminal theme**, review any installation prompts, then open a **new terminal window**. To go back, select **Undo terminal change** and open another window.
 
-Studio supports Ptyxis, GNOME Terminal and Tilix. For other compatible terminals, use portable shell colors and set the font in the terminal itself. You can also [keep your current colors and font](modules/Theme-Studio/README.md#titus-prompts), [choose another palette](GALLERY.md#terminal-palettes) or [install fonts](modules/Theme-Studio/README.md#fonts) without changing the prompt.
+Studio supports Ptyxis, GNOME Terminal and Tilix. For other compatible terminals, use portable shell colors and set the font in the terminal itself. You can also [keep your current colors and font](modules/Theme-Studio/README.md#titus-prompts), [choose another palette](doc/GALLERY.md#terminal-palettes) or [install fonts](modules/Theme-Studio/README.md#fonts) without changing the prompt.
 
 > **Two different terminal commands:** `rtd-theme-studio --terminal` opens Studio’s text menu. The top-level `./plus-themes.sh --terminal` is a legacy **system-wide** Nerd Fonts and Starship installer that changes Bash startup files. Use the Studio tab for per-user changes.
 
@@ -93,4 +93,4 @@ From a checkout, run `./plus-themes.sh --install-plasma`. Choose RTD Crisp, RTD 
 
 ## Development
 
-See [validation and test commands](modules/Theme-Studio/VALIDATION.md), [theme sources and licenses](modules/Theme-Studio/REFERENCES.md), the [archive maintenance guide](archive/README.md) and the [local pack catalog](packs.json).
+See [validation and test commands](modules/Theme-Studio/VALIDATION.md), [theme sources and licenses](modules/Theme-Studio/REFERENCES.md), the [archive maintenance guide](archive/README.md) and the [local pack catalog](modules/Theme-Studio/packs.json).
