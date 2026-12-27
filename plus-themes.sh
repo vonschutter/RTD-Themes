@@ -311,7 +311,7 @@ dependency::theme_payload ()
 				for i in apt yum dnf zypper ; do $i -y install git ; done
 			fi
 			
-			if git clone --depth=1 "${_git_src_url}" /opt/"${_TLA,,}/themes" ; then
+			if git clone --depth=1 --branch main -- "${_git_src_url}" /opt/"${_TLA,,}/themes" ; then
 				echo "Themes successfully retrieved..."
 			else
 				system::log_item "Failed to retrieve instructions correctly! "
