@@ -2,6 +2,7 @@
 import io
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -95,6 +96,47 @@ class TerminalTests(unittest.TestCase):
                 patch.object(requirements, 'require'), patch.object(assets, 'unpack', side_effect=AssertionError):
             self.assertIn('Already installed', assets.install_font(self.studio, 'hack'))
 
+    def test_titus_variants_only_change_end_caps(self):
+        rounded = themes.starship_config('titus-rounded')
+        self.assertEqual(rounded, (MODULE / 'titus.toml').read_text())
+        self.assertEqual(themes.starship_config('titus-sharp'),
+                         rounded.replace('', '').replace('', ''))
+        for module in ('$username', '$directory', '$git_branch', '$git_status',
+                       '$nodejs', '$rust', '$docker_context', '$time'):
+            self.assertIn(module, rounded)
+
+    def test_portable_titus_offers_missing_font_before_editing_shell(self):
+        with patch.object(assets, 'installed_fonts', return_value=set()), \
+                patch.object(assets, 'install_font', side_effect=requirements.Cancelled('declined')) as install:
+            with self.assertRaises(requirements.Cancelled):
+                themes.apply(self.studio, 'portable', 'bash', prompt='titus-rounded')
+        install.assert_called_once_with(self.studio, 'droid-regular')
+        self.assertFalse(self.rc.exists())
+
+    @unittest.skipUnless(shutil.which('starship') and shutil.which('git'), 'requires Starship and Git')
+    @patch.object(assets, 'installed_fonts', return_value={'Hack Nerd Font Mono'})
+    def test_titus_renders_context_and_switches_without_duplicate_hooks(self, _fonts):
+        repo = self.home / 'src'
+        repo.mkdir()
+        subprocess.run(['git', 'init', '-q', '-b', 'preview'], cwd=repo, check=True)
+        (repo / 'main.c').touch()
+        subprocess.run(['git', 'add', 'main.c'], cwd=repo, check=True)
+        self.rc.write_text('eval "$(starship init bash)"\n')
+        for prompt, (left, right) in themes.TITUS.items():
+            themes.apply(self.studio, 'portable', 'bash', prompt=prompt)
+            self.assertEqual(self.rc.read_text().count('>>> RTD Theme Studio: prompt'), 1)
+            result = subprocess.run(['bash', '--noprofile', '--rcfile', self.rc, '-ic', 'STARSHIP_SHELL=sh starship prompt'],
+                                    cwd=repo, text=True, capture_output=True, timeout=15, check=True)
+            output = re.sub(r'\x1b\[[0-9;]*m', '', result.stdout).strip()
+            self.assertTrue(output.startswith(left), output)
+            self.assertIn('src', output)
+            self.assertIn(' preview +', output)
+            self.assertRegex(output, r'\d\d:\d\d ' + right + '$')
+            if prompt == 'titus-rounded':
+                before = self.rc.read_bytes()
+        themes.undo(self.studio)
+        self.assertEqual(self.rc.read_bytes(), before)
+
     @unittest.skipUnless(shutil.which('starship'), 'installed Starship required')
     def test_existing_starship_config_remains_untouched(self):
         self.studio.config.mkdir()
@@ -156,6 +198,10 @@ for target in t.targets():
             self.assertTrue({assets.FAMILIES[k] for k in assets.BUNDLED} <= assets.installed_fonts())
             assets.install_font(self.studio, 'jetbrains')
             consent.assert_called_once()
+            assets.install_font(self.studio, 'droid-regular')
+            self.assertIn('DroidSansM Nerd Font', assets.installed_fonts(mono=True))
+            assets.install_font(self.studio, 'droid-regular')
+            self.assertEqual(consent.call_count, 2)
             self.assertFalse(self.rc.exists())
 
     def test_core_fonts_require_interactive_approval_and_verification(self):

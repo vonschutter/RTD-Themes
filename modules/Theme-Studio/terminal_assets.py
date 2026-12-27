@@ -21,8 +21,13 @@ BUNDLED = {
     'droid': 'DroidSansM', 'liberation': 'LiterationMono', 'noto': 'NotoMono',
     'noto-sans': 'NotoSansM', 'dyslexic': 'OpenDyslexicM', 'ubuntu': 'UbuntuMono',
 }
+# The RTD Starship profile uses the original DroidSansM face. The Mono
+# variant in the bulk install scales its Powerline glyphs differently.
+LOCAL_FILES = {key: name + 'NerdFontMono-*' for key, name in BUNDLED.items()}
+LOCAL_FILES['droid-regular'] = 'DroidSansMNerdFont-Regular.otf'
 FONTS = json.loads((HERE / 'terminal_fonts.json').read_text())
 FAMILIES = {key: name + ' Nerd Font Mono' for key, name in BUNDLED.items()}
+FAMILIES['droid-regular'] = 'DroidSansM Nerd Font'
 FAMILIES.update({key: entry['family'] for key, entry in FONTS.items()})
 FONT_ARCHIVE = ROOT / 'font/oem-nerd-fonts-selection.7z'
 FONT_SHA = '47dc79b98c5e7a34412d0e7b1e44eb5d5ff4fc4b6a8d0627589d11cbd2bfe977'
@@ -119,7 +124,7 @@ def install_font(studio, key):
     missing = [k for k in wanted if FAMILIES[k] not in existing]
     if not missing:
         return 'Already installed: ' + (FAMILIES.get(key) or 'all bundled Nerd Fonts') + '.'
-    local = [k for k in missing if k in BUNDLED and FONT_ARCHIVE.is_file()]
+    local = [k for k in missing if k in LOCAL_FILES and FONT_ARCHIVE.is_file()]
     online = [k for k in missing if k not in local]
     if any(k not in FONTS for k in online):
         raise StudioError(f'Missing {FONT_ARCHIVE.name}. Restore the RTD font archive and retry.')
@@ -131,7 +136,7 @@ def install_font(studio, key):
     with tempfile.TemporaryDirectory(dir=directory, prefix='.rtd-build-') as tmp:
         stage = Path(tmp)
         if local:
-            patterns = ['-ir!' + BUNDLED[k] + 'NerdFontMono-*' for k in local]
+            patterns = ['-ir!' + LOCAL_FILES[k] for k in local]
             root = unpack(FONT_ARCHIVE, FONT_SHA, stage, [*patterns, '-ir!*LICENSE*', '-ir!*OFL*'])
         prepared = []
         for k in missing:
@@ -142,7 +147,7 @@ def install_font(studio, key):
             fonts = stage / k
             fonts.mkdir()
             if k in local:
-                for file in root.rglob(BUNDLED[k] + 'NerdFontMono-*'):
+                for file in root.rglob(LOCAL_FILES[k]):
                     if file.suffix.lower() not in ('.otf', '.ttf') or file.is_symlink():
                         continue
                     shutil.copyfile(file, fonts / file.name)

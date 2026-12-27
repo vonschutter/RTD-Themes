@@ -4,7 +4,7 @@
 
 These are screenshots of **GNOME Shell 50.1** running on a 1600 × 1000 virtual display. Files and Tilix are open in the same positions so you can compare window controls, folder icons, the panel and the dock. The terminal colors are separate selections. Select a screenshot to see it at full size.
 
-[OS layouts](#os-look) · [Before and after](#keep-the-layout-change-the-colors) · [18 Plus! wallpapers](#plus-98-palettes) · [Community look](#a-community-look) · [Terminal colors](#terminal-palettes)
+[OS layouts](#os-look) · [Before and after](#keep-the-layout-change-the-colors) · [18 Plus! wallpapers](#plus-98-palettes) · [Community look](#a-community-look) · [Titus prompts](#titus-prompts) · [Terminal colors](#terminal-palettes)
 
 ## OS Look
 
@@ -75,6 +75,16 @@ These thumbnails show the **wallpapers**, not full desktops. Select one to open 
 **Looks → Aurora Light** pairs Orchis and Tela with a blue accent and a generated wallpaper. This is a full look, not a Plus! palette. Switching to it from Mac restores the previous layout preferences and puts the window controls back on the right. Tilix is shown separately with **Paper** selected.
 
 [![Aurora Light applied in GNOME with blue folders and the Paper terminal palette](image/README/aurora-light.jpg)](image/README/aurora-light.jpg)
+
+## Titus prompts
+
+Both previews use **GNOME Dark** and **DroidSansM Nerd Font, 10 pt**. The first line shows the home directory. The second shows how the prompt expands in a Node.js project with Git changes.
+
+| Starship · Titus Rounded | Starship · Titus Sharp |
+| --- | --- |
+| ![Blue-gray segments with rounded ends, at home and in a repository](image/README/terminal/titus-rounded.png) | ![The same segments with pointed ends](image/README/terminal/titus-sharp.png) |
+
+[Apply a Titus prompt](modules/Theme-Studio/README.md#titus-prompts)
 
 ## Terminal palettes
 

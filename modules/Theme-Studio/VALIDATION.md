@@ -33,14 +33,14 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-The documentation refresh used RTD-Themes `6871b01` on 2026-12-27. The commands above passed: **60 tests across both suites**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-27 the commands above passed: **63 tests across both suites**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |
 | [Studio presets](tests/test_presets.py) | Six OS looks, 18 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
 | [Extension handling](tests/test_gnome_extensions.py) and [launcher prerequisites](tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
 | [Offline sources](tests/test_offline_sources.py) | All 33 catalog entries resolve to a matching local archive; corrupt archives fail and missing archives use the pinned fallback |
-| [Terminal themes](tests/test_terminal_themes.py) | Native profiles, shell markers, prompt changes, rollback, font verification and consent |
+| [Terminal themes](tests/test_terminal_themes.py) | Native profiles, shell markers, Titus prompt rendering in Git repositories, rollback, font verification and consent |
 | [Gallery rendering](tests/test_preview_memory.py) | Bounded thumbnails for 30 original looks and an actual GTK application launch with the Cairo renderer |
 | Local packs and requirements | Selective changes, checksums, GTK styles, recovery, local readers, package approval, launcher icons and Plasma assets |
 | Legacy terminal installer | Font installation before Starship, aliases and failure handling |

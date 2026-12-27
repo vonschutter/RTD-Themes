@@ -10,6 +10,30 @@ def hex_color(button):
     return '#' + ''.join(f'{round(c * 255):02x}' for c in (color.red, color.green, color.blue))
 
 
+def titus_preview(choice, bg, cursor, has_glyphs):
+    left, right = themes.TITUS[choice]
+    join = ''
+    if not has_glyphs:
+        # A fresh desktop may not have Powerline glyphs until Apply.
+        left, right = ('◖', '◗') if choice == 'titus-rounded' else ('◀', '▶')
+        join = '▶'
+    clock = GLib.DateTime.new_now_local().format('%H:%M')
+    colors = ('#3B4252', '#434C5E', '#4C566A', '#86BBD8', '#06969A', '#33658A')
+
+    def line(path, git='', runtime=''):
+        values = ('alex ', f' {path} ', git, runtime, '', f' {clock} ')
+        result = f'<span foreground="{colors[0]}">{left}</span>'
+        for color, following, value in zip(colors, (*colors[1:], bg), values):
+            result += f'<span background="{color}">{value}</span>'
+            cap = right if color == colors[-1] else join
+            result += f'<span foreground="{color}" background="{following}">{cap}</span>'
+        return result
+
+    repo = line('~/src', '  main +1 ' if has_glyphs else ' main +1 ',
+                '  v22 ' if has_glyphs else ' Node v22 ')
+    return line('~') + ' cd src\n\n' + repo + f' <span foreground="{cursor}">█</span>'
+
+
 def build(window, studio):
     page = window.page('terminal', 'Terminal')
     heading = Gtk.Box(spacing=10)
@@ -37,7 +61,8 @@ def build(window, studio):
     terminals = themes.targets()
     target = dropdown('Terminal', [themes.TARGETS[key] for key in terminals])
     palettes = list(themes.PALETTES) + [None]
-    palette = dropdown('Colors', [key.title() if key else 'Keep current' for key in palettes])
+    palette = dropdown('Colors', ['GNOME Dark' if key == 'gnome-dark' else
+                                  key.title() if key else 'Keep current' for key in palettes])
     shells = list(themes.SHELLS)
     shell = dropdown('Shell', [s.title() for s in shells])
     shell.set_selected(shells.index(themes.default_shell()))
@@ -46,6 +71,7 @@ def build(window, studio):
     font = dropdown('Font', ['Keep current'])
     font.set_enable_search(True)
     font_keys = [None]
+    available = set()
     sizes = Gtk.Box(spacing=10)
     sizes.append(Gtk.Label(label='Font size', xalign=0, hexpand=True))
     size = Gtk.SpinButton.new_with_range(6, 48, 1)
@@ -102,12 +128,15 @@ def build(window, studio):
         def paint(index, text):
             return f'<span foreground="{ansi[index]}">{text}</span>'
         choice = prompts[prompt.get_selected()]
-        user = paint(2, 'alex@studio') + ' ' if choice in ('starship', 'classic') else ''
-        branch = ' ' + paint(5, 'git:main') + '\n' if choice == 'starship' else ' '
-        symbol = '❯' if choice in ('starship', 'compact') else ('%' if shell.get_selected() else '$')
-        line = user + paint(4, '~/Projects') + branch + paint(2, symbol)
-        sample = (line + ' ls\n' + paint(6, 'documents/') + '    ' + paint(3, 'README.md') +
-                  '\n' + line + f' <span foreground="{cursor}">▌</span>')
+        if choice in themes.TITUS:
+            sample = titus_preview(choice, bg, cursor, any('Nerd Font' in name for name in available))
+        else:
+            user = paint(2, 'alex@studio') + ' ' if choice in ('starship', 'classic') else ''
+            branch = ' ' + paint(5, 'git:main') + '\n' if choice == 'starship' else ' '
+            symbol = '❯' if choice in ('starship', 'compact') else ('%' if shell.get_selected() else '$')
+            line = user + paint(4, '~/Projects') + branch + paint(2, symbol)
+            sample = (line + ' ls\n' + paint(6, 'documents/') + '    ' + paint(3, 'README.md') +
+                      '\n' + line + f' <span foreground="{cursor}">▌</span>')
         if size.get_sensitive():
             chosen = font_keys[font.get_selected()]
             family = GLib.markup_escape_text(assets.FAMILIES.get(chosen, chosen))
@@ -123,6 +152,13 @@ def build(window, studio):
                 color = Gdk.RGBA()
                 color.parse(value)
                 button.set_rgba(color)
+        update()
+
+    def select_prompt(*_):
+        if prompts[prompt.get_selected()] in themes.TITUS:
+            palette.set_selected(palettes.index('gnome-dark'))
+            font.set_selected(font_keys.index('droid-regular'))
+            size.set_value(10)
         update()
 
     def apply(_button):
@@ -158,7 +194,7 @@ def build(window, studio):
         if key == 'microsoft-core':
             info.set_label('Debian/Ubuntu only. Installs Core Fonts for the Web system-wide. '
                            'Review the Microsoft licence and administrator prompt in the terminal.')
-        elif key == 'bundled' or key in assets.BUNDLED:
+        elif key == 'bundled' or key in assets.LOCAL_FILES:
             info.set_label('Uses RTD’s local Nerd Fonts archive. Existing families are reused. '
                            'Only missing fonts are installed for your account.')
         else:
@@ -166,6 +202,7 @@ def build(window, studio):
                            'Installed fonts remain available after Undo.')
 
     def refresh_fonts(selected=None):
+        nonlocal available
         try:
             available = assets.installed_fonts(mono=True)
         except (OSError, StudioError):
@@ -177,7 +214,7 @@ def build(window, studio):
         font.set_selected(keys.index(selected) if selected in keys else 0)
         choices = ['All 10 bundled Nerd Font families']
         for k, family in assets.FAMILIES.items():
-            source = 'Bundled' if k in assets.BUNDLED else 'Online'
+            source = 'Bundled' if k in assets.LOCAL_FILES else 'Online'
             choices.append(f'{family}  ·  {"Installed" if family in available else source}')
         choices.append('Microsoft Core Fonts  ·  System package')
         old = picker.get_selected()
@@ -202,7 +239,8 @@ def build(window, studio):
     install.connect('clicked', install_selected)
     picker.connect('notify::selected', explain)
     palette.connect('notify::selected', load_palette)
-    for selector in (target, shell, prompt, font):
+    prompt.connect('notify::selected', select_prompt)
+    for selector in (target, shell, font):
         selector.connect('notify::selected', update)
     for button in buttons:
         button.connect('color-set', update)

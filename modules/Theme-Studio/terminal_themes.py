@@ -20,10 +20,13 @@ PALETTES = {
     'moss': '12211d d6edd3 b8e887 172e27 f88776 95d986 e4bb68 82bcce c6a6e2 65cbac c4dfd6 638577 ffa999 caf09e f6d088 a9d5e0 e1c4f6 8aebc8 f2fff3',
     'violet': '201833 ece2ff f694db 271e40 f87493 86d9a8 eac27c 96adff c596fa 70d5ec dfd5f3 80719b fba7bd b7f3c3 f6d79e bacaff e2b2ff aaf4f5 fdf8ff',
     'paper': 'faf7ed 353c48 0758a8 303844 aa2736 246838 945316 1456a8 814792 146467 d6d3cc 616a73 c23543 267d51 a16817 256cc0 a25291 19787c ffffff',
+    'gnome-dark': '1c1c1f ffffff ffffff 241f31 c01c28 2ec27e f5c211 1e78e4 9841bb 0ab9dc c0bfbc 5e5c64 ed333b 57e389 f8e45c 51a1ff c061cb 4fd2fd f6f5f4',
     'classic': '000000 c0c0c0 ffffff 000000 800000 008000 808000 000080 800080 008080 c0c0c0 808080 ff0000 00ff00 ffff00 0000ff ff00ff 00ffff ffffff',
 }
 PALETTES = {key: ['#' + c for c in value.split()] for key, value in PALETTES.items()}
+TITUS = {'titus-rounded': ('', ''), 'titus-sharp': ('', '')}
 PROMPTS = {'keep': 'Keep current', 'starship': 'Starship · Developer', 'compact': 'Starship · Compact',
+           'titus-rounded': 'Starship · Titus Rounded', 'titus-sharp': 'Starship · Titus Sharp',
            'classic': 'Classic user@host', 'minimal': 'Minimal path', 'remove': 'Remove Studio prompt'}
 TARGETS = {'ptyxis': 'Ptyxis', 'gnome-terminal': 'GNOME Terminal', 'tilix': 'Tilix',
            'portable': 'Other terminal · shell colors (OSC)'}
@@ -102,6 +105,8 @@ def profile_changes(studio, target, colors, font, size):
         bg, fg, cursor, *ansi = colors
         if is_ptyxis:
             body = f'Background={bg}\nForeground={fg}\nCursor={cursor}\n'
+            if colors == PALETTES['gnome-dark']:
+                body += 'TitlebarBackground=#2e2e32\nTitlebarForeground=#ffffff\n'
             body += ''.join(f'Color{i}={color}\n' for i, color in enumerate(ansi))
             contents = f'[Palette]\nName=@NAME@\nUseSystemAccent=false\n\n[Light]\n{body}\n[Dark]\n{body}'
             path = asset(studio, studio.data / 'org.gnome.Ptyxis/palettes', '.palette', contents)
@@ -123,8 +128,14 @@ def profile_changes(studio, target, colors, font, size):
     return changes
 
 
-def starship_config(compact):
-    fmt = '$directory$character' if compact else '$username$hostname$directory$git_branch$git_status$cmd_duration$line_break$character'
+def starship_config(prompt):
+    if prompt in TITUS:
+        # Keep the bundled Chris Titus-inspired config intact, including
+        # conditional runtime, Git, Docker and time modules.
+        source = (Path(__file__).parent / 'titus.toml').read_text(encoding='utf-8')
+        left, right = TITUS[prompt]
+        return source.replace('', left).replace('', right)
+    fmt = '$directory$character' if prompt == 'compact' else '$username$hostname$directory$git_branch$git_status$cmd_duration$line_break$character'
     return f'''format = "{fmt}"
 add_newline = false
 [username]
@@ -149,9 +160,9 @@ error_symbol = "[❯](bold red)"
 def prompt_code(studio, shell, prompt):
     if prompt == 'remove':
         return None
-    if prompt in ('starship', 'compact'):
+    if prompt in ('starship', 'compact') or prompt in TITUS:
         executable = assets.starship(studio)
-        config = asset(studio, studio.assets / 'terminal', '.toml', starship_config(prompt == 'compact'))
+        config = asset(studio, studio.assets / 'terminal', '.toml', starship_config(prompt))
         run([executable, 'init', shell])
         run([executable, 'prompt'], cwd=studio.home, env={**os.environ, 'TERM': 'xterm-256color', 'STARSHIP_CONFIG': str(config)})
         test = ('declare -F starship_precmd >/dev/null' if shell == 'bash'
@@ -295,6 +306,11 @@ def apply(studio, target='auto', shell=None, palette=None, prompt='keep', font=N
     if prompt != 'keep' or (target == 'portable' and colors):
         requirements.require(shell)
         session.settings.block(shell, 'prompt' if prompt != 'keep' else 'colors')
+    if target == 'portable' and prompt in TITUS:
+        # OSC cannot select a font. Offer the bundled face on fresh desktops
+        # so the user can choose it in the emulator after applying the prompt.
+        if not any('Nerd Font' in name for name in assets.installed_fonts()):
+            assets.install_font(studio, 'droid-regular')
     if font:
         if font in assets.FAMILIES:
             assets.install_font(studio, font)
@@ -318,4 +334,7 @@ def apply(studio, target='auto', shell=None, palette=None, prompt='keep', font=N
         if schema in SHELLS and value:
             changes[index] = (schema, key, f'if [[ $- == *i* ]]; then\n{value}\nfi\n')
     session.transaction(changes)
-    return 'Terminal theme applied. Open a new terminal window to load the changes.'
+    message = 'Terminal theme applied. Open a new terminal window to load the changes.'
+    if prompt in TITUS and not font:
+        message += ' Use a Nerd Font for the separators. For the matching look, select DroidSansM Nerd Font 10.'
+    return message

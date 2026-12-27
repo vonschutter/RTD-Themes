@@ -42,9 +42,11 @@ Use **Themes** and **Icons** to install individual families, **Customize** to mi
 
 ## Terminal themes
 
-[![Terminal tab showing the Starship Developer preview, editable ANSI colors and bundled font installer](modules/Theme-Studio/Media_files/terminal.png)](modules/Theme-Studio/README.md#terminal)
+[![Terminal tab showing the Starship Titus Rounded preview, editable ANSI colors and bundled font installer](modules/Theme-Studio/Media_files/terminal.png)](modules/Theme-Studio/README.md#terminal)
 
-Choose a [terminal palette, prompt and font](modules/Theme-Studio/README.md#terminal) independently. Studio supports Ptyxis, GNOME Terminal and Tilix, with portable shell colors for other compatible terminals. Install one or all ten bundled Nerd Font Mono families, or choose online Nerd Fonts or Microsoft fonts.
+For a segmented prompt, choose [Starship · Titus Rounded or Titus Sharp](GALLERY.md#titus-prompts). Both show your current directory and time, plus Git status and language versions when relevant. Studio selects GNOME Dark and DroidSansM Nerd Font at 10 pt to match the preview.
+
+You can also choose a [terminal palette, prompt and font](modules/Theme-Studio/README.md#terminal) independently. Studio supports Ptyxis, GNOME Terminal and Tilix, with portable shell colors for other compatible terminals. Install one or all ten bundled Nerd Font Mono families, or choose online Nerd Fonts or Microsoft fonts.
 
 > **Two different terminal commands:** `rtd-theme-studio --terminal` opens Studio’s text menu. The top-level `./plus-themes.sh --terminal` is a legacy **system-wide** Nerd Fonts and Starship installer that changes Bash startup files. Use the Studio tab for per-user changes.
 

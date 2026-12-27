@@ -69,18 +69,30 @@ All 16 GTK and 17 icon families have [local, checksum-verified source archives](
 
 ## Terminal
 
-[Compare the six palette previews](../../GALLERY.md#terminal-palettes) · [Install fonts](#fonts)
+[Compare terminal previews](../../GALLERY.md#titus-prompts) · [Install fonts](#fonts)
 
-![Terminal tab with Violet colors, the Starship Developer prompt and JetBrainsMono Nerd Font Mono](Media_files/terminal.png)
+![Terminal tab with GNOME Dark, Starship · Titus Rounded and DroidSansM Nerd Font](Media_files/terminal.png)
 
 1. Select the terminal. **Ptyxis**, **GNOME Terminal** and **Tilix** use their default profile. Ptyxis shares the font across profiles. For other terminals, choose **Other terminal · shell colors (OSC)**. The emulator must support OSC 4/10/11/12; set its font in the emulator itself.
-2. Choose **Midnight**, **Copper**, **Moss**, **Violet**, **Paper** or **Classic**. Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
-3. Select **Bash** or **Zsh**. Choose **Starship · Developer** for user, host, directory and Git status, or **Starship · Compact** for a shorter prompt. **Classic user@host** and **Minimal path** do not need Starship.
+2. Choose **Midnight**, **Copper**, **Moss**, **Violet**, **Paper**, **GNOME Dark** or **Classic**. Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
+3. Select **Bash** or **Zsh**. Choose [**Titus Rounded** or **Titus Sharp**](#titus-prompts) for colored segments, **Starship · Developer** for user, host, directory and Git status, or **Starship · Compact** for a shorter prompt. **Classic user@host** and **Minimal path** do not need Starship.
 4. Pick a font and size, or leave any component you don’t want to change on **Keep current**. Click **Apply terminal theme**. Open a new terminal window to load the changes.
 
 The prompt applies to new interactive sessions of the selected shell, even in other terminals. Studio uses marked sections in `.bashrc` or `.zshrc` and its own Starship configuration. It does not replace your existing Starship configuration or write through linked startup files. Switching from portable colors to a native palette removes Studio’s portable color section for that shell.
 
 **Remove Studio prompt** removes the managed prompt when you apply. **Undo terminal change** restores the previous terminal settings or recovers an interrupted terminal update. It preserves edits outside the marked sections and does not consume your desktop Undo. Installed fonts, Starship and generated palettes remain available.
+
+### Titus prompts
+
+In **Terminal → Prompt**, choose **Starship · Titus Rounded** or **Starship · Titus Sharp**. Both preselect **GNOME Dark** and **DroidSansM Nerd Font** at **10 pt**. You can change these before clicking **Apply terminal theme**. With portable shell colors, Studio offers the bundled font if it finds no Nerd Font. Select the font in your terminal’s preferences.
+
+Rounded uses RTD’s Chris Titus-inspired Starship configuration. Sharp changes only the two end caps. Both show your username, shortened path and local 24-hour time. Enter a Git repository to see the branch and status. Supported projects can also show language versions and Docker context. [Compare the two previews](../../GALLERY.md#titus-prompts).
+
+To apply the same combination from the command line, use this command or substitute `titus-sharp`:
+
+```bash
+rtd-theme-studio apply-terminal --target ptyxis --shell bash --palette gnome-dark --prompt titus-rounded --font droid-regular --size 10
+```
 
 ### Fonts
 
@@ -88,7 +100,7 @@ Use **Install fonts → Install…** to add fonts without changing your terminal
 
 | Source | Choices |
 | --- | --- |
-| [Local Nerd Fonts archive](../../font/oem-nerd-fonts-selection.7z) | FiraCode, Hack, JetBrainsMono, SauceCodePro, DroidSansM, LiterationMono, NotoMono, NotoSansM, OpenDyslexicM and UbuntuMono. Choose one Mono family or all ten (about 222 MiB installed). |
+| [Local Nerd Fonts archive](../../font/oem-nerd-fonts-selection.7z) | FiraCode, Hack, JetBrainsMono, SauceCodePro, DroidSansM, LiterationMono, NotoMono, NotoSansM, OpenDyslexicM and UbuntuMono. Choose one Mono family or all ten (about 222 MiB installed). The regular DroidSansM Nerd Font face for the Titus prompts is available separately from the same archive. |
 | [Online, per user](terminal_fonts.json) | Microsoft Cascadia Code and Cascadia Mono, plus MesloLGS, CaskaydiaCove and Iosevka Nerd Font Mono. Studio verifies the downloads, keeps license files and checks that Fontconfig sees the family. |
 | Microsoft Core Fonts, system-wide | Optional Debian/Ubuntu package including Courier New, Arial and Times New Roman. Requires contrib or multiverse, Internet access and sudo. Review any license prompt yourself in the terminal. |
 

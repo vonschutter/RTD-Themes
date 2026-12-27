@@ -15,6 +15,7 @@ RTD Theme Studio is an independent implementation. The references below describe
 ## Terminal sources
 
 - [Starship integration](https://starship.rs/guide/) and [release binaries](https://github.com/starship/starship/releases/tag/v1.28.1). Starship reads Studio's own configuration via `STARSHIP_CONFIG`.
+- [Titus Rounded](titus.toml) matches the [RTD Bash bundle](../../bash/starship-bash-theme.7z). Titus Sharp substitutes pointed end caps. GNOME Dark uses the dark colors of the GNOME palette shipped with Ptyxis.
 - [Ptyxis palettes](https://gitlab.gnome.org/chergert/ptyxis/-/blob/main/README.md), GNOME Terminal and Tilix profile settings are written for the current desktop user only.
 - [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/patched-fonts) and [Microsoft Cascadia](https://github.com/microsoft/cascadia-code) via [Google Fonts](https://github.com/google/fonts/tree/main/ofl/cascadiacode). See the [pinned file catalog](terminal_fonts.json) for URLs and hashes. The optional [Microsoft Core Fonts installer](https://packages.debian.org/testing/fonts/ttf-mscorefonts-installer) is a distribution package, not part of RTD's font bundle.
 
@@ -37,7 +38,7 @@ RTD Theme Studio is an independent implementation. The references below describe
 | Theme/icon catalog | 16 GTK and 17 icon families with immutable source commits in [catalog.json](catalog.json) |
 | OS Look | Six light and dark presets with GNOME Shell layouts, window controls and reversible dock or panel settings |
 | Plus! | 18 separate wallpaper and accent palettes, matching folder and desktop icons, and available cursors |
-| Terminal | Six editable palettes, native profile or portable shell colors, Starship and built-in prompts, independent Undo |
+| Terminal | Seven editable palettes, native profile or portable shell colors, Starship and built-in prompts, independent Undo |
 | Fonts | Ten local Nerd Font Mono families, checked online downloads and optional distribution-managed Microsoft Core Fonts |
 | Build profiles | Family-specific options and installed variants detected from disk |
 | Light/dark, colors, compact, solid, scaling | Installed variants plus allowlisted upstream build profiles; WhiteSur high-definition assets and scalable icon families |
