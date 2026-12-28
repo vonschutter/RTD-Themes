@@ -155,9 +155,22 @@ A saved look records the appearance components, local wallpaper path, mode, acce
 | Studio stopped during a desktop change | **Recover interrupted change** before applying anything else. Keep the state directory until recovery succeeds. |
 | You want a clean starting point | **Reset to distribution defaults** or **Reset to Ubuntu defaults (Yaru)**. The Ubuntu option needs installed Yaru GTK and icon themes. |
 | You want to remove a downloaded family | Switch away from it first, then **Remove selected managed family**. Studio refuses to remove active or unmanaged themes. |
+| The top bar loses its style after unlocking | [Check the saved theme and enable optional recovery](#shell-theme-after-unlock). |
 | You started from a checkout | **Add Theme Studio to app grid** creates a personal launcher. Keep the checkout in place so the launcher still works. |
 
 For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop and terminal Undo leave installed assets in place.
+
+### Shell theme after unlock
+
+GNOME uses its own style while locked. If the desktop panel stays black after unlocking, run `rtd-theme-studio shell-status` **in the affected desktop session**, before reapplying a look. This is a read-only check.
+
+- **`selected`** is the saved Shell theme, separate from the application theme. An empty string means GNOME default. If a custom name has no **`expected_stylesheet`**, select an installed variant in **Customize → GNOME Shell**.
+- **`shadowed_stylesheets`** lists other files with the same theme name. User Themes searches `~/.themes` before the user and system data directories. Two installed copies of the extension do not mean both run: check **`loaded_extension`**, **`active`** and **`extension_error`**.
+- **`recent_theme_loads`**, when available, shows recent loading messages from GNOME Shell. The expected file is a lookup result, not a measurement of the displayed panel.
+
+If the selection and file are correct, reapply just the Shell theme, for example `rtd-theme-studio apply --shell Orchis-Dark`. If it keeps reverting, choose **Library & Recovery → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
+
+The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks once, 1.5 seconds after returning to the desktop. It reloads a mismatched stylesheet only when User Themes is active and its current selection points to a file. It does not store a second theme, change the lock screen or run a background service. Disable it in GNOME Extensions or use **Undo last appearance change** immediately after enabling it.
 
 ## Requirements and troubleshooting
 
@@ -165,7 +178,6 @@ For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop 
 - **Missing prerequisites:** Review the named packages and select **Install and continue** to resume the same selection. Only system package installation needs administrator authorization. If you cancel, you can retry the selection later.
 - **Source builds:** Bubblewrap needs unprivileged namespaces. GTK source themes may need Sass, Murrine or GNOME extra themes. WhiteSur also needs `glib-compile-resources` and `xmllint`. On Fedora/RHEL the resource compiler comes from `glib2-devel`.
 - **Shell and layout:** Studio checks compatible installed extensions first. GNOME can prompt to install and activate missing extensions during the session. If the running Shell has not discovered a staged installation or is still using an older loaded version, sign out and back in once. Check GNOME Extensions for any remaining errors.
-- **The top bar loses its style after unlock:** GNOME normally uses its own style while locked. If the desktop panel stays black after unlocking, open **Customize → GNOME Shell**, select the same theme again and click **Apply selected elements**. Leave the other controls on **Keep current**. This reloads the stylesheet and puts User Themes last in the enabled list for subsequent unlocks. For example, run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant.
 - **Colors and borders:** Native accents require GNOME 47+. Older systems can still use Plus! highlights in compatible GTK 4 apps. Flatpaks, Snaps and apps with their own decorations may look different. Studio does not broaden sandbox permissions.
 - **Archive mismatch:** Restore the matching archive or repair the RTD installation. Studio rejects a bad checksum rather than running unverified content.
 

@@ -373,6 +373,7 @@ def create_application(studio):
             self.perform(lambda: studio.apply(**values))
 
         def manage(self):
+            from gnome_extensions import enable_recovery
             box = self.page('manage', 'Library & Recovery')
             self.summary = Gtk.Label(xalign=0, wrap=True)
             box.append(self.summary)
@@ -395,6 +396,7 @@ def create_application(studio):
             box.append(row)
             self.button(box, 'Undo last appearance change', lambda: studio.recover(True))
             self.button(box, 'Recover interrupted change', studio.recover)
+            self.button(box, 'Enable Shell theme recovery after unlock…', lambda: enable_recovery(studio))
             self.button(box, 'Reset to Ubuntu defaults (Yaru)', lambda: studio.reset(True))
             self.button(box, 'Reset to distribution defaults', studio.reset)
             self.button(box, 'Add Theme Studio to app grid', studio.add_launcher)

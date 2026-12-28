@@ -1022,6 +1022,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog='rtd-theme-studio', description=__doc__)
     parser.add_argument('--terminal', action='store_true', help='Open the interactive terminal interface')
     sub = parser.add_subparsers(dest='command')
+    sub.add_parser('shell-status', help='Check the selected GNOME Shell stylesheet and User Themes copies')
+    sub.add_parser('enable-shell-recovery', help='Enable the optional per-user Shell theme check after unlock')
     listing = sub.add_parser('list', help='List catalog, looks, installed components, or managed families')
     listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed', 'terminal', 'fonts'])
     listing.add_argument('--search', default='')
@@ -1060,6 +1062,14 @@ def main(argv=None):
         if os.geteuid() == 0:
             raise StudioError('Run Theme Studio as your logged-in desktop user, without sudo.')
         studio = Studio()
+        if args.command == 'shell-status':
+            from gnome_extensions import shell_status
+            print(json.dumps(shell_status(studio, include_log=True), indent=2))
+            return 0
+        if args.command == 'enable-shell-recovery':
+            from gnome_extensions import enable_recovery
+            print(enable_recovery(studio))
+            return 0
         if args.command == 'list':
             data = {'catalog': catalog, 'os': presets.os_looks, 'plus': presets.plus_themes,
                     'looks': lambda: looks() + [{'id': k, **v} for k, v in read_json(studio.assets / 'looks.json', {}).items()],

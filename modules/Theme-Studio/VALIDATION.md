@@ -31,7 +31,7 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-On 2026-12-27 the commands above passed: **70 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-28 the commands above passed: **74 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |
@@ -76,6 +76,7 @@ The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Way
 - All 33 source families installed with the default build profile in disposable homes with Python network downloads blocked. The automated digest test alone does not build every family or profile.
 - GNOME Shell switched between the six OS looks without a logout using installed extensions. Native remote installation and cancellation were tested with simulated D-Bus responses. Updated extensions can still require a new session.
 - In a private GNOME Shell 50.1 session, a test extension reset the stylesheet when returning from `unlock-dialog` to user mode. With User Themes last, the Orchis-Dark panel returned to a height of 38 logical pixels and a 3-pixel margin. Reapplying the same name also restored a deliberately cleared stylesheet. This tests Shell mode changes, not authentication.
+- A separate test cleared the stylesheet **after** extensions finished loading. With [optional recovery](README.md#shell-theme-after-unlock) enabled, the panel returned from 32 pixels with no margin to 38 pixels with a 3-pixel margin. Normal unlock, immediate relock and explicitly choosing GNOME default did not trigger a recovery.
 - The Classic sample measured 24 logical pixels for a single-line header in GTK 3 and GTK 4. Subtitles, extra controls, application styling and accessibility settings can change this.
 - Running Ptyxis and Tilix windows reported the selected background, foreground and ANSI green. GNOME Terminal writes were tested with the distribution schema in an isolated settings store. Bash, Zsh and the bundled Starship executable were exercised.
 - The Titus screenshots show interactive Bash in VTE with a disposable home and Git repository. The shell loaded Studio’s startup block. Both captures use the same Node.js project, first with an untracked file and then with that file staged.

@@ -1,6 +1,7 @@
 """Exercise missing, stale and packaged Shell dependencies without a live Shell."""
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -51,6 +52,72 @@ class ExtensionTests(unittest.TestCase):
         (path / 'extension.js').touch()
         with patch.object(ext, 'fetch', side_effect=AssertionError):
             self.assertEqual(ext.ensure(self.data, [ext.USER_THEMES]), {ext.USER_THEMES: path})
+
+    def recovery_studio(self):
+        studio = Mock(home=self.data / 'home', data=self.data)
+        studio.settings.setting.return_value.get_string.return_value = 'Orchis-Dark'
+        css = self.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
+        css.parent.mkdir(parents=True)
+        css.touch()
+        return studio, css
+
+    def test_shell_status_distinguishes_theme_and_extension_copies(self):
+        studio, css = self.recovery_studio()
+        priority = studio.home / '.themes/Orchis-Dark/gnome-shell/gnome-shell.css'
+        priority.parent.mkdir(parents=True)
+        priority.touch()
+        for root in (self.user, self.system):
+            (root / ext.USER_THEMES).mkdir(parents=True)
+            (root / ext.USER_THEMES / 'extension.js').touch()
+        session = Mock()
+        session.call.side_effect = [{'state': 1, 'path': str(self.user / ext.USER_THEMES)}, {}]
+        with patch.object(ext, 'live_shell', return_value=session), \
+                patch.dict(os.environ, XDG_DATA_DIRS=str(self.system)):
+            report = ext.shell_status(studio)
+        self.assertEqual(report['expected_stylesheet'], str(priority))
+        self.assertEqual(report['shadowed_stylesheets'], [str(css)])
+        self.assertEqual(len(report['user_themes_copies']), 2)
+        self.assertEqual(report['loaded_extension'], str(self.user / ext.USER_THEMES))
+        self.assertTrue(report['active'])
+        studio.transaction.assert_not_called()
+
+    def test_recovery_requires_a_stylesheet_and_consent(self):
+        studio, css = self.recovery_studio()
+        with patch.object(ext.requirements, 'confirm', return_value=False) as confirm, \
+                patch.dict(os.environ, XDG_DATA_DIRS=str(self.system)):
+            with self.assertRaises(ext.requirements.Cancelled):
+                ext.enable_recovery(studio)
+            css.unlink()
+            with self.assertRaisesRegex(ValueError, 'Select an installed'):
+                ext.enable_recovery(studio)
+            confirm.assert_called_once()
+        self.assertFalse((self.user / ext.RECOVERY).exists())
+        studio.transaction.assert_not_called()
+
+    def test_recovery_is_user_only_and_has_no_theme_setting(self):
+        studio, _ = self.recovery_studio()
+        studio.settings.has.side_effect = lambda schema, key: key == 'name'
+        studio.settings.get.return_value = "['other']"
+        with patch.object(ext, 'ensure') as ensure, patch.object(ext, 'status', return_value=''):
+            ext.enable_recovery(studio)
+        ensure.assert_called_once_with(self.data, [ext.USER_THEMES])
+        target = self.user / ext.RECOVERY
+        metadata = json.loads((target / 'metadata.json').read_text())
+        self.assertEqual(metadata['session-modes'], ['user'])
+        self.assertNotIn('settings-schema', metadata)
+        self.assertTrue((target / 'extension.js').is_file())
+        studio.transaction.assert_called_once_with([
+            (ext.SHELL, 'enabled-extensions', repr(['other', ext.RECOVERY, ext.USER_THEMES]))])
+
+    def test_recovery_preserves_an_existing_different_extension(self):
+        studio, _ = self.recovery_studio()
+        script = self.user / ext.RECOVERY / 'extension.js'
+        script.parent.mkdir(parents=True)
+        script.write_text('personal changes')
+        with self.assertRaisesRegex(ValueError, 'Will not overwrite'):
+            ext.enable_recovery(studio)
+        self.assertEqual(script.read_text(), 'personal changes')
+        studio.transaction.assert_not_called()
 
     @unittest.skipUnless(shutil.which('gnome-extensions'), 'requires GNOME extension CLI')
     def test_matching_download_upgrades_stale_user_copy_with_backup(self):

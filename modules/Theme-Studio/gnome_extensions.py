@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -13,6 +14,7 @@ import theme_requirements as requirements
 
 SHELL = 'org.gnome.shell'
 USER_THEMES = 'user-theme@gnome-shell-extensions.gcampax.github.com'
+RECOVERY = 'shell-recovery@rtd-themes'
 PANEL = 'dash-to-panel@jderose9.github.com'
 DOCK = 'dash-to-dock@micxgx.gmail.com'
 UBUNTU_DOCK = 'ubuntu-dock@ubuntu.com'
@@ -24,6 +26,87 @@ SITE = 'https://extensions.gnome.org'
 def roots(data):
     return [base / 'gnome-shell/extensions' for base in
             (data, Path('/usr/local/share'), Path('/usr/share'))]
+
+
+def shell_stylesheets(home, data, name):
+    """Follow User Themes' search order, including lower-priority copies."""
+    if not name or '/' in name or name in ('.', '..'):
+        return []
+    system = [Path(p) for p in (os.getenv('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':')
+              if Path(p).is_absolute()]
+    directories = [home / '.themes', data / 'themes', *(p / 'themes' for p in system)]
+    candidates = [p / name / 'gnome-shell/gnome-shell.css' for p in directories]
+    candidates.extend(p / 'gnome-shell/theme' / (name + '.css') for p in system)
+    return [p for p in dict.fromkeys(candidates) if p.is_file()]
+
+
+def shell_status(studio, *, include_log=False):
+    """Report configuration and Shell's extension state without enabling anything."""
+    from studio import SHELL as schema
+    settings = studio.settings
+    name = settings.setting(schema).get_string('name') if settings.has(schema, 'name') else None
+    styles = shell_stylesheets(studio.home, studio.data, name)
+    session = live_shell(studio.data)
+    info = session.call('GetExtensionInfo', USER_THEMES) if session else {}
+    recovery = session.call('GetExtensionInfo', RECOVERY) if session else {}
+    copies = [str(root / USER_THEMES) for root in roots(studio.data)
+              if (root / USER_THEMES / 'extension.js').is_file()]
+    report = {
+        'selected': name,
+        'expected_stylesheet': str(styles[0]) if styles else None,
+        'shadowed_stylesheets': [str(p) for p in styles[1:]],
+        'user_themes_copies': copies,
+        'loaded_extension': info.get('path'),
+        'active': info.get('state') == 1 if session else None,
+        'extension_error': info.get('error') or None,
+        'unlock_recovery_active': recovery.get('state') == 1 if session else None,
+    }
+    if include_log and session and shutil.which('journalctl'):
+        try:
+            log = subprocess.run(
+                ['journalctl', '--user', '-b', '_COMM=gnome-shell', '-o', 'cat', '--no-pager', '-n', '5',
+                 '--grep=^(loading (user|default) theme|RTD: restored the User Themes stylesheet)'],
+                capture_output=True, text=True, errors='replace', timeout=4)
+            if not log.returncode:
+                report['recent_theme_loads'] = log.stdout.splitlines()
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # The journal is optional, not an installation prerequisite.
+    return report
+
+
+def enable_recovery(studio):
+    """Explicit, per-account opt-in. Reuse normal extension activation and Undo."""
+    bundle = Path(__file__).parent / 'unlock-recovery'
+    metadata = json.loads((bundle / 'metadata.json').read_text())
+    version = shell_version()
+    if not compatible(metadata, RECOVERY, version):
+        raise ValueError(f'Unlock recovery does not support GNOME {version}.')
+    report = shell_status(studio)
+    if not report['expected_stylesheet']:
+        raise ValueError('Select an installed GNOME Shell theme in Customize before enabling recovery.')
+    target = roots(studio.data)[0] / RECOVERY
+    studio.safe(target)
+    if target.is_symlink() or (target.exists() and any(
+            not (target / file).is_file() or (target / file).is_symlink()
+            or (target / file).read_bytes() != (bundle / file).read_bytes()
+            for file in ('extension.js', 'metadata.json'))):
+        raise ValueError(f'Will not overwrite a different extension at {target}. Move it aside and retry.')
+    if report['unlock_recovery_active'] and report['active']:
+        return 'Shell theme recovery is already active.'
+    if not requirements.confirm('Install and enable RTD Shell Theme Recovery for your account? '
+                                'This enables User Themes and checks its stylesheet once after unlocking. '
+                                'GNOME may require one sign-out to discover the extension.'):
+        raise requirements.Cancelled('Unlock recovery cancelled. No settings changed.')
+    ensure(studio.data, [USER_THEMES])
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            staged = Path(tmp) / RECOVERY
+            shutil.copytree(bundle, staged)
+            staged.rename(target)
+    requested = [USER_THEMES, RECOVERY]
+    studio.transaction(activation(studio.settings, requested))
+    return 'Shell theme recovery enabled.' + status(requested)
 
 
 def shell_version():

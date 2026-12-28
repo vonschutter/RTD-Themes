@@ -1,0 +1,8 @@
+{
+  "uuid": "shell-recovery@rtd-themes",
+  "name": "RTD Shell Theme Recovery",
+  "description": "Check the User Themes stylesheet once after unlocking. No lock-screen styling or saved theme of its own.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "session-modes": ["user"],
+  "version": 1
+}
