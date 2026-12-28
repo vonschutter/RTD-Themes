@@ -28,7 +28,7 @@ PROVIDERS = {
     'gnome-extensions': ('gnome-shell', 'gnome-shell', 'gnome-shell'),
     'gnome-shell': ('gnome-shell', 'gnome-shell', 'gnome-shell'),
     'glib-compile-schemas': ('libglib2.0-bin', 'glib2', 'glib2-tools'),
-    'glib-compile-resources': ('libglib2.0-dev-bin', 'glib2-devel', 'glib2-tools'),
+    'glib-compile-resources': ('libglib2.0-dev-bin', 'glib2-devel', 'glib2-devel'),
     'bwrap': ('bubblewrap', 'bubblewrap', 'bubblewrap'),
     'xmllint': ('libxml2-utils', 'libxml2', 'libxml2-tools'),
     'sassc': ('sassc', 'sassc', 'sassc'),

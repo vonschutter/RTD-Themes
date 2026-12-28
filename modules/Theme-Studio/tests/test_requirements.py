@@ -70,6 +70,14 @@ class ReaderTests(unittest.TestCase):
 
 
 class RequirementsTests(unittest.TestCase):
+    def test_suse_resource_and_schema_compilers_have_different_providers(self):
+        self.assertEqual(deps.PROVIDERS["glib-compile-resources"][2], "glib2-devel")
+        self.assertEqual(deps.PROVIDERS["glib-compile-schemas"][2], "glib2-tools")
+        launcher = Path(deps.__file__).with_name("rtd-theme-studio").read_text()
+        suse = launcher.split("suse)", 1)[1].split(";;", 1)[0].split()
+        self.assertIn("glib2-devel", suse)
+        self.assertIn("glib2-tools", suse)
+
     def test_only_package_manager_is_elevated_then_rechecked(self):
         for manager, package in (("apt-get", "libarchive-tools"), ("dnf", "bsdtar"), ("zypper", "bsdtar")):
             with self.subTest(manager=manager), \

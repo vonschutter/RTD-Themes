@@ -55,7 +55,7 @@ theme_studio::packages() {
 			;;
 		suse)
 			printf '%s\n' python3 python3-gobject-Gdk typelib-1_0-Gtk-4_0 \
-				typelib-1_0-Adw-1 bubblewrap sassc glib2-tools libxml2-tools gtk2-engine-murrine \
+				typelib-1_0-Adw-1 bubblewrap sassc glib2-tools glib2-devel libxml2-tools gtk2-engine-murrine \
 				gnome-shell-extension-user-theme
 			;;
 		*) return 1 ;;
