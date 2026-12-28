@@ -254,11 +254,10 @@ class Settings:
         self.load_shell_schema()
 
     def load_shell_schema(self):
-        from gnome_extensions import DOCK, PANEL, USER_THEMES, roots
+        from gnome_extensions import SCHEMAS, roots
         data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
         self.source = self.Gio.SettingsSchemaSource.get_default()
-        for uuid, schema in ((USER_THEMES, SHELL), (DOCK, 'org.gnome.shell.extensions.dash-to-dock'),
-                             (PANEL, 'org.gnome.shell.extensions.dash-to-panel')):
+        for uuid, (schema, _) in SCHEMAS.items():
             self.cache.pop(schema, None)
             for root in roots(data):
                 extension = root / uuid
@@ -266,7 +265,12 @@ class Settings:
                     continue
                 schemas = extension / 'schemas'
                 if (schemas / 'gschemas.compiled').is_file():
-                    self.source = self.Gio.SettingsSchemaSource.new_from_directory(str(schemas), self.source, False)
+                    try:
+                        self.source = self.Gio.SettingsSchemaSource.new_from_directory(str(schemas), self.source, False)
+                    except self.GLib.Error:
+                        # Do not let one damaged extension stop Studio opening.
+                        # Repair it on selection, before any appearance writes.
+                        pass
                 break
 
     def setting(self, schema):
@@ -625,7 +629,8 @@ class Studio:
         return baseline
 
     def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None, compact=None,
-                    complete=False, layout=None, controllers=()):
+                    complete=False, layout=None, controllers=(), required_extensions=(),
+                    success='Appearance applied. Restart open applications to pick up the new styles.'):
         from desktop import ensure_overview, transition
         with self.lock():
             pending = self.state / 'pending.json'
@@ -683,6 +688,11 @@ class Studio:
                     if schema == 'org.gnome.shell':
                         from gnome_extensions import settle
                         settle(key)
+                if required_extensions:
+                    from gnome_extensions import status
+                    pending_activation = status(required_extensions)
+                    if pending_activation:
+                        success = 'Settings saved.' + pending_activation
                 if complete or layout:
                     atomic_json(self.layout_file(), next_layout)
                 if complete and isinstance(self.settings, Settings):
@@ -696,7 +706,7 @@ class Studio:
                 raise StudioError(f'Change failed and was rolled back: {error}') from error
             atomic_json(self.state / 'last.json', {'snapshot': folder.name})
             pending.unlink()
-        return 'Appearance applied. Restart open applications to pick up the new styles.'
+        return success
 
     def gtk4_baseline(self):
         # Reuse an existing backup so that switching looks never saves a
@@ -787,12 +797,13 @@ class Studio:
                 reset_gtk4 = css.is_file() and not css.is_symlink() and '/* RTD ' in css.read_text()
                 notice = ' No GTK4 CSS supplied; modern apps use their default styling.'
         controllers = []
+        requested = []
         if layout or shell:
             import gnome_extensions as extensions
             if layout and layout not in extensions.LAYOUTS:
                 raise StudioError('Layout must be panel or dock.')
-            requested = [extensions.USER_THEMES] if shell else []
             if shell:
+                requested.append(extensions.USER_THEMES)
                 controllers = extensions.theme_conflicts(self.settings)
                 if controllers:
                     names = ', '.join(extensions.THEME_CONTROLLERS[u] for u in controllers)
@@ -805,14 +816,7 @@ class Studio:
             if layout:
                 requested.append(extensions.LAYOUTS[layout])
             self.safe(self.data / 'gnome-shell/extensions')
-            extensions.ensure(self.data, requested)
-            if isinstance(self.settings, Settings):
-                self.settings.load_shell_schema()
-                # A packaged extension can have matching metadata but lack
-                # both its local schema and a usable global schema.
-                if shell and not self.settings.has(SHELL, 'name'):
-                    extensions.install(self.data, extensions.USER_THEMES, extensions.shell_version())
-                    self.settings.load_shell_schema()
+            extensions.prepare(self, requested)
             if desktop_style:
                 changes += extensions.desktop_settings(self.settings, desktop_style, mode, inventory['icons'][icons])
             changes += extensions.activation(self.settings, requested, controllers=controllers)
@@ -827,9 +831,7 @@ class Studio:
         from gtk4_styles import COMPACT
         message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, highlight=highlight,
                                    compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout,
-                                   controllers=controllers)
-        if layout or shell:
-            notice += extensions.status(requested)
+                                   controllers=controllers, required_extensions=requested)
         return message + notice
 
     def apply_look(self, look_id):

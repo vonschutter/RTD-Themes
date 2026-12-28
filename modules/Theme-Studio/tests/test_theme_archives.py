@@ -73,11 +73,25 @@ class ArchiveTests(unittest.TestCase):
             self.library.prepare({"shell": "Windows-95"})
             message = self.library.engine.apply(shell="Windows-95")
         self.assertIn("Log out", message)
+        self.assertIn("activation pending", message)
+        self.assertNotIn("Appearance applied", message)
         ensure.assert_called_once_with(self.library.engine.data, [extensions.USER_THEMES])
         self.assertEqual(self.settings.values["name"], "'Windows-95'")
         self.assertNotIn(extensions.USER_THEMES, self.settings.values["disabled-extensions"])
         self.assertIn(extensions.UBUNTU_DOCK, self.settings.values["enabled-extensions"])
         self.assertNotIn("gtk-theme", self.settings.values)
+
+    def test_denied_panel_activation_rolls_back_before_committing_layout(self):
+        before = self.settings.values.copy()
+        engine = self.library.engine
+        with patch.object(extensions, "ensure"), \
+                patch.object(extensions, "status", side_effect=theme_archives.StudioError("activation denied")):
+            with self.assertRaisesRegex(theme_archives.StudioError, "rolled back: activation denied"):
+                engine.apply(layout="panel")
+        self.assertEqual(self.settings.values, before)
+        self.assertEqual(engine.prior_layout(), {})
+        self.assertFalse((engine.state / "pending.json").exists())
+        self.assertFalse((engine.state / "last.json").exists())
 
     def test_gtk4_changes_are_reversible_and_only_touch_styles(self):
         engine = self.library.engine

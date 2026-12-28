@@ -12,6 +12,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gnome_extensions as ext
+from studio import Settings, StudioError
 
 
 class ExtensionTests(unittest.TestCase):
@@ -107,7 +108,8 @@ class ExtensionTests(unittest.TestCase):
         self.assertNotIn('settings-schema', metadata)
         self.assertTrue((target / 'extension.js').is_file())
         studio.transaction.assert_called_once_with([
-            (ext.SHELL, 'enabled-extensions', repr(['other', ext.RECOVERY, ext.USER_THEMES]))])
+            (ext.SHELL, 'enabled-extensions', repr(['other', ext.RECOVERY, ext.USER_THEMES]))],
+            required_extensions=[ext.USER_THEMES, ext.RECOVERY], success='Shell theme recovery enabled.')
 
     def test_recovery_preserves_an_existing_different_extension(self):
         studio, _ = self.recovery_studio()
@@ -157,6 +159,40 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(ext.ensure(self.data, [ext.DOCK]), {ext.DOCK: path})
             session.install.assert_called_once_with(ext.DOCK)
 
+    def test_native_download_failure_retries_the_requested_bundle(self):
+        session = Mock()
+        session.settings.props.settings_schema.has_key.return_value = False
+        session.call.return_value = {}
+        session.install.side_effect = ValueError('Native installer unavailable')
+        with patch.object(ext, 'live_shell', return_value=session), \
+                patch.object(ext, 'install', return_value=self.user / ext.PANEL) as install:
+            self.assertEqual(ext.ensure(self.data, [ext.PANEL]), {ext.PANEL: self.user / ext.PANEL})
+        install.assert_called_once_with(self.data, ext.PANEL, '50')
+
+    def test_layout_schema_is_repaired_and_checked_again(self):
+        studio = Mock(data=self.data, settings=Mock(spec=Settings))
+        studio.settings.has.side_effect = [True, False, True]
+        with patch.object(ext, 'ensure'), patch.object(ext, 'install') as install:
+            ext.prepare(studio, [ext.USER_THEMES, ext.DOCK])
+        install.assert_called_once_with(self.data, ext.DOCK, '50')
+        self.assertEqual(studio.settings.load_shell_schema.call_count, 2)
+        self.assertEqual(studio.settings.has.call_args, call(*ext.SCHEMAS[ext.DOCK]))
+
+    @unittest.skipUnless(shutil.which('glib-compile-schemas'), 'requires GLib schema compiler')
+    def test_corrupt_user_schema_is_recompiled_without_downloading(self):
+        path = self.user / ext.USER_THEMES
+        schemas = path / 'schemas'
+        schemas.mkdir(parents=True)
+        (path / 'metadata.json').write_text(self.metadata(ext.USER_THEMES))
+        (path / 'extension.js').touch()
+        (schemas / 'gschemas.compiled').write_bytes(b'broken')
+        (schemas / 'theme.gschema.xml').write_text(
+            '<schemalist><schema id="org.gnome.shell.extensions.user-theme" path="/test/">'
+            '<key name="name" type="s"><default>""</default></key></schema></schemalist>')
+        with patch.object(ext, 'fetch', side_effect=AssertionError):
+            self.assertEqual(ext.ensure(self.data, [ext.USER_THEMES]), {ext.USER_THEMES: path})
+        self.assertTrue(ext.usable_cache(schemas, ext.USER_THEMES))
+
     def test_native_install_restores_activation_before_undo_snapshot(self):
         session = object.__new__(ext.ShellSession)
         state = {'enabled-extensions': ['other'], 'disabled-extensions': [ext.PANEL]}
@@ -194,6 +230,34 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(ext.status([ext.DOCK]), '')
         self.assertEqual(session.call.call_args_list, [call('GetExtensionInfo', ext.DOCK),
                          call('EnableExtension', ext.DOCK), call('GetExtensionInfo', ext.DOCK)])
+
+    def test_enabled_but_inactive_is_retried_without_touching_active_extensions(self):
+        session = Mock()
+        session.call.side_effect = [{'state': 1}, {'state': 2, 'enabled': True}, True,
+                                    {'state': 1}, {'state': 1}]
+        with patch.object(ext, 'live_shell', return_value=session), patch.object(ext.time, 'sleep'):
+            self.assertEqual(ext.status([ext.USER_THEMES, ext.DOCK]), '')
+        enables = [c for c in session.call.call_args_list if c.args[0] == 'EnableExtension']
+        self.assertEqual(enables, [call('EnableExtension', ext.DOCK)])
+
+    def test_failed_activation_is_not_reported_as_pending(self):
+        session = Mock()
+        with patch.object(ext, 'live_shell', return_value=session), patch.object(ext, 'command', side_effect=AssertionError):
+            session.call.side_effect = [{'state': 6}, False]
+            with self.assertRaisesRegex(StudioError, 'refused'):
+                ext.status([ext.PANEL])
+            session.call.side_effect = [{'state': 3, 'error': 'bad stylesheet'}]
+            with self.assertRaisesRegex(StudioError, 'bad stylesheet'):
+                ext.status([ext.PANEL])
+            session.call.side_effect = [{}]
+            self.assertIn('activation pending', ext.status([ext.PANEL]))
+
+    def test_cli_fallback_enables_only_inactive_registered_dependencies(self):
+        responses = [ext.USER_THEMES, ext.USER_THEMES + '\n' + ext.DOCK, '', ext.USER_THEMES + '\n' + ext.DOCK]
+        with patch.object(ext, 'desktop_session', return_value=True), \
+                patch.object(ext, 'command', side_effect=responses) as cli:
+            self.assertEqual(ext.status([ext.USER_THEMES, ext.DOCK]), '')
+        self.assertEqual(cli.call_args_list[2], call('gnome-extensions', 'enable', ext.DOCK))
 
     def test_theme_controller_must_finish_disabling(self):
         session = Mock()

@@ -31,7 +31,7 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-On 2026-12-28 the commands above passed: **78 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-28 the commands above passed: **85 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |
@@ -74,7 +74,7 @@ The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Way
 ### What was verified separately
 
 - All 33 source families installed with the default build profile in disposable homes with Python network downloads blocked. The automated digest test alone does not build every family or profile.
-- GNOME Shell switched between the six OS looks without a logout using installed extensions. Native remote installation and cancellation were tested with simulated D-Bus responses. Updated extensions can still require a new session.
+- GNOME Shell switched between the six OS looks without a logout using installed extensions. With freshly downloaded per-user extensions and the global extension switch initially off, a private GNOME Shell 50 session activated User Themes and the correct layout for dock → panel → dock. Undo restored the panel. Native remote installation, cancellation, fallback and activation rejection were tested with simulated D-Bus responses. Updated extensions can still require a new session.
 - In a private GNOME Shell 50.1 session, a test extension reset the stylesheet when returning from `unlock-dialog` to user mode. With User Themes last, the Orchis-Dark panel returned to a height of 38 logical pixels and a 3-pixel margin. Reapplying the same name also restored a deliberately cleared stylesheet. This tests Shell mode changes, not authentication.
 - A separate test cleared the stylesheet **after** extensions finished loading. With [optional recovery](README.md#shell-theme-after-unlock) enabled, the panel returned from 32 pixels with no margin to 38 pixels with a 3-pixel margin. Normal unlock, immediate relock and explicitly choosing GNOME default did not trigger a recovery.
 - A Debian GNOME 48.7 session had **Accent user theme** and **User Style** enabled together. In an isolated GNOME 50.1 session with the same extension code (test-only version declaration for Accent user theme), returning from lock mode replaced Orchis-Dark with the missing `Fluent-round-teal-Dark`. After **Disable and apply**, the Orchis panel survived three more mode changes without the recovery extension. Undo re-enabled both controllers.

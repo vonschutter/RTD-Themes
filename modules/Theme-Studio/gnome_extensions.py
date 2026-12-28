@@ -24,6 +24,11 @@ DOCK = 'dash-to-dock@micxgx.gmail.com'
 UBUNTU_DOCK = 'ubuntu-dock@ubuntu.com'
 LAYOUTS = {'panel': PANEL, 'dock': DOCK}
 IDS = {USER_THEMES: 19, DOCK: 307, PANEL: 1160}
+SCHEMAS = {
+    USER_THEMES: ('org.gnome.shell.extensions.user-theme', 'name'),
+    DOCK: ('org.gnome.shell.extensions.dash-to-dock', 'dock-position'),
+    PANEL: ('org.gnome.shell.extensions.dash-to-panel', 'panel-position'),
+}
 SITE = 'https://extensions.gnome.org'
 
 
@@ -105,7 +110,7 @@ def enable_recovery(studio):
                                 'This enables User Themes and checks its stylesheet once after unlocking. '
                                 'GNOME may require one sign-out to discover the extension.'):
         raise requirements.Cancelled('Unlock recovery cancelled. No settings changed.')
-    ensure(studio.data, [USER_THEMES])
+    prepare(studio, [USER_THEMES])
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
@@ -113,8 +118,8 @@ def enable_recovery(studio):
             shutil.copytree(bundle, staged)
             staged.rename(target)
     requested = [USER_THEMES, RECOVERY]
-    studio.transaction(activation(studio.settings, requested))
-    return 'Shell theme recovery enabled.' + status(requested)
+    return studio.transaction(activation(studio.settings, requested), required_extensions=requested,
+                              success='Shell theme recovery enabled.')
 
 
 def shell_version():
@@ -141,6 +146,17 @@ def compatible(metadata, uuid, version):
             and isinstance(metadata.get('shell-version'), list) and version in metadata['shell-version'])
 
 
+def usable_cache(schemas, uuid):
+    if not (schemas / 'gschemas.compiled').is_file():
+        return False
+    from gi.repository import Gio, GLib
+    try:
+        source = Gio.SettingsSchemaSource.new_from_directory(str(schemas), None, False)
+    except GLib.Error:
+        return False
+    return uuid not in SCHEMAS or source.lookup(SCHEMAS[uuid][0], False) is not None
+
+
 def installed(data, uuid, version):
     for index, root in enumerate(roots(data)):
         path = root / uuid
@@ -153,13 +169,17 @@ def installed(data, uuid, version):
         if not compatible(metadata, uuid, version) or not (path / 'extension.js').is_file():
             return None
         schemas = path / 'schemas'
-        if schemas.is_dir() and not (schemas / 'gschemas.compiled').is_file():
+        if schemas.is_dir() and not usable_cache(schemas, uuid):
             if index or path.is_symlink() or schemas.is_symlink():
                 return None
             if any(schemas.glob('*.gschema.xml')):
                 command('glib-compile-schemas', str(schemas))
-            else:
+                if not usable_cache(schemas, uuid):
+                    return None
+            elif not any(schemas.iterdir()):
                 schemas.rmdir()  # An empty directory hides distro-wide schemas.
+            else:
+                return None
         return path
 
 
@@ -267,20 +287,26 @@ class ShellSession:
                     if uuid in original:
                         restored.insert(original.index(uuid), uuid)
                     if not self.settings.set_strv(key, restored):
-                        raise ValueError(f'Could not restore {key} after installing {uuid}.')
+                        from studio import StudioError
+                        raise StudioError(f'Could not restore {key} after installing {uuid}.')
             Gio.Settings.sync()
 
 
-def live_shell(data=None):
-    """Do not contact the real desktop from an isolated home/settings backend."""
+def desktop_session(data=None):
+    """Keep both D-Bus and command-line activation out of isolated profiles."""
     import pwd
     if (os.getenv('GSETTINGS_BACKEND', 'dconf') != 'dconf'
             or Path.home() != Path(pwd.getpwuid(os.getuid()).pw_dir)
             or not os.getenv('DBUS_SESSION_BUS_ADDRESS')):
+        return False
+    from gi.repository import GLib
+    return data is None or data == Path(GLib.get_user_data_dir())
+
+
+def live_shell(data=None):
+    if not desktop_session(data):
         return None
     from gi.repository import Gio, GLib
-    if data is not None and data != Path(GLib.get_user_data_dir()):
-        return None
     if not Gio.SettingsSchemaSource.get_default().lookup(SHELL, True):
         return None
     try:
@@ -314,14 +340,15 @@ def resolve(data, uuid, version, session):
         if not local.exists() and not local.is_symlink() and not session.call('GetExtensionInfo', uuid):
             try:
                 session.install(uuid)
-            except ValueError as error:
+            except ValueError:
                 if path:
                     return path  # Installed system copy is usable at the next login.
-                raise ValueError(f'{error}. Check the network and retry the selection.') from error
+                # The native downloader can be unavailable even when HTTPS
+                # works. Ask before staging a verified per-user copy below.
+                # Cancelled is deliberately not caught here.
             path = installed(data, uuid, version)
-            if not path:
-                raise ValueError('Shell reported success, but the compatible files could not be verified.')
-            return path
+            if path:
+                return path
     return install(data, uuid, version)
 
 
@@ -337,6 +364,23 @@ def ensure(data, requested):
         except (ValueError, OSError, zipfile.BadZipFile) as error:
             raise ValueError(f'Cannot install {uuid} for GNOME {version}: {error}') from error
     return paths
+
+
+def prepare(studio, requested):
+    """Resolve the selected extensions and verify their configuration is usable."""
+    from studio import Settings
+    ensure(studio.data, requested)
+    if not isinstance(studio.settings, Settings):
+        return
+    studio.settings.load_shell_schema()
+    for uuid in requested:
+        schema, key = SCHEMAS[uuid]
+        if not studio.settings.has(schema, key):
+            # A package can ship extension.js but omit the settings schema.
+            install(studio.data, uuid, shell_version())
+            studio.settings.load_shell_schema()
+            if not studio.settings.has(schema, key):
+                raise ValueError(f'{uuid} still lacks {schema} / {key}. Check the extension package and retry.')
 
 
 def theme_conflicts(settings):
@@ -424,32 +468,70 @@ def settle(key):
             time.sleep(.05)
 
 
+def _activate_live(session, requested):
+    """Ask once per inactive extension and verify the asynchronous result."""
+    from studio import StudioError
+    attempted = set()
+    for _ in range(20):
+        states = {uuid: session.call('GetExtensionInfo', uuid) for uuid in requested}
+        if all(info.get('state') == 1 for info in states.values()):
+            return []
+        for uuid, info in states.items():
+            state = info.get('state')
+            if state == 3:
+                detail = info.get('error') or 'Check the extension in GNOME Extensions.'
+                raise StudioError(f'GNOME could not start {uuid}: {detail}')
+            # An enabled extension can be inactive. Do not retry while Shell
+            # is activating/deactivating it, or if it needs a fresh session.
+            if state in (2, 6) and uuid not in attempted:
+                if not session.call('EnableExtension', uuid):
+                    raise StudioError(f'GNOME refused to enable {uuid}. Check GNOME Extensions and retry.')
+                attempted.add(uuid)
+        if all(not info or info.get('state') in (1, 4) for info in states.values()):
+            break
+        time.sleep(.15)
+    for uuid, info in states.items():
+        if info.get('state') in (2, 6) and info.get('enabled') is False:
+            raise StudioError(f'{uuid} stayed disabled. Check GNOME Extensions and retry.')
+    return [uuid for uuid, info in states.items() if info.get('state') != 1]
+
+
+def _activate_cli(requested):
+    """Older Shells may not expose the extension service on the session bus."""
+    if not desktop_session():
+        return requested
+    try:
+        active = command('gnome-extensions', 'list', '--active').splitlines()
+        missing = [uuid for uuid in requested if uuid not in active]
+        if not missing:
+            return []
+        known = command('gnome-extensions', 'list').splitlines()
+    except ValueError:
+        return requested  # No running Shell: GSettings will be read at login.
+    for uuid in missing:
+        if uuid in known:
+            command('gnome-extensions', 'enable', uuid)
+    for _ in range(10):
+        active = command('gnome-extensions', 'list', '--active').splitlines()
+        if all(uuid in active or uuid not in known for uuid in missing):
+            break
+        time.sleep(.15)
+    return [uuid for uuid in missing if uuid not in active]
+
+
 def status(requested):
     session = live_shell()
     if session:
         try:
-            for uuid in requested:
-                info = session.call('GetExtensionInfo', uuid)
-                if info and not info.get('enabled') and info.get('state') != 1:
-                    session.call('EnableExtension', uuid)
-            for _ in range(10):
-                states = {uuid: session.call('GetExtensionInfo', uuid) for uuid in requested}
-                if all(info.get('state') == 1 for info in states.values()):
-                    return ''
-                time.sleep(.15)
-            errors = [f'{uuid}: {info["error"]}' for uuid, info in states.items() if info.get('error')]
-            if errors:
-                return ' GNOME reported extension errors: ' + '; '.join(errors)
-        except ValueError:
-            pass  # Older Shell versions may only support the CLI.
-    try:
-        active = command('gnome-extensions', 'list', '--active').splitlines()
-    except (ValueError, requirements.Cancelled):
-        active = []
-    pending = [uuid for uuid in requested if uuid not in active]
+            pending = _activate_live(session, requested)
+        except ValueError:  # D-Bus unavailable; explicit activation failures propagate.
+            pending = _activate_cli(requested)
+    else:
+        pending = _activate_cli(requested)
     if pending:
-        return (' Installed and enabled but not yet active: ' + ', '.join(pending)
-                + '. Log out and back in once. If still inactive, check GNOME Extensions for errors.')
+        return (' Extension activation pending: ' + ', '.join(pending)
+                + '. Unlock the desktop if locked. Log out and back in once if newly installed. '
+                'If still inactive, check GNOME Extensions for errors.')
     return ''
 
 

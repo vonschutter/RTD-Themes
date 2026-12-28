@@ -35,7 +35,15 @@ The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent o
 | Windows 10 | B00merang Windows 10 and We10X | Controls on the right and a bottom taskbar with grouped windows. |
 | Mac | WhiteSur GTK and icons | Controls on the left, a centered bottom dock and Mojave wallpaper. |
 
-Select **Apply OS Look** on a light or dark card. Studio uses **User Themes** for GNOME Shell, **Dash to Panel** for the Windows taskbar and **Dash to Dock** for Mac. It switches off competing docks, not unrelated extensions. [Compare all six applied desktops](../../doc/GALLERY.md#os-look).
+Select **Apply OS Look** on a light or dark card. Studio checks the extensions for your selection every time you apply it. [Compare all six applied desktops](../../doc/GALLERY.md#os-look).
+
+| Selection | Required GNOME extensions |
+| --- | --- |
+| Windows 95 Classic or Windows 10 | User Themes and Dash to Panel |
+| Mac | User Themes and Dash to Dock |
+| A custom GNOME Shell theme without a layout change | User Themes only |
+
+Studio reuses compatible extensions, repairs missing or damaged user settings schemas when possible, and requests approval to install missing extensions. It enables the required extensions and verifies activation. Switching layouts turns off the competing dock or panel, not unrelated extensions. **Plus!**, wallpaper-only and terminal changes do not require a Shell extension.
 
 ### Plus! palettes
 
@@ -180,7 +188,7 @@ The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks onc
 - **Runtime:** GNOME on Linux, Python 3.10+ and PyGObject with Gio/GLib. The graphical interface also needs GTK 4, Libadwaita and a display. Run in your desktop session without sudo.
 - **Missing prerequisites:** Review the named packages and select **Install and continue** to resume the same selection. Only system package installation needs administrator authorization. If you cancel, you can retry the selection later.
 - **Source builds:** Bubblewrap needs unprivileged namespaces. GTK source themes may need Sass, Murrine or GNOME extra themes. WhiteSur also needs `glib-compile-resources` and `xmllint`. On Fedora/RHEL the resource compiler comes from `glib2-devel`.
-- **Shell and layout:** Studio checks compatible installed extensions first. GNOME can prompt to install and activate missing extensions during the session. If the running Shell has not discovered a staged installation or is still using an older loaded version, sign out and back in once. Check GNOME Extensions for any remaining errors.
+- **Shell and layout:** If GNOME’s live installer is unavailable, Studio can download a compatible per-user copy and continue with the same selection. **Extension activation pending** means the settings are saved but Studio could not verify activation. Unlock the desktop or, for a newly installed or updated extension, sign out and back in once. If GNOME rejects activation or reports an extension error, Studio rolls back the appearance change. Check GNOME Extensions for the named extension before retrying.
 - **Colors and borders:** Native accents require GNOME 47+. Older systems can still use Plus! highlights in compatible GTK 4 apps. Flatpaks, Snaps and apps with their own decorations may look different. Studio does not broaden sandbox permissions.
 - **Archive mismatch:** Restore the matching archive or repair the RTD installation. Studio rejects a bad checksum rather than running unverified content.
 
