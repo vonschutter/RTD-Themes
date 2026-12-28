@@ -165,10 +165,13 @@ For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop 
 GNOME uses its own style while locked. If the desktop panel stays black after unlocking, run `rtd-theme-studio shell-status` **in the affected desktop session**, before reapplying a look. This is a read-only check.
 
 - **`selected`** is the saved Shell theme, separate from the application theme. An empty string means GNOME default. If a custom name has no **`expected_stylesheet`**, select an installed variant in **Customize → GNOME Shell**.
+- **`conflicting_extensions`** lists enabled extensions known to override User Themes. **Accent user theme** can rewrite the saved name based on the accent and light/dark mode. **User Style** loads its own stylesheet and can restore the default panel even when the saved name is correct.
 - **`shadowed_stylesheets`** lists other files with the same theme name. User Themes searches `~/.themes` before the user and system data directories. Two installed copies of the extension do not mean both run: check **`loaded_extension`**, **`active`** and **`extension_error`**.
 - **`recent_theme_loads`**, when available, shows recent loading messages from GNOME Shell. The expected file is a lookup result, not a measurement of the displayed panel.
 
-If the selection and file are correct, reapply just the Shell theme, for example `rtd-theme-studio apply --shell Orchis-Dark`. If it keeps reverting, choose **Library & Recovery → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
+If Studio reports a conflict, select the desired **GNOME Shell** theme in **Customize** and click **Apply selected elements**, or run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant. Choose **Disable and apply** to turn off just the listed extensions before applying the theme. They stay installed. **Undo last appearance change** restores their previous state. Cancel to leave the choice with those extensions instead.
+
+If the selection and file are correct, there are no conflicts and the panel still reverts, choose **Library & Recovery → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
 
 The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks once, 1.5 seconds after returning to the desktop. It reloads a mismatched stylesheet only when User Themes is active and its current selection points to a file. It does not store a second theme, change the lock screen or run a background service. Disable it in GNOME Extensions or use **Undo last appearance change** immediately after enabling it.
 

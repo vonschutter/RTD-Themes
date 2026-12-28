@@ -625,7 +625,7 @@ class Studio:
         return baseline
 
     def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None, compact=None,
-                    complete=False, layout=None):
+                    complete=False, layout=None, controllers=()):
         from desktop import ensure_overview, transition
         with self.lock():
             pending = self.state / 'pending.json'
@@ -665,7 +665,14 @@ class Studio:
                     highlight_css(target / 'gtk.css', highlight)
                 if reset_gtk4:
                     self.clear_gtk4()
+                if controllers:
+                    # Preserve snapshot order for Undo. The extension list must
+                    # take effect before the final Shell stylesheet selection.
+                    changes = sorted(changes, key=lambda change: change[:2] == (SHELL, 'name'))
                 for schema, key, value in changes:
+                    if controllers and schema == SHELL and key == 'name':
+                        from gnome_extensions import wait_for_controllers
+                        wait_for_controllers(controllers)
                     # The saved name may still be correct after Shell lost its
                     # stylesheet. An identical write emits no changed::name.
                     # Refresh inside the existing snapshot/rollback boundary.
@@ -779,11 +786,22 @@ class Studio:
                 css = self.config / 'gtk-4.0/gtk.css'
                 reset_gtk4 = css.is_file() and not css.is_symlink() and '/* RTD ' in css.read_text()
                 notice = ' No GTK4 CSS supplied; modern apps use their default styling.'
+        controllers = []
         if layout or shell:
             import gnome_extensions as extensions
             if layout and layout not in extensions.LAYOUTS:
                 raise StudioError('Layout must be panel or dock.')
             requested = [extensions.USER_THEMES] if shell else []
+            if shell:
+                controllers = extensions.theme_conflicts(self.settings)
+                if controllers:
+                    names = ', '.join(extensions.THEME_CONTROLLERS[u] for u in controllers)
+                    if not requirements.confirm(
+                            f'{names} can replace your Shell theme on unlock. Disable these extensions '
+                            'and apply your selection? They stay installed. Undo restores the previous settings.',
+                            title='Conflicting Shell themes', action='Disable and apply'):
+                        raise requirements.Cancelled('Shell theme change cancelled. Extensions left unchanged.')
+                    notice += f' Disabled conflicting extensions: {names}.'
             if layout:
                 requested.append(extensions.LAYOUTS[layout])
             self.safe(self.data / 'gnome-shell/extensions')
@@ -797,7 +815,7 @@ class Studio:
                     self.settings.load_shell_schema()
             if desktop_style:
                 changes += extensions.desktop_settings(self.settings, desktop_style, mode, inventory['icons'][icons])
-            changes += extensions.activation(self.settings, requested)
+            changes += extensions.activation(self.settings, requested, controllers=controllers)
         if not changes and not gtk4_path:
             raise StudioError('No appearance changes selected.')
         if icons:
@@ -808,7 +826,8 @@ class Studio:
             highlight = None
         from gtk4_styles import COMPACT
         message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, highlight=highlight,
-                                   compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout)
+                                   compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout,
+                                   controllers=controllers)
         if layout or shell:
             notice += extensions.status(requested)
         return message + notice

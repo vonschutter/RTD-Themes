@@ -14,6 +14,10 @@ import theme_requirements as requirements
 
 SHELL = 'org.gnome.shell'
 USER_THEMES = 'user-theme@gnome-shell-extensions.gcampax.github.com'
+THEME_CONTROLLERS = {
+    'accent-user-theme@brgvos': 'Accent user theme',
+    'signalshell@github.com.howbea': 'User Style',
+}
 RECOVERY = 'shell-recovery@rtd-themes'
 PANEL = 'dash-to-panel@jderose9.github.com'
 DOCK = 'dash-to-dock@micxgx.gmail.com'
@@ -59,6 +63,7 @@ def shell_status(studio, *, include_log=False):
         'loaded_extension': info.get('path'),
         'active': info.get('state') == 1 if session else None,
         'extension_error': info.get('error') or None,
+        'conflicting_extensions': {uuid: THEME_CONTROLLERS[uuid] for uuid in theme_conflicts(settings)},
         'unlock_recovery_active': recovery.get('state') == 1 if session else None,
     }
     if include_log and session and shutil.which('journalctl'):
@@ -82,6 +87,9 @@ def enable_recovery(studio):
     if not compatible(metadata, RECOVERY, version):
         raise ValueError(f'Unlock recovery does not support GNOME {version}.')
     report = shell_status(studio)
+    if report['conflicting_extensions']:
+        raise ValueError('Another extension controls the Shell theme. Reapply your theme in Customize '
+                         'and resolve the conflict before enabling recovery.')
     if not report['expected_stylesheet']:
         raise ValueError('Select an installed GNOME Shell theme in Customize before enabling recovery.')
     target = roots(studio.data)[0] / RECOVERY
@@ -331,7 +339,36 @@ def ensure(data, requested):
     return paths
 
 
-def activation(settings, requested, previous=None):
+def theme_conflicts(settings):
+    """Only these known controllers overwrite the Shell theme on activation."""
+    from gi.repository import GLib
+
+    def entries(key):
+        if not settings.has(SHELL, key):
+            return []
+        return GLib.Variant.parse(None, settings.get(SHELL, key), None, None).unpack()
+
+    enabled = set(entries('enabled-extensions')) - set(entries('disabled-extensions'))
+    return [uuid for uuid in THEME_CONTROLLERS if uuid in enabled]
+
+
+def wait_for_controllers(controllers):
+    # Accent user theme writes Adwaita during disable(). Wait for that write
+    # before committing the chosen name, including when a dock is also changed.
+    session = live_shell()
+    if not session:
+        return
+    for _ in range(50):
+        pending = [uuid for uuid in controllers
+                   if session.call('GetExtensionInfo', uuid).get('state') in (1, 7, 8)]
+        if not pending:
+            return
+        time.sleep(.1)
+    raise ValueError('GNOME did not finish disabling: ' +
+                     ', '.join(THEME_CONTROLLERS[uuid] for uuid in pending))
+
+
+def activation(settings, requested, previous=None, *, controllers=()):
     """Return ordinary appearance changes, so undo also restores the layout."""
     from gi.repository import GLib
 
@@ -351,7 +388,7 @@ def activation(settings, requested, previous=None):
         if session:
             info = session.call('GetExtensionInfo', UBUNTU_DOCK)
             ubuntu_dock = info.get('enabled', False) or info.get('state') == 1
-    enabled = [item for item in enabled if item not in conflict]
+    enabled = [item for item in enabled if item not in conflict and item not in controllers]
     if settings.has(SHELL, 'disabled-extensions'):
         old_disabled = current('disabled-extensions')
         disabled = [item for item in old_disabled if item not in requested]

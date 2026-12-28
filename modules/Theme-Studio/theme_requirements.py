@@ -45,18 +45,18 @@ def system_tool(name):
     return shutil.which(name, path=SYSTEM_PATH)
 
 
-def confirm(message):
+def confirm(message, *, title='Install theme requirements?', action='Install and continue'):
     if hasattr(dialog, 'confirm'):
-        return dialog.confirm(message)
+        return dialog.confirm(message, title=title, action=action)
     if sys.stdin.isatty():
         print(message, file=sys.stderr)
-        return input('Install and continue? [y/N] ').strip().lower() in ('y', 'yes')
+        return input(f'{action}? [y/N] ').strip().lower() in ('y', 'yes')
     if os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY'):
         for name, args in (
-            ('zenity', ['--question', '--title=RTD Themes', '--ok-label=Install and continue',
+            ('zenity', ['--question', '--title=' + title, '--ok-label=' + action,
                         '--cancel-label=Cancel', '--text=' + message]),
-            ('kdialog', ['--title', 'RTD Themes', '--yesno', message]),
-            ('yad', ['--title=RTD Themes', '--button=Cancel:1', '--button=Install and continue:0',
+            ('kdialog', ['--title', title, '--yesno', message]),
+            ('yad', ['--title=' + title, '--button=Cancel:1', '--button=' + action + ':0',
                      '--text=' + message]),
         ):
             tool = system_tool(name)
@@ -71,14 +71,14 @@ def confirm(message):
             pass
         else:
             if Gtk.init_check()[0]:
-                question = Gtk.MessageDialog(text='Install theme requirements?', message_type=Gtk.MessageType.QUESTION)
+                question = Gtk.MessageDialog(text=title, message_type=Gtk.MessageType.QUESTION)
                 question.format_secondary_text(message)
-                question.add_buttons('Cancel', Gtk.ResponseType.CANCEL, 'Install and continue', Gtk.ResponseType.OK)
+                question.add_buttons('Cancel', Gtk.ResponseType.CANCEL, action, Gtk.ResponseType.OK)
                 try:
                     return question.run() == Gtk.ResponseType.OK
                 finally:
                     question.destroy()
-    raise ValueError(message + ' Open RTD Theme Studio in a desktop session or terminal to approve installation.')
+    raise ValueError(message + ' Open RTD Theme Studio in a desktop session or terminal to confirm.')
 
 
 def require(*commands):

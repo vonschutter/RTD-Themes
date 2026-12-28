@@ -162,6 +162,55 @@ class Presets(unittest.TestCase):
         self.assertEqual(self.settings.get(ext.SHELL, 'enabled-extensions'), repr(original))
         self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
 
+    def test_shell_controllers_stop_before_the_theme_write_and_undo_restores_both(self):
+        css = self.studio.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
+        css.parent.mkdir(parents=True)
+        css.touch()
+        enabled = (ext.SHELL, 'enabled-extensions')
+        self.settings.values[enabled] = repr(['other', *ext.THEME_CONTROLLERS, ext.DOCK, ext.USER_THEMES])
+        self.settings.values[SHELL, 'name'] = "'Fluent-round-teal-Dark'"
+        before = self.settings.values.copy()
+
+        def finish_disable(controllers):
+            self.assertEqual(controllers, list(ext.THEME_CONTROLLERS))
+            self.assertEqual(self.settings.values[enabled], repr(['other', ext.DOCK, ext.USER_THEMES]))
+            # Accent user theme resets the setting in its disable callback.
+            self.settings.set(SHELL, 'name', "'Adwaita'")
+
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''), \
+                patch.object(ext.requirements, 'confirm', return_value=True) as confirm, \
+                patch.object(ext, 'wait_for_controllers', side_effect=finish_disable) as wait:
+            self.studio.apply(shell='Orchis-Dark')
+            wait.assert_called_once()
+            confirm.assert_called_once()
+            for name in ext.THEME_CONTROLLERS.values():
+                self.assertIn(name, confirm.call_args.args[0])
+            self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
+            self.studio.recover(True)
+        self.assertEqual(self.settings.values, before)
+
+    def test_declining_controller_change_preserves_theme_and_extensions(self):
+        css = self.studio.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
+        css.parent.mkdir(parents=True)
+        css.touch()
+        self.settings.values[ext.SHELL, 'enabled-extensions'] = repr(list(ext.THEME_CONTROLLERS))
+        before = self.settings.values.copy()
+        with patch.object(ext.requirements, 'confirm', return_value=False), \
+                patch.object(ext, 'ensure', side_effect=AssertionError):
+            with self.assertRaises(ext.requirements.Cancelled):
+                self.studio.apply(shell='Orchis-Dark')
+        self.assertEqual(self.settings.values, before)
+        self.assertFalse((self.studio.state / 'last.json').exists())
+
+    def test_layout_only_preserves_other_theme_controllers(self):
+        self.settings.values[ext.SHELL, 'enabled-extensions'] = repr(list(ext.THEME_CONTROLLERS))
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''), \
+                patch.object(ext.requirements, 'confirm', side_effect=AssertionError):
+            self.studio.apply(layout='panel')
+        self.assertEqual(ext.theme_conflicts(self.settings), list(ext.THEME_CONTROLLERS))
+        self.settings.values[ext.SHELL, 'disabled-extensions'] = repr(list(ext.THEME_CONTROLLERS))
+        self.assertEqual(ext.theme_conflicts(self.settings), [])
+
     def test_failed_shell_refresh_restores_the_original_name(self):
         self.settings.values[SHELL, 'name'] = "'Orchis-Dark'"
         write = self.settings.set

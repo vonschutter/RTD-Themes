@@ -55,6 +55,7 @@ class ExtensionTests(unittest.TestCase):
 
     def recovery_studio(self):
         studio = Mock(home=self.data / 'home', data=self.data)
+        studio.settings.has.side_effect = lambda schema, key: key == 'name'
         studio.settings.setting.return_value.get_string.return_value = 'Orchis-Dark'
         css = self.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
         css.parent.mkdir(parents=True)
@@ -96,7 +97,6 @@ class ExtensionTests(unittest.TestCase):
 
     def test_recovery_is_user_only_and_has_no_theme_setting(self):
         studio, _ = self.recovery_studio()
-        studio.settings.has.side_effect = lambda schema, key: key == 'name'
         studio.settings.get.return_value = "['other']"
         with patch.object(ext, 'ensure') as ensure, patch.object(ext, 'status', return_value=''):
             ext.enable_recovery(studio)
@@ -194,6 +194,18 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(ext.status([ext.DOCK]), '')
         self.assertEqual(session.call.call_args_list, [call('GetExtensionInfo', ext.DOCK),
                          call('EnableExtension', ext.DOCK), call('GetExtensionInfo', ext.DOCK)])
+
+    def test_theme_controller_must_finish_disabling(self):
+        session = Mock()
+        controller = next(iter(ext.THEME_CONTROLLERS))
+        session.call.side_effect = [{'state': 1}, {'state': 8}, {'state': 2}]
+        with patch.object(ext, 'live_shell', return_value=session), patch.object(ext.time, 'sleep'):
+            ext.wait_for_controllers([controller])
+            self.assertEqual(session.call.call_count, 3)
+            session.call.side_effect = None
+            session.call.return_value = {'state': 1}
+            with self.assertRaisesRegex(ValueError, 'did not finish disabling'):
+                ext.wait_for_controllers([controller])
 
 if __name__ == '__main__':
     unittest.main()

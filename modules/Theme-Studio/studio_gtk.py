@@ -262,7 +262,7 @@ def create_application(studio):
 
             threading.Thread(target=worker, daemon=False).start()
 
-        def confirm_requirement(self, message):
+        def confirm_requirement(self, message, *, title, action):
             # Installation runs on a worker; GTK must stay on the main thread.
             ready = threading.Event()
             accepted = False
@@ -275,9 +275,9 @@ def create_application(studio):
 
             def ask():
                 dialog = Gtk.MessageDialog(transient_for=self, modal=True,
-                                           text='Install theme requirements?', secondary_text=message)
+                                           text=title, secondary_text=message)
                 dialog.add_buttons('Cancel', Gtk.ResponseType.CANCEL,
-                                   'Install and continue', Gtk.ResponseType.OK)
+                                   action, Gtk.ResponseType.OK)
                 dialog.connect('response', respond)
                 dialog.present()
                 return False
