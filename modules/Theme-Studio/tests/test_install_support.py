@@ -41,6 +41,13 @@ class ProvisionTests(unittest.TestCase):
                 self.assertEqual(set(packages), {'sassc', resource, schema, xml})
                 self.assertEqual(len(packages), len(set(packages)))
 
+    def test_reader_falls_back_when_first_provider_unavailable(self):
+        with patch.object(support.requirements, 'system_tool', return_value=True), \
+                patch.object(support, 'install_packages', side_effect=[False, True]) as install:
+            support.install_reader(ask=False)
+            self.assertEqual([call.args[1] for call in install.call_args_list],
+                             [['libarchive-tools'], ['gir1.2-gnomeautoar-0.1']])
+
     def test_non_gnome_never_installs_a_shell(self):
         with patch.object(support.requirements, 'system_tool', side_effect=lambda name:
                           None if name == 'gnome-shell' else name), \

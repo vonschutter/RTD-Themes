@@ -2,6 +2,7 @@
   "rtd-theme-studio": {
     "name": "RTD Theme Studio",
     "args": [],
+    "provided": true,
     "icon": "/opt/rtd/modules/Theme-Studio/Media_files/rtd-theme-studio.svg",
     "only": "GNOME;",
     "requires": "studio_gtk.py"

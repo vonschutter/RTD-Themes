@@ -2,7 +2,7 @@
 
 [RTD Themes](../../README.md) · [Desktop screenshots](../../doc/GALLERY.md) · [Sources](REFERENCES.md) · [Validation](VALIDATION.md)
 
-Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **RTD Themes**, or open **RTD → RTD Theme Studio** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
+Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **RTD Theme Studio**, or open **RTD → RTD Theme Studio** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
 
 | I want to… | Open |
 | --- | --- |
@@ -65,7 +65,7 @@ Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra
 
 ## Themes and Icons
 
-The standalone installer already makes [40 icon variants](../../icon/README.md) available to all users. Select one directly in **Customize**. To use a bundled wallpaper, select **Browse…** and open `/usr/share/backgrounds/RTD`. The **Themes** and **Icons** tabs below build additional variants for your account.
+Both standalone and managed installations make [40 icon variants](../../icon/README.md) available to all users. Select one directly in **Customize**. To use a bundled wallpaper, select **Browse…** and open `/usr/share/backgrounds/RTD`. The **Themes** and **Icons** tabs below build additional variants for your account.
 
 | [Themes](Media_files/themes.png) | [Icons](Media_files/icons.png) |
 | --- | --- |
@@ -185,7 +185,7 @@ The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks onc
 
 ## Install-time preparation
 
-Both RTD Setup and the [standalone installer](../../README.md#install-rtd-themes) prepare Studio's software and the three supported GNOME layout extensions before first use. The standalone terminal asks before adding missing prerequisites. A live GNOME install checks User Themes, Dash to Panel and Dash to Dock against the local Shell version and settings schemas. Missing extensions use native packages first, then matching GNOME Extensions releases. RTD's fallback copies live under `/usr/local/share/gnome-shell/extensions`. They are not enabled automatically. Current layout, wallpaper and personal extension directories are untouched.
+The [Themes installer](../../install_themes.py) prepares Studio's software and the three supported GNOME layout extensions before first use. The standalone terminal asks before adding missing prerequisites. A live GNOME install checks User Themes, Dash to Panel and Dash to Dock against the local Shell version and settings schemas. Missing extensions use native packages first, then matching GNOME Extensions releases. RTD's fallback copies live under `/usr/local/share/gnome-shell/extensions`. They are not enabled automatically. Current layout, wallpaper and personal extension directories are untouched.
 
 1. Reopen **Settings → Appearance**. The bundled backgrounds are registered in the GNOME gallery. You can also browse `/usr/share/backgrounds/RTD`.
 2. Sign out and back in if newly installed extensions are not yet listed. Do not enable both layout extensions at once.

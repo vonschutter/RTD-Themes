@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "prefix": "themes",
+  "mounts": {"modules": "modules"},
+  "required": [
+    "plus-themes.sh",
+    "modules/Theme-Studio/tools.json",
+    "modules/Theme-Studio/install_support.py",
+    "modules/Theme-Studio/studio.py",
+    "modules/Theme-Studio/studio_gtk.py",
+    "modules/Theme-Studio/theme_archives.py",
+    "modules/Theme-Studio/packs.json",
+    "modules/Theme-Studio/terminal_fonts.json",
+    "modules/Theme-Studio/catalog.json",
+    "modules/Theme-Studio/Media_files/rtd-theme-studio.svg"
+  ],
+  "commands": ["rtd-theme-studio"],
+  "installer": "install_themes.py",
+  "assets": "theme-assets",
+  "exclude": ["archive/rebuild.py"]
+}

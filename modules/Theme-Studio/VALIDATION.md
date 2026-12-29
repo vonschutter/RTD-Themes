@@ -31,7 +31,7 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-On 2026-12-28 the commands above passed: **85 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-29 the commands above passed: **101 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |
@@ -43,6 +43,10 @@ On 2026-12-28 the commands above passed: **85 Theme Studio tests**, no skipped t
 | Local packs and requirements | Selective changes, checksums, GTK styles, recovery, local readers, package approval, launcher icons and Plasma assets |
 | [Standalone installer](tests/test_standalone.py) | Piped startup, all seven icon packs, wallpaper XML, menu and command registration, full RTD coexistence, rollback and conflict handling |
 | Legacy terminal installer | Font installation before Starship, aliases and failure handling |
+
+### Compare standalone and managed installations
+
+Use two separate private roots. For managed mode, run `bash tests/test-rtd --local --root "$managed_root"` from the sibling Setup checkout. For standalone mode use the procedure below. Compare the icon and wallpaper lists in each `opt/rtd/theme-assets/receipt.json`, resolve the links under `usr/share/icons` and `usr/share/wallpapers`, and compare the launcher after accounting for the different module prefixes. The managed installation must not have a second Themes Git checkout. Run Core's `test_split_install.py` via unittest discovery for update, removal, conflict, repair and rollback coverage.
 
 ### Test the standalone installer
 

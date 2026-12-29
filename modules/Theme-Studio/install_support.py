@@ -244,6 +244,32 @@ def install_extension(uuid, version):
             raise
 
 
+def install_reader(*, ask):
+    """Retry only after all available archive readers have failed on a real pack."""
+    manager = next((name for name in MANAGERS if requirements.system_tool(name)), None)
+    if not manager:
+        raise ValueError('No supported package manager to install bsdtar')
+    index = MANAGERS[manager][0]
+    primary = 'libarchive' if index == 3 else requirements.PROVIDERS['bsdtar'][index]
+    alternate = ('gir1.2-gnomeautoar-0.1', 'gnome-autoar', 'typelib-1_0-GnomeAutoar-0_1', 'gnome-autoar')[index]
+    for package in (primary, alternate):
+        if ask:
+            with open('/dev/tty', 'w') as terminal:
+                print(f'Install {package} to unpack the icon packs? [y/N] ', file=terminal, flush=True)
+            with open('/dev/tty') as terminal:
+                if terminal.readline().strip().lower() not in ('y', 'yes'):
+                    raise ValueError('Installation cancelled; no theme was applied.')
+        if not install_packages(manager, [package]):
+            continue
+        if package == primary:
+            if requirements.system_tool('bsdtar'):
+                return
+        else:
+            # The caller verifies the fallback by extracting the original archives again.
+            return
+    raise ValueError(f'Could not install {primary} or {alternate}; check enabled repositories and retry.')
+
+
 def prepare(*, check=False, ask=False):
     """Only provisioning runs as root. Do not install GNOME on other desktops."""
     if sys.version_info < (3, 10):

@@ -1,33 +1,16 @@
 #!/bin/bash
 PUBLICATION=$(basename "$0" .sh | cut -c 1-3 | tr '[:lower:]' '[:upper:]'); PUBLICATION="${PUBLICATION} Simple Global Theme Install"
 VERSION="1.00"
-#
-#::             Linux Theme Installer Script
-#::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::// Linux //::::
-#:: Author(s):   	SLS
-#:: Version 1.00
-#::
-#::
-#::	Purpose: The purpose of this script is to install all relevant themes in th folders ico, kde, and gtk
-#::		 found in the current dicectory. It will extract the 7z compressed files, and look for install.sh in
-#::		 folder and run it.
-#::
-#::	Dependencies: - There may be dependencies like make and other development utilities.
-#::		      - It is also assumed that there is an "install.sh" script in the root of each compressed archive.
-#::			This script may be supplied by the maintainer of the theme or us/you. It shall, by default,
-#::			install a sensible set of theme files (icons, themes, colors etc.).
-#::
-#::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-#::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-
-
+#::                         RTD THEMES // Linux
+#:: Author(s):    SLS and the RTD team
+#:: Version:      1.00
+#:: Purpose:      Bootstrap Theme Studio or dispatch appearance and legacy asset tasks.
+#:: Value:        Standalone and managed installs prepare the same launchers and assets.
+#:: Usage:        Install system-wide with consent. Open Studio without sudo.
+#:: Examples:     bash plus-themes.sh --install
+#::               bash plus-themes.sh --studio list os
+#:: Dependencies: Bash, Git, Python 3.10+ and install_themes.py from main.
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-#::::::::::::::                                          ::::::::::::::::::::::
-#::::::::::::::          Script Settings                 ::::::::::::::::::::::
-#::::::::::::::                                          ::::::::::::::::::::::
-#::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
-
 
 # This part must work without a checkout or RTD Core. With curl | bash, $0 is
 # bash and stdin contains the script, not a terminal or a file we can reopen.
@@ -46,13 +29,8 @@ theme::install_packages() {
     for need in "$@"; do
         case "$need:$manager" in
             git:*) packages+=(git) ;;
-            reader:apt-get) packages+=(libarchive-tools) ;;
-            reader:pacman) packages+=(libarchive) ;;
-            reader:*) packages+=(bsdtar) ;;
-            studio:apt-get) packages+=(python3 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 librsvg2-common) ;;
-            studio:zypper) packages+=(python3 python3-gobject-Gdk typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1 librsvg-2-2) ;;
-            studio:pacman) packages+=(python python-gobject gtk4 libadwaita librsvg) ;;
-            studio:*) packages+=(python3 python3-gobject gtk4 libadwaita librsvg2) ;;
+            python:pacman) packages+=(python) ;;
+            python:*) packages+=(python3) ;;
         esac
     done
     echo "RTD Themes needs these system packages: ${packages[*]}" >&2
@@ -69,18 +47,10 @@ theme::install_packages() {
     hash -r
 }
 
-theme::studio_ready() {
-    python3 -I -c 'import sys, gi
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk, Gio, GLib, GdkPixbuf
-sys.exit(sys.version_info < (3, 10) or not any(f.get_name() == "svg" for f in GdkPixbuf.Pixbuf.get_formats()))' 2>/dev/null
-}
-
 theme::install() (
     set -eu
     umask 022
-    local root='' stage checkout revision rc
+    local root='' stage checkout revision
     local -a missing=()
     if (( $# )); then
         if [[ $# != 2 || $1 != --root || $2 != /* || $(realpath -m -- "$2") == / ]]; then
@@ -92,21 +62,36 @@ theme::install() (
         echo "RTD Themes needs administrator access to install Theme Studio, icons and wallpapers for all users." >&2
         command -v sudo >/dev/null || { echo "Run the installer as root or with sudo." >&2; exit 1; }
         # Pass only the complete bootstrap functions, never unread pipe input.
-        exec sudo -H /bin/bash -c "$(declare -f theme::install_packages theme::studio_ready theme::install); theme::install"
+        exec sudo -H /bin/bash -c "$(declare -f theme::install_packages theme::install); theme::install"
     fi
     if (( EUID == 0 )); then export PATH=/usr/sbin:/usr/bin:/sbin:/bin; fi
+    [[ ! -L $root/opt && ! -L $root/opt/rtd ]] || { echo "Refusing a redirected installation." >&2; exit 1; }
+    if [[ -f $root/opt/rtd/.rtd-install.json ]]; then
+        [[ -f $root/opt/rtd/rtd-me.sh.cmd && ! -L $root/opt/rtd/rtd-me.sh.cmd ]] || {
+            echo "Restore the installed Setup script using RTD Setup --repair." >&2
+            exit 1
+        }
+        # Never change assets behind the transaction owner's back.
+        local base=$root/opt/rtd components=core,desktop,themes
+        local -a target=()
+        if [[ -s $base/.rtd-components ]]; then
+            components=$(<"$base/.rtd-components")
+            [[ ,$components, == *,themes,* ]] || components+=,themes
+        fi
+        if [[ -n $root ]]; then target=(--root "$root"); fi
+        exec bash "$base/rtd-me.sh.cmd" --components "$components" --update "${target[@]}"
+    fi
     git --version >/dev/null 2>&1 || missing+=(git)
-    theme::studio_ready || missing+=(studio)
+    python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))' || missing+=(python)
     if (( ${#missing[@]} )); then
         theme::install_packages "${missing[@]}"
-        git --version >/dev/null && theme::studio_ready || {
-            echo "Check Git, Python 3.10+, PyGObject, GTK 4, Libadwaita and SVG support, then retry --install." >&2
+        git --version >/dev/null && python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))' || {
+            echo "Check Git and Python 3.10+ and retry --install." >&2
             exit 1
         }
     fi
 
     mkdir -p -- "$root/opt"
-    [[ ! -L $root/opt ]] || { echo "Refusing a redirected /opt." >&2; exit 1; }
     stage=$(mktemp -d "$root/opt/.rtd-themes.XXXXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
     checkout=$stage/themes
@@ -115,19 +100,9 @@ theme::install() (
         https://github.com/vonschutter/RTD-Themes.git "$checkout"
     revision=$(git -C "$checkout" rev-parse --verify 'refs/remotes/origin/main^{commit}')
     [[ $(git -C "$checkout" rev-parse HEAD) == "$revision" ]] || { echo "Invalid main checkout." >&2; exit 1; }
-    # Use the same verified dependency and extension installer as RTD Setup.
-    # An isolated target must never change the computer running this command.
-    if [[ -z $root ]]; then
-        python3 -I -B "$checkout/modules/Theme-Studio/install_support.py" --ask
-    fi
-    # Retry only when no local reader could handle the verified icon archive.
-    python3 -I -B "$checkout/install_themes.py" "${root:-/}" "$revision" || {
-        rc=$?
-        if (( rc != 69 )); then exit "$rc"; fi
-        theme::install_packages reader
-        bsdtar --version >/dev/null
-        python3 -I -B "$checkout/install_themes.py" "${root:-/}" "$revision"
-    }
+    # Keep the standalone Git receipt but omit maintainer tools and tests.
+    git -C "$checkout" sparse-checkout set --no-cone '/*' '!/AGENTS.md' '!/archive/rebuild.py' '!**/tests/'
+    python3 -I -B "$checkout/install_themes.py" "${root:-/}" "$revision"
 )
 
 if [[ -z ${BASH_SOURCE[0]:-} && ! -t 0 ]]; then
@@ -296,6 +271,12 @@ theme::install_terminal() {
 
 theme::add_global ()
 {
+	# An installed Studio already owns the system icon packs and backgrounds.
+	# Legacy OEM extras may add GTK/KDE and terminal themes, not replace those assets.
+	if [[ -f ${_my_scriptdir%/themes}/theme-assets/receipt.json && ( $1 == --icon || $1 == --wallpaper ) ]]; then
+		write_status "Using the registered Theme Studio assets."
+		return 0
+	fi
 	case "${1}" in
 			--bash | --font | --gtk | --icon | --kde )
 				local _tmp_base _tmp _archives dir_name

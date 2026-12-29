@@ -1,4 +1,10 @@
-"""Stage the standalone system installation. Invoked by plus-themes.sh --install."""
+"""Prepare RTD Themes once for both standalone and managed installations.
+
+Use bash plus-themes.sh --install for a standalone installation. Core invokes
+--managed LIVE ASSETS PLAN REVISION from the verified checkout to stage icons
+and return registrations, never to publish live files. Requires Python 3.10+,
+Studio and a working archive reader. Only live installs provision prerequisites.
+"""
 from contextlib import ExitStack
 import fcntl
 import json
@@ -13,6 +19,7 @@ import xml.etree.ElementTree as ET
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
+from studio import launcher
 from wallpaper_catalog import wallpaper_xml
 
 
@@ -122,11 +129,87 @@ def check_checkout(live, previous):
     def git(*args):
         return subprocess.check_output(['git', '-C', live, *args], text=True).strip()
 
+    # Older launchers could create bytecode when a redirected tree was user-writable.
+    # Do not silently drop it or arbitrary ignored files during a checkout replacement.
     require(git('rev-parse', 'HEAD') == previous.get('revision') and
             git('branch', '--show-current') == 'main' and
             git('branch', '--format=%(refname:short)') == 'main' and not git('stash', 'list') and
             not git('status', '--porcelain', '--untracked-files=all', '--ignored'),
             f'Local changes in {live}. Back them up and restore the clean checkout before retrying.')
+
+
+def prepare(root, new, revision, managed):
+    """Build the complete asset tree privately and describe final destinations."""
+    base = root / 'opt/rtd'
+    live, assets = base / 'themes', base / 'theme-assets'
+    studio = (base if managed else live) / 'modules/Theme-Studio'
+    check = SOURCE / 'modules/Theme-Studio'
+    require(os.access(check / 'rtd-theme-studio', os.X_OK) and (check / 'studio.py').is_file()
+            and (check / 'Media_files/rtd-theme-studio.svg').is_file(), 'Missing Theme Studio')
+    wallpapers = live / 'wallpaper'
+    pictures = sorted(wallpapers / p.name for p in (SOURCE / 'wallpaper').glob('*')
+                      if p.is_file() and not p.is_symlink() and p.suffix.lower() in ('.jpg', '.jpeg', '.png'))
+    require(pictures, 'The RTD wallpaper collection is missing.')
+    share = root / 'usr/share'
+    catalog = share / 'gnome-background-properties/rtd-themes.xml'
+    desktop = share / 'applications/rtd-theme-studio.desktop'
+    files = {catalog: wallpaper_xml(pictures, catalog.parent), desktop: launcher(studio)}
+    links = {share / 'backgrounds/RTD': wallpapers}
+    links.update({share / 'wallpapers' / p.name: p for p in pictures})
+    if not managed:
+        links[root / 'usr/local/bin/rtd-theme-studio'] = studio / 'rtd-theme-studio'
+    if root == Path('/'):
+        subprocess.run([sys.executable, '-I', '-B', SOURCE / 'modules/Theme-Studio/install_support.py',
+                        *([] if managed else ['--ask'])], check=True)
+    new.mkdir()
+    new.chmod(0o755)
+    try:
+        names = extract_icons(SOURCE, new / 'icons')
+    except theme_archives.MissingReader:
+        if root != Path('/'):
+            raise
+        import install_support
+        install_support.install_reader(ask=not managed)
+        shutil.rmtree(new / 'icons')
+        names = extract_icons(SOURCE, new / 'icons')
+    require(names and all((new / 'icons' / n / 'index.theme').is_file() for n in names),
+            'Incomplete icon installation.')
+    for name in names:
+        destination = share / 'icons' / name
+        target = assets / 'icons' / name
+        if os.path.lexists(destination) and not (destination.is_symlink() and destination.readlink() == target):
+            destination = destination.with_name('RTD-' + name)
+        links[destination] = target
+    (new / 'receipt.json').write_text(json.dumps(dict(installer='rtd-themes', revision=revision,
+        managed=managed, icons=names, wallpapers=[p.name for p in pictures]), indent=2) + '\n')
+    return files, links
+
+
+def stage_managed(live, assets, plan, revision):
+    root = live.parent.parent
+    require(live == root / 'opt/rtd' and assets.name == 'theme-assets'
+            and assets.parent.name == 'tree' and assets.parent.parent == plan.parent
+            and plan.parent.parent == root / 'opt' and plan.parent.name.startswith('.rtd-build-'),
+            'Run the managed installer through RTD Setup.')
+    new = plan.parent / assets.name
+    files, links = prepare(root, new, revision, True)
+    if assets.exists():
+        # Older standalone installers could add assets to a managed tree.
+        # Adopt only a matching, unmodified overlay in the disposable candidate.
+        marker = assets / 'receipt.json'
+        require(not assets.is_symlink() and not marker.is_symlink() and marker.is_file()
+                and {p.name for p in assets.iterdir()} == {'icons', 'receipt.json'}
+                and not (assets / 'icons').is_symlink(), 'Unrecognized theme-assets directory; back it up first.')
+        old = json.loads(marker.read_text())
+        require(old.get('installer') == 'rtd-themes' and old.get('managed') is True,
+                'Standalone or unrelated themes already installed; back up the existing installation first.')
+        require(subprocess.run(['diff', '-qr', '--no-dereference', assets / 'icons', new / 'icons']).returncode == 0,
+                'Existing icons differ. Back up theme-assets and move it aside before retrying.')
+        shutil.rmtree(assets)
+    new.rename(assets)
+    entries = {str(path.relative_to(root)): ['file', value] for path, value in files.items()}
+    entries.update({str(path.relative_to(root)): ['link', str(value)] for path, value in links.items()})
+    plan.write_text(json.dumps(entries))
 
 
 def install(root, revision):
@@ -139,64 +222,26 @@ def install(root, revision):
     previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
     require(not assets.exists() or previous.get('installer') == 'rtd-themes',
             f'Unrelated files at {assets}. Move them aside and retry.')
-    managed = (base / '.rtd-install.json').is_file()
-    if managed:
-        print('Keeping the full RTD installation. Use rtd-self-update to update its applications.')
-    else:
-        check_checkout(live, previous)
-    module = Path('modules/Theme-Studio')
-    studio = (base if managed else live) / module
-    check = studio if managed else SOURCE / module
-    executable = studio / 'rtd-theme-studio'
-    icon = studio / 'Media_files/rtd-theme-studio.svg'
-    require(os.access(check / executable.name, os.X_OK) and (check / 'studio.py').is_file()
-            and (check / 'Media_files' / icon.name).is_file(),
-            'Missing Theme Studio. For full RTD, update the desktop or VDI profile with RTD Setup.')
-    wallpapers = live / 'wallpaper'
-    pictures = sorted(wallpapers / p.name for p in ((live if managed else SOURCE) / 'wallpaper').glob('*')
-                      if p.is_file() and p.suffix.lower() in ('.jpg', '.jpeg', '.png'))
-    require(pictures, 'The RTD wallpaper collection is missing.')
-    share = root / 'usr/share'
-    catalog = share / 'gnome-background-properties/rtd-themes.xml'
-    desktop = share / 'applications/rtd-theme-studio.desktop'
-    command = root / 'usr/local/bin/rtd-theme-studio'
-    files = {catalog: wallpaper_xml(pictures, catalog.parent)}
-    links = {share / 'backgrounds/RTD': wallpapers}
-    links.update({share / 'wallpapers' / p.name: p for p in pictures})
-    if not managed or not desktop.exists():
-        files[desktop] = ('[Desktop Entry]\nType=Application\nName=RTD Themes\n'
-                          'Comment=Open RTD Theme Studio to customize your desktop and terminal\n'
-                          f'Exec="{executable}"\nTryExec={executable}\nIcon={icon}\nTerminal=false\n'
-                          'Categories=Settings;DesktopSettings;X-RTD;\nX-RTD-Managed=true\n')
-    links[command] = executable
+    require(not (base / '.rtd-install.json').exists(), 'Use RTD Setup for a managed installation.')
+    check_checkout(live, previous)
+    stage = SOURCE.parent
+    new = stage / 'assets'
+    files, links = prepare(root, new, revision, False)
+    desktop = root / 'usr/share/applications/rtd-theme-studio.desktop'
     for path in files:
         require(not path.is_symlink() and (not path.exists() or
                 ('X-RTD-Managed=true' if path == desktop else '<!-- RTD Themes -->') in path.read_text()),
                 f'Refusing to overwrite {path}. Back it up and move it aside first.')
 
-    stage = SOURCE.parent
-    # A reader installation can retry in the same checkout. Do not mix
-    # partial output from a failed extraction with the verified retry.
-    new = Path(tempfile.mkdtemp(prefix='assets-', dir=stage))
-    new.chmod(0o755)
-    names = extract_icons(SOURCE, new / 'icons')
-    for name in names:
-        destination = share / 'icons' / name
-        target = assets / 'icons' / name
-        if os.path.lexists(destination) and not (destination.is_symlink() and destination.readlink() == target):
-            destination = destination.with_name('RTD-' + name)
-        links[destination] = target
     for path, target in links.items():
         require(not os.path.lexists(path) or (path.is_symlink() and path.readlink() == target),
                 f'Local entry conflicts with RTD: {path}. Move it aside and retry.')
     for path in (*files, *links):
         require(path.parent.resolve() == path.parent, f'Redirected system directory: {path.parent}')
 
-    (new / 'receipt.json').write_text(json.dumps(dict(installer='rtd-themes', revision=revision,
-        managed=managed, icons=names, wallpapers=[p.name for p in pictures]), indent=2) + '\n')
     # Prepare everything first. Keep replaced trees until registration succeeds.
     with ExitStack() as undo:
-        for src, dst in ([(new, assets)] if managed else [(SOURCE, live), (new, assets)]):
+        for src, dst in [(SOURCE, live), (new, assets)]:
             if dst.exists():
                 old = stage / ('previous-' + dst.name)
                 dst.rename(old)
@@ -220,22 +265,25 @@ def install(root, revision):
                 path.symlink_to(target)
                 undo.callback(path.unlink)
             require(path.exists(), f'Broken registration: {path}')
-        require(all((assets / 'icons' / name / 'index.theme').is_file() for name in names),
-                'Incomplete icon installation.')
         undo.pop_all()
-    print(f'Installed {len(names)} icon themes and {len(pictures)} wallpapers. '
-          'Open RTD Themes from the menu or run rtd-theme-studio as your desktop user.')
+    print('Installed RTD icon themes and wallpapers. '
+          'Open RTD Theme Studio from the menu or run rtd-theme-studio as your desktop user.')
 
 
 if __name__ == '__main__':
     try:
-        require(len(sys.argv) == 3, 'Run plus-themes.sh --install instead.')
-        root = Path(sys.argv[1])
-        require(SOURCE.name == 'themes' and SOURCE.parent.name.startswith('.rtd-themes.')
-                and SOURCE.parent.parent == root / 'opt', 'Not a staged installer checkout.')
-        with (root / 'opt/.rtd-themes.lock').open('a') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            install(root, sys.argv[2])
+        os.umask(0o022)
+        managed = sys.argv[1:2] == ['--managed']
+        require(len(sys.argv) == (6 if managed else 3), 'Run plus-themes.sh --install instead.')
+        root = Path(sys.argv[2]).parent.parent if managed else Path(sys.argv[1])
+        if managed:
+            stage_managed(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5])
+        else:
+            require(SOURCE.name == 'themes' and SOURCE.parent.name.startswith('.rtd-themes.')
+                    and SOURCE.parent.parent == root / 'opt', 'Not a staged installer checkout.')
+            with (root / 'opt/.rtd-themes.lock').open('a') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                install(root, sys.argv[2])
     except theme_archives.MissingReader as error:
         print(error, file=sys.stderr)
         sys.exit(69)

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Theme Studio's shared, user-local backend and command-line interface."""
+"""Theme Studio's user-local appearance engine and CLI.
+
+Run rtd-theme-studio list os as a desktop user to inspect available looks.
+Apply and undo affect the current account; installers only render launchers.
+Requires Python 3.10+, the Studio modules and the selected desktop tools.
+"""
 from __future__ import annotations
 
 import argparse
@@ -953,11 +958,20 @@ class Studio:
         if path.is_symlink():
             raise StudioError('The app launcher is a symbolic link; refusing to overwrite its target.')
         path.parent.mkdir(parents=True, exist_ok=True)
-        executable = str(HERE / 'rtd-theme-studio')
-        escaped = executable.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
-        path.write_text('[Desktop Entry]\nType=Application\nName=RTD Theme Studio\nComment=Create and manage your GNOME appearance\n'
-                        f'Exec="{escaped}"\nIcon={HERE / "Media_files/rtd-theme-studio.svg"}\nTerminal=false\nCategories=X-RTD;\n')
+        path.write_text(launcher(HERE))
         return 'Theme Studio added to your app grid.'
+
+
+def launcher(folder):
+    """Render the same application entry for personal, standalone and managed use."""
+    entry = json.loads((HERE / 'tools.json').read_text())['rtd-theme-studio']
+    executable = str(folder / 'rtd-theme-studio')
+    escaped = executable.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
+    icon = folder / 'Media_files' / Path(entry['icon']).name
+    return (f"[Desktop Entry]\nType=Application\nName={entry['name']}\n"
+            'Comment=Create and manage your GNOME appearance\n'
+            f'Exec="{escaped}"\nTryExec={executable}\nPath={folder}\nIcon={icon}\nTerminal=false\n'
+            f"OnlyShowIn={entry['only']}\nCategories=X-RTD;Settings;DesktopSettings;\nX-RTD-Managed=true\n")
 
 
 def quote(value):

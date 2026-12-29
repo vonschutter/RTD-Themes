@@ -73,8 +73,10 @@ class RequirementsTests(unittest.TestCase):
     def test_suse_resource_and_schema_compilers_have_different_providers(self):
         self.assertEqual(deps.PROVIDERS["glib-compile-resources"][2], "glib2-devel")
         self.assertEqual(deps.PROVIDERS["glib-compile-schemas"][2], "glib2-tools")
-        launcher = Path(deps.__file__).with_name("rtd-theme-studio").read_text()
-        suse = launcher.split("suse)", 1)[1].split(";;", 1)[0].split()
+        import install_support
+        with patch.object(install_support, "gtk_ready", return_value=True), \
+                patch.object(deps, "system_tool", side_effect=lambda n: not n.startswith("glib-compile-")):
+            suse = install_support.missing_packages("zypper", False)
         self.assertIn("glib2-devel", suse)
         self.assertIn("glib2-tools", suse)
 

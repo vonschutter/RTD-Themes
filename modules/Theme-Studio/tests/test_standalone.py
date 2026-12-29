@@ -74,24 +74,46 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(json.loads((self.base / 'theme-assets/receipt.json').read_text())['revision'],
                          'test-revision')
 
-    def test_full_rtd_keeps_receipt_shortcut_and_existing_catalog(self):
-        self.base.mkdir()
-        (self.source / 'modules').rename(self.base / 'modules')
-        self.source.rename(self.base / 'themes')
-        self.source.mkdir()
-        receipt = self.base / '.rtd-install.json'
-        receipt.write_text('{"components":{"themes":"current"}}')
-        self.desktop.parent.mkdir(parents=True)
-        self.desktop.write_text('existing RTD launcher')
-        self.xml.parent.mkdir()
-        (self.xml.parent / 'oem-backgrounds.xml').write_text(
-            f'<wallpapers><wallpaper><filename>{self.base}/themes/wallpaper/Red &amp; gold.jpg'
-            '</filename></wallpaper></wallpapers>')
+    def test_managed_and_standalone_use_one_asset_and_launcher_plan(self):
+        plan = self.root / 'opt/.rtd-build-test'
+        dest = plan / 'tree/theme-assets'
+        dest.parent.mkdir(parents=True)
+        with patch.object(installer, 'extract_icons', self.icons):
+            installer.stage_managed(self.base, dest, plan / 'entries', 'test-revision')
+        self.assertFalse(self.base.exists() or self.share.exists())
+        entries = json.loads((plan / 'entries').read_text())
         self.deploy()
-        self.assertEqual(self.desktop.read_text(), 'existing RTD launcher')
-        self.assertEqual(json.loads(receipt.read_text())['components']['themes'], 'current')
-        self.assertEqual(len(ET.parse(self.xml).getroot()), 0)
-        self.assertTrue(self.command.is_file())
+        for rel, (kind, content) in entries.items():
+            path = self.root / rel
+            if kind == 'file':
+                self.assertEqual(content, path.read_text().replace('/themes/modules/', '/modules/'))
+            else:
+                self.assertEqual(content, str(path.readlink()))
+
+    def test_managed_install_cannot_be_modified_by_standalone_writer(self):
+        self.base.mkdir()
+        (self.base / '.rtd-install.json').write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'RTD Setup'):
+            self.deploy()
+        self.assertFalse(self.share.exists())
+
+    def test_bootstrap_hands_managed_updates_to_setup_with_saved_selection(self):
+        self.base.mkdir()
+        (self.base / '.rtd-install.json').write_text('{}')
+        (self.base / '.rtd-components').write_text('core,desktop\n')
+        (self.base / 'rtd-me.sh.cmd').write_text('printf "%s\\n" "$@"\n')
+        result = subprocess.run(['bash', ROOT / 'plus-themes.sh', '--install', '--root', self.root],
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.splitlines(),
+                         ['--components', 'core,desktop,themes', '--update', '--root', str(self.root)])
+        self.assertFalse(self.share.exists())
+
+    def test_redirected_missing_reader_never_installs_a_host_package(self):
+        with patch.object(installer, 'extract_icons', side_effect=installer.theme_archives.MissingReader), \
+                patch('install_support.install_reader', side_effect=AssertionError), \
+                self.assertRaises(installer.theme_archives.MissingReader):
+            installer.install(self.root, 'test')
+        self.assertFalse(self.share.exists())
 
     def test_unrelated_tree_is_never_replaced(self):
         (self.base / 'themes').mkdir(parents=True)

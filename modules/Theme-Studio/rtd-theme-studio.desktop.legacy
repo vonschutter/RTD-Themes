@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RTD Theme Studio
+Comment=Create and manage your GNOME appearance
+Exec="@EXEC@"
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;

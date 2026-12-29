@@ -1,4 +1,8 @@
 """Check distro dependency declarations and packaged/local schema layouts."""
+import os
+import json
+import sys
+from unittest.mock import patch
 import shutil
 import subprocess
 import tempfile
@@ -10,22 +14,36 @@ LAUNCHER = MODULE / 'rtd-theme-studio'
 REPAIR = MODULE.parents[2] / 'RTD-Desktop-Admin-Tools/modules/gnome-shell-extension-installer.mod/rtd-gnome-shell-extension-installer'
 
 
-def function(name):
-    return name + '() {' + LAUNCHER.read_text().split(
-        name + '() {', 1
-    )[1].split('\n}', 1)[0] + '\n}\n'
+sys.path.insert(0, str(MODULE))
+import install_support as support
 
 
 class LauncherDependencyTests(unittest.TestCase):
     def test_fedora_and_redhat_include_resource_compiler_provider(self):
-        for distro in ('fedora', 'redhat'):
-            with self.subTest(distro=distro):
-                result = subprocess.run(
-                    ['bash', '-c', function('theme_studio::packages') +
-                     '\ntheme_studio::packages "$1"', 'test', distro],
-                    capture_output=True, text=True, check=True,
-                )
-                self.assertIn('glib2-devel', result.stdout.splitlines())
+        for manager in ('dnf', 'yum'):
+            with self.subTest(manager=manager), patch.object(support, 'gtk_ready', return_value=True), \
+                    patch.object(support.requirements, 'system_tool', side_effect=lambda n: n != 'glib-compile-resources'):
+                self.assertIn('glib2-devel', support.missing_packages(manager, True))
+
+    def test_repair_rechecks_runtime_and_resumes_original_arguments(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            script = root / LAUNCHER.name
+            shutil.copy(LAUNCHER, script)
+            # Exercise the actual dispatch without elevation, packages or graphical tools.
+            code = r"""source "$1"
+zenity() { return 0; }
+theme_studio::runtime_ready() { [[ -e "$SCRIPT_DIR/repaired" ]]; }
+printf '#!/bin/bash\ntouch "%s/repaired"\n' "$SCRIPT_DIR" > "$1"
+exec() { printf '%s\n' "$@"; }
+theme_studio::main list 'two words'
+"""
+            if not os.geteuid():
+                self.skipTest('user launch only')
+            result = subprocess.run(['bash', '-c', code, 'test', script], text=True, capture_output=True,
+                                    env={'PATH': '/usr/bin:/bin', 'DISPLAY': ':test', 'HOME': work}, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines()[-2:], ['list', 'two words'])
 
     def test_global_schema_does_not_require_extension_local_cache(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -37,15 +55,13 @@ class LauncherDependencyTests(unittest.TestCase):
             self.assertFalse(self.needs_repair(directory))
 
     def needs_repair(self, directory):
-        source = function('theme_studio::user_theme_schema_needs_repair').replace(
-            '/usr/share/gnome-shell/extensions', directory + '/extensions'
-        ).replace('/usr/local/share/gnome-shell/extensions', directory + '/local-extensions')
-        result = subprocess.run(
-            ['bash', '-c', source + '\ntheme_studio::user_theme_schema_needs_repair'],
-            capture_output=True, text=True,
-        )
-        self.assertIn(result.returncode, (0, 1), result.stderr)
-        return result.returncode == 0
+        uuid = support.ext.USER_THEMES
+        folder = Path(directory) / 'extensions' / uuid
+        if (folder / 'metadata.json').exists():
+            (folder / 'metadata.json').write_text(json.dumps({'uuid': uuid, 'shell-version': ['51']}))
+            (folder / 'extension.js').touch()
+        with patch.object(support.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, 'name')):
+            return not support.usable(folder, uuid, '51')
 
     @unittest.skipUnless(REPAIR.is_file(), 'requires sibling Desktop checkout')
     @unittest.skipUnless(shutil.which('glib-compile-schemas'), 'GLib tools are unavailable')
@@ -58,8 +74,8 @@ class LauncherDependencyTests(unittest.TestCase):
                 schemas.mkdir(parents=True)
                 (extension / 'metadata.json').write_text('{}')
                 if local_xml:
-                    (schemas / 'org.example.test.gschema.xml').write_text(
-                        '<schemalist><schema id="org.example.test" path="/org/example/test/">'
+                    (schemas / 'org.gnome.shell.extensions.user-theme.gschema.xml').write_text(
+                        '<schemalist><schema id="org.gnome.shell.extensions.user-theme" path="/org/example/test/">'
                         '<key name="name" type="s"><default>\'default\'</default></key>'
                         '</schema></schemalist>'
                     )

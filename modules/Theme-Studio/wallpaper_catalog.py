@@ -1,9 +1,9 @@
 """Describe the bundled wallpapers to GNOME without changing any user's settings.
 
-Both installers publish this XML in /usr/share/gnome-background-properties.
-The full installer passes names from its tracked assets on stdin, not an
-unfiltered scan of a previously installed /opt tree. Filenames refer to the
-final tree even while the installation is being prepared in a private stage.
+The Themes installer calls wallpaper_xml(pictures, directory) for both modes.
+Use Python 3's standard library only. Older Core versions pass image names
+as JSON on stdin and the final folder and registry directory as arguments.
+For example: echo '["sky.jpg"]' | python3 wallpaper_catalog.py /photos /registry
 """
 import json
 from pathlib import Path
@@ -34,7 +34,7 @@ def wallpaper_xml(pictures, directory):
     if hasattr(ET, 'indent'):
         ET.indent(catalog)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">\n'
-            '<!-- RTD Themes -->\n' + ET.tostring(catalog, encoding='unicode') + '\n')
+            '<!-- RTD Themes -->\n<!-- X-RTD-Managed=true -->\n' + ET.tostring(catalog, encoding='unicode') + '\n')
 
 
 if __name__ == '__main__':

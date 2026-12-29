@@ -24,9 +24,9 @@ less plus-themes.sh
 bash plus-themes.sh --install
 ```
 
-The [bootstrap](plus-themes.sh) checks Git, Python 3.10+, GTK 4 and Libadwaita, then clones `main` into `/opt/rtd/themes`. The [installer](install_themes.py) tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow about **1.2 GiB** for the checkout and icons, plus prerequisites and temporary space during updates.
+The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](install_themes.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow about **1.2 GiB** for the checkout and icons, plus prerequisites and temporary space during updates.
 
-- **Menu:** Search for **RTD Themes** to open Theme Studio, or run `rtd-theme-studio` without sudo.
+- **Menu:** Search for **RTD Theme Studio** to open Theme Studio, or run `rtd-theme-studio` without sudo.
 - **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Choose one in **Customize → Icon pack**, then click **Apply selected elements**.
 - **Wallpapers:** Find all 87 images in **Settings → Appearance** on GNOME or browse `/usr/share/backgrounds/RTD`. The installer also links the images in `/usr/share/wallpapers` for Plasma.
 
@@ -34,7 +34,7 @@ Installation leaves your current wallpaper, icons, layout and shell settings unc
 
 ## Getting started
 
-Full RTD desktop and VDI installations already include **RTD → RTD Theme Studio**. Running the standalone installer there adds the shared assets without replacing the managed application or its update receipt.
+Full RTD desktop and VDI installations already include **RTD → RTD Theme Studio**. With an existing managed installation, `--install` asks the installed Setup to update the selected components, adding Themes if necessary. It does not create a second checkout or independently overwrite managed registrations.
 
 | Open | Installed command | From this checkout |
 | --- | --- | --- |
@@ -83,6 +83,22 @@ Studio supports Ptyxis, GNOME Terminal and Tilix. For other compatible terminals
 ## KDE Plasma
 
 From a checkout, run `./plus-themes.sh --install-plasma`. Choose RTD Crisp, RTD Windows 11 Light or RTD Windows 11 Dark in **System Settings → Global Theme**. The GNOME controls do not configure Plasma.
+
+## Installation architecture
+
+```mermaid
+flowchart TD
+    Solo["Standalone bootstrap: fetch main"] --> Prepare["Themes installer: one preparation path"]
+    Managed["Core: verified checkout and install.json"] --> Prepare
+    Prepare --> Dependencies["Live only: check and resolve requirements"]
+    Prepare -->|Test root| Assets["Verify archives and build icons"]
+    Dependencies --> Assets
+    Assets --> Plan["Launcher, wallpaper XML, links and asset receipt"]
+    Plan -->|Standalone| Own["Themes publishes with failure recovery"]
+    Plan -->|Managed| Core["Core journals, activates and verifies the plan"]
+```
+
+[install.json](install.json) declares the managed layout and required files. Both modes use [install_themes.py](install_themes.py) and the [same launcher definition](modules/Theme-Studio/tools.json). Standalone Studio lives under `/opt/rtd/themes/modules`; managed Studio lives under `/opt/rtd/modules`. Neither installation applies personal settings. Managed updates and rollback belong to [RTD Setup](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md).
 
 ## Installation and recovery
 

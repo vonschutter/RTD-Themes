@@ -1,6 +1,6 @@
 # Bundled icon themes
 
-The [standalone installer](../README.md#install-rtd-themes) checks the SHA-256 digest of every archive against [packs.json](../modules/Theme-Studio/packs.json). It extracts the artwork without running any install scripts from the archives.
+The [shared installer](../install_themes.py) used by standalone Themes and RTD Setup checks the SHA-256 digest of every archive against [packs.json](../modules/Theme-Studio/packs.json). It extracts the artwork without running any install scripts from the archives.
 
 | Family | Variants in **Customize** |
 | --- | --- |
