@@ -25,12 +25,14 @@ THEME_CONTROLLERS = {
     'signalshell@github.com.howbea': 'User Style',
 }
 RECOVERY = 'shell-recovery@rtd-themes'
+APPS_MENU = 'apps-menu@gnome-shell-extensions.gcampax.github.com'
 PANEL = 'dash-to-panel@jderose9.github.com'
 DOCK = 'dash-to-dock@micxgx.gmail.com'
 UBUNTU_DOCK = 'ubuntu-dock@ubuntu.com'
 LAYOUTS = {'panel': PANEL, 'dock': DOCK}
-IDS = {USER_THEMES: 19, DOCK: 307, PANEL: 1160}
+IDS = {APPS_MENU: 6, USER_THEMES: 19, DOCK: 307, PANEL: 1160}
 SCHEMAS = {
+    APPS_MENU: ('org.gnome.shell.extensions.apps-menu', 'apps-menu-toggle-menu'),
     USER_THEMES: ('org.gnome.shell.extensions.user-theme', 'name'),
     DOCK: ('org.gnome.shell.extensions.dash-to-dock', 'dock-position'),
     PANEL: ('org.gnome.shell.extensions.dash-to-panel', 'panel-position'),

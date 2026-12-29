@@ -157,7 +157,15 @@
       "sassc"
     ],
     "profiles": {
-      "default": []
+      "default": [],
+      "dark-only": [
+        "-c",
+        "dark"
+      ],
+      "light-only": [
+        "-c",
+        "light"
+      ]
     }
   },
   {
@@ -189,7 +197,11 @@
       "sassc"
     ],
     "profiles": {
-      "default": []
+      "default": [],
+      "dark-only": [
+        "-c",
+        "dark"
+      ]
     }
   },
   {
@@ -203,7 +215,19 @@
       "sassc"
     ],
     "profiles": {
-      "default": []
+      "default": [],
+      "all-colors": [
+        "-t",
+        "all"
+      ],
+      "dark-only": [
+        "-c",
+        "dark"
+      ],
+      "light-only": [
+        "-c",
+        "light"
+      ]
     }
   },
   {
@@ -409,7 +433,11 @@
     "method": "installer",
     "revision": "73d8040da51a9ed74e47c7366e7e9ff437601a5c",
     "profiles": {
-      "default": []
+      "default": [],
+      "all-colors": [
+        "-t",
+        "all"
+      ]
     }
   },
   {
@@ -420,7 +448,11 @@
     "method": "installer",
     "revision": "ceac6608ecd0e40025cbc2ebbd32bf0e0f4ebc6a",
     "profiles": {
-      "default": []
+      "default": [],
+      "all-colors": [
+        "-t",
+        "all"
+      ]
     }
   },
   {
@@ -431,7 +463,10 @@
     "method": "installer",
     "revision": "c8a244f571ef8fb47812bdc9dbce76546cedce69",
     "profiles": {
-      "default": []
+      "default": [],
+      "all-colors": [
+        "-a"
+      ]
     }
   },
   {
@@ -442,7 +477,15 @@
     "method": "installer",
     "revision": "c633057ba0d27a504b3255144071c9691ed0264a",
     "profiles": {
-      "default": []
+      "default": [],
+      "ubuntu": [
+        "-t",
+        "ubuntu"
+      ],
+      "manjaro": [
+        "-t",
+        "manjaro"
+      ]
     }
   },
   {
@@ -464,7 +507,10 @@
     "method": "installer",
     "revision": "a9e4b9b59d39970516f1bca182934fd727be4e1d",
     "profiles": {
-      "default": []
+      "default": [],
+      "all-colors": [
+        "-a"
+      ]
     }
   },
   {
@@ -475,7 +521,11 @@
     "method": "installer",
     "revision": "2c8122287e3bad5a6bf860ddd8c7e3b78cf4d451",
     "profiles": {
-      "default": []
+      "default": [],
+      "all-colors": [
+        "-t",
+        "all"
+      ]
     }
   },
   {
@@ -566,7 +616,11 @@
     "method": "installer",
     "revision": "a5b460a407da143b32f19a503d7fcebb3edf2371",
     "profiles": {
-      "default": []
+      "default": [],
+      "all-colors": [
+        "-t",
+        "all"
+      ]
     }
   }
 ]

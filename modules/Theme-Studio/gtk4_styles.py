@@ -1,4 +1,9 @@
-"""Generate user-priority GTK 4 styles without modifying installed themes."""
+"""Generate reversible GTK styles and select readable palette foregrounds.
+
+Used by rtd-theme-studio apply-plus jazz and reset. Python 3 and PyGObject;
+user styles only, no elevation or additional prompts. Managed markers preserve
+unrelated CSS and let subsequent changes remove just the palette.
+"""
 import hashlib
 from pathlib import Path
 import re
@@ -134,16 +139,20 @@ def compact_gtk3(path, enabled):
                          (HERE / 'compact.css').read_text() if enabled else '')
 
 
+def palette_ink(color):
+    if not re.fullmatch('#[0-9a-fA-F]{6}', color):
+        raise ValueError('Invalid Plus! highlight.')
+    # Choose a legible foreground against the precise wallpaper highlight.
+    channels = [int(color[n:n+2], 16) / 255 for n in (1, 3, 5)]
+    luminance = sum(weight * ((v + .055) / 1.055) ** 2.4
+                    for weight, v in zip((.2126, .7152, .0722), channels))
+    return '#101010' if luminance > .18 else '#ffffff'
+
+
 def highlight_css(path, color=None):
     text = ''
     if color:
-        if not re.fullmatch('#[0-9a-fA-F]{6}', color):
-            raise ValueError('Invalid Plus! highlight.')
-        # Choose a legible foreground against the precise wallpaper highlight.
-        channels = [int(color[n:n+2], 16) / 255 for n in (1, 3, 5)]
-        luminance = sum(weight * ((v + .055) / 1.055) ** 2.4
-                        for weight, v in zip((.2126, .7152, .0722), channels))
-        ink = '#101010' if luminance > .18 else '#ffffff'
+        ink = palette_ink(color)
         text = f'''@define-color accent_bg_color {color};
 @define-color accent_fg_color {ink};
 @define-color theme_selected_bg_color {color};

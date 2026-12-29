@@ -1,4 +1,4 @@
-"""Theme Studio desktop editor. Run rtd-theme-studio without sudo to preview and apply looks.
+"""Theme Studio Plus! desktop editor. Run rtd-theme-studio without sudo to preview and apply looks.
 
 Requires GTK 4, Libadwaita, PyGObject and the bundled application artwork.
 Use rtd-theme-studio --terminal for the same backend without this window, or
@@ -10,6 +10,7 @@ import threading
 import theme_requirements as requirements
 import presets
 
+from pathlib import Path
 from studio import ACCENTS, StudioError, catalog, looks, read_json
 
 
@@ -87,7 +88,7 @@ def create_application(studio):
 
     class Window(Adw.ApplicationWindow):
         def __init__(self, app):
-            super().__init__(application=app, title='RTD Theme Studio', default_width=1120, default_height=800)
+            super().__init__(application=app, title='Theme Studio Plus!', default_width=1120, default_height=800)
             Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(str(presets.MEDIA))
             self.set_icon_name('rtd-theme-studio')
             self.busy = False
@@ -98,7 +99,7 @@ def create_application(studio):
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.set_content(root)
             header = Adw.HeaderBar()
-            header.set_title_widget(Adw.WindowTitle(title='Theme Studio', subtitle='Your desktop, composed by you'))
+            header.set_title_widget(Adw.WindowTitle(title='Theme Studio Plus!', subtitle='Your desktop, composed by you'))
             root.append(header)
             self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
                                    margin_start=24, margin_end=24, margin_top=12, margin_bottom=16)
@@ -141,12 +142,15 @@ def create_application(studio):
                              'GNOME may ask to install extensions.')
             self.preset_grid('plus', 'Plus!', presets.plus_themes(),
                              'Inspired by Plus! 98. Change highlights, icons, wallpaper and available pointers. '
-                             'Keep your current windows, panel and dock.')
+                             'Tint GTK widgets without moving your panel or dock.')
+            self.family_cards = {}
             self.family_flows = {}
             for kind, title in [('theme', 'Themes'), ('icons', 'Icons')]:
                 flow = self.grid(kind, title)
                 self.family_flows[kind] = flow
                 for entry in catalog():
+                    if entry['kind'] != kind:
+                        continue
                     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
                                   margin_start=12, margin_end=12, margin_top=12, margin_bottom=12)
                     box.set_size_request(285, -1)
@@ -155,24 +159,51 @@ def create_application(studio):
                     name = Gtk.Label(label=entry['name'], xalign=0)
                     name.add_css_class('title-3')
                     box.append(name)
-                    box.append(Gtk.Label(label=entry['repository'], xalign=0, selectable=True, wrap=True, max_width_chars=30))
-                    label = 'Isolated source build' if entry['method'] == 'installer' else 'Prebuilt asset discovery'
-                    box.append(Gtk.Label(label=label, xalign=0))
-                    link = Gtk.LinkButton(uri='https://github.com/' + entry['repository'], label='Preview & upstream documentation')
+                    preview = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+                    preview.set_tooltip_text('Sample assets from the bundled source · colors vary by profile')
+                    for path in sorted((presets.MEDIA / 'families').glob(entry['id'] + '_*')):
+                        image = Gtk.Image.new_from_file(str(path))
+                        image.set_pixel_size(52 if kind == 'icons' else 72)
+                        preview.append(image)
+                    box.append(preview)
+                    link = Gtk.LinkButton(uri='https://github.com/' + entry['repository'], label=entry['repository'])
                     link.set_halign(Gtk.Align.START)
                     box.append(link)
-                    profiles = Gtk.DropDown.new_from_strings(list(entry.get('profiles', {'default': []})))
-                    box.append(profiles)
-                    install = Gtk.Button(label='Install family / profile')
+                    keys = list(entry.get('profiles', {'default': []}))
+                    labels = ['Standard build' if k == 'default' else k.replace('-', ' ').capitalize() for k in keys]
+                    selector = Gtk.DropDown.new_from_strings(labels)
+                    selector.set_tooltip_text('Build options for this family. Choose individual installed variants in Customize.')
+                    if len(keys) > 1:
+                        box.append(selector)
+                    else:
+                        box.append(Gtk.Label(label='Standard build' if entry['method'] == 'installer'
+                                             else 'All bundled variants', xalign=0))
+                    status = Gtk.Label(xalign=0, wrap=True, max_width_chars=30, lines=2)
+                    status.set_ellipsize(3)
+                    status.add_css_class('caption')
+                    box.append(status)
+                    install = Gtk.Button(label='Install family')
                     install.add_css_class('suggested-action')
-                    def install_clicked(_button, item=entry, selector=profiles):
-                        profile = selector.get_selected_item().get_string()
-                        self.perform(lambda: studio.install(item['id'], profile))
+
+                    def install_clicked(_button, family=entry['id'], options=keys, profiles=selector):
+                        profile = options[profiles.get_selected()]
+                        replace = family in self.managed_profiles
+
+                        def build():
+                            if replace and not self.confirm_requirement(
+                                    'Replace the managed variants and any local edits in those folders? '
+                                    'Your current files are kept if the build fails.',
+                                    title='Reinstall this family?', action='Reinstall'):
+                                return 'Reinstall cancelled.'
+                            return studio.install(family, profile, reinstall=replace)
+                        self.perform(build)
+
                     install.connect('clicked', install_clicked)
                     box.append(install)
-                    if entry['kind'] == kind:
-                        flow.append(box)
-                        self.cards.append((box.get_parent(), (entry['name'] + ' ' + entry['repository']).lower()))
+                    self.family_cards[entry['id']] = (status, install, keys, labels, selector)
+                    flow.append(box)
+                    self.cards.append((box.get_parent(), (entry['name'] + ' ' + entry['repository']).lower()))
+            self.managed_profiles = {}
             import terminal_gtk
             terminal_gtk.build(self, studio)
             self.elements()
@@ -197,6 +228,9 @@ def create_application(studio):
             header.append(Gtk.Label(label=description, wrap=True, xalign=0, hexpand=True))
             self.button(header, 'Undo last change', lambda: studio.recover(True))
             page.append(header)
+            if group == 'plus':
+                self.tint_shell = Gtk.CheckButton(label='Tint GNOME Shell panel and menus (replaces the Shell theme via User Themes)')
+                page.append(self.tint_shell)
             flow = self.flow()
             page.append(flow)
             for item in items:
@@ -218,14 +252,21 @@ def create_application(studio):
                 card.append(heading)
                 details = Gtk.Label(xalign=0, wrap=True, max_width_chars=28)
                 if desktop:
-                    caption = item['icons'] + ' · Dash to ' + item['layout'].title()
+                    caption = item['icons'] + (' · Panel + Apps Menu' if item['layout'] == 'panel' else ' · Dash to Dock')
                     preview.set_tooltip_text('Layout illustration · ' + item['gtk'] + ' · User Themes')
                 else:
                     caption = item['accent'].title() + ' · Matching icons'
                 details.set_markup(f'<span foreground="{item["color"]}">●</span>  {caption}')
                 card.append(details)
-                self.button(card, 'Apply OS Look' if desktop else 'Apply Plus! theme',
-                            lambda key=item['id']: presets.apply(studio, group, key), suggested=True)
+                action = Gtk.Button(label='Apply OS Look' if desktop else 'Apply Plus! theme')
+                action.add_css_class('suggested-action')
+
+                def apply_preset(_button, key=item['id']):
+                    tint = group == 'plus' and self.tint_shell.get_active()
+                    self.perform(lambda: presets.apply(studio, group, key, tint_shell=tint))
+
+                action.connect('clicked', apply_preset)
+                card.append(action)
                 flow.append(card)
                 terms = ' '.join([title, caption, *item.values()]).lower()
                 self.cards.append((card.get_parent(), terms))
@@ -305,7 +346,7 @@ def create_application(studio):
             if failed:
                 dialog = Gtk.MessageDialog(transient_for=self, modal=True,
                                            message_type=Gtk.MessageType.ERROR,
-                                           buttons=Gtk.ButtonsType.CLOSE, text='Theme Studio',
+                                           buttons=Gtk.ButtonsType.CLOSE, text='Theme Studio Plus!',
                                            secondary_text=message)
                 dialog.connect('response', lambda box, _response: box.destroy())
                 dialog.present()
@@ -416,8 +457,8 @@ def create_application(studio):
             self.button(box, 'Enable Shell theme recovery after unlock…', lambda: enable_recovery(studio))
             self.button(box, 'Reset to Ubuntu defaults (Yaru)', lambda: studio.reset(True))
             self.button(box, 'Reset to distribution defaults', studio.reset)
-            self.button(box, 'Add Theme Studio to app grid', studio.add_launcher)
-            box.append(Gtk.Label(label='Only assets installed by Theme Studio can be removed. Active themes are protected. '
+            self.button(box, 'Add Theme Studio Plus! to app grid', studio.add_launcher)
+            box.append(Gtk.Label(label='Only assets installed by Theme Studio Plus! can be removed. Active themes are protected. '
                                        'Reset restores appearance settings and your original GTK4 configuration; it does not remove installed assets.',
                                  wrap=True, xalign=0))
 
@@ -449,7 +490,24 @@ def create_application(studio):
                     options.insert(0, 'Keep current')
                     selector.set_model(Gtk.StringList.new(options))
                     selector.set_selected(options.index(current) if current in options else 0)
-                self.managed.set_model(Gtk.StringList.new(sorted(studio.registry())))
+                registry = studio.registry()
+                self.managed.set_model(Gtk.StringList.new(sorted(registry)))
+                for family, (status, button, keys, labels, selector) in self.family_cards.items():
+                    record = registry.get(family)
+                    button.set_label('Reinstall family' if record else 'Install family')
+                    detail = 'Not installed by Studio'
+                    if record:
+                        profile = record.get('profile', 'default')
+                        if profile in keys:
+                            if self.managed_profiles.get(family) != profile:
+                                selector.set_selected(keys.index(profile))
+                            profile = labels[keys.index(profile)]
+                        variants = [Path(p) for p in record['paths']]
+                        state = 'Installed' if all(p.is_dir() for p in variants) else 'Needs repair'
+                        detail = f'{state} · {profile} · ' + ', '.join(p.name for p in variants)
+                    status.set_label(detail)
+                    status.set_tooltip_text(detail)
+                self.managed_profiles = {key: value.get('profile', 'default') for key, value in registry.items()}
                 self.saved.set_model(Gtk.StringList.new(sorted(read_json(studio.assets / 'looks.json', {}))))
                 self.summary.set_label(f"Installed: {len(inventory['gtk'])} GTK variants · {len(inventory['shell'])} Shell variants · "
                                        f"{len(inventory['icons'])} icon variants · {len(inventory['cursor'])} cursors")

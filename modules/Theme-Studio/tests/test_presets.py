@@ -1,4 +1,7 @@
-"""Preset coverage without session-bus access, elevation or online builds."""
+"""Test reversible desktop changes without elevation or online builds.
+Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
+temporary homes and mock settings keep the host desktop unchanged.
+"""
 import os
 from pathlib import Path
 import sys
@@ -72,6 +75,32 @@ class Presets(unittest.TestCase):
                     self.studio.recover(True)
                     self.assertEqual(self.css.read_text(), '/* independent styling */')
 
+    def test_opt_in_shell_and_widgets_undo(self):
+        gtk3 = self.studio.config / 'gtk-3.0/gtk.css'
+        gtk3.parent.mkdir()
+        gtk3.write_text('/* personal */')
+        with patch.object(ext, 'ensure') as ensure, patch.object(ext, 'status', return_value=''):
+            presets.apply(self.studio, 'plus', 'jazz', tint_shell=True)
+            ensure.assert_called_once_with(self.studio.data, [ext.USER_THEMES])
+            self.assertIn('#167e84', gtk3.read_text())
+            self.assertEqual(self.settings.get(SHELL, 'name'), "'RTD-Plus-jazz'")
+            self.studio.recover(True)
+            self.assertEqual(self.settings.get(SHELL, 'name'), "'original'")
+            self.assertEqual(gtk3.read_text(), '/* personal */')
+
+    def test_reinstall_rolls_back_copy_failure(self):
+        self.studio.install('dracula')
+        receipt = self.studio.registry()
+        target = Path(receipt['dracula']['paths'][0])
+        (target / 'local').touch()
+        with patch('studio.copy_assets', side_effect=OSError('full')):
+            with self.assertRaises(OSError):
+                self.studio.install('dracula', reinstall=True)
+        self.assertTrue((target / 'local').exists())
+        self.assertEqual(receipt, self.studio.registry())
+        self.studio.install('dracula', reinstall=True)
+        self.assertFalse((target / 'local').exists())
+
     def test_no_native_accent_or_matching_cursor(self):
         with patch.object(self.settings, 'has', return_value=False), patch.object(presets, 'pointer', return_value=None):
             message = presets.apply(self.studio, 'plus', 'jazz')
@@ -100,11 +129,12 @@ class Presets(unittest.TestCase):
                     path.touch()
                 presets.apply(self.studio, 'os', item['id'])
                 mac = item['layout'] == 'dock'
-                ensure.assert_called_once_with(self.studio.data, [ext.USER_THEMES, ext.DOCK if mac else ext.PANEL])
+                layout = [ext.DOCK] if mac else [ext.PANEL, ext.APPS_MENU]
+                ensure.assert_called_once_with(self.studio.data, [ext.USER_THEMES, *layout])
                 self.assertEqual(self.settings.get(INTERFACE, 'gtk-theme'), repr(item['gtk']))
                 self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), repr(item['icons']))
                 self.assertEqual(self.settings.get(ext.SHELL, 'enabled-extensions'),
-                                 repr(['other', ext.DOCK if mac else ext.PANEL, ext.USER_THEMES]))
+                                 repr(['other', *layout, ext.USER_THEMES]))
                 self.assertEqual(self.settings.get(WM, 'button-layout').startswith("'close"), mac)
                 self.studio.recover(True)
                 self.assertIn(ext.UBUNTU_DOCK, self.settings.get(ext.SHELL, 'enabled-extensions'))

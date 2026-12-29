@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Theme Studio's user-local appearance engine and CLI.
+"""Theme Studio Plus! user-local appearance engine and CLI.
 
 Run rtd-theme-studio list os as a desktop user to inspect available looks.
+Use apply-plus jazz --tint-shell to tint GNOME, or install orchis --reinstall to rebuild.
 Apply and undo affect the current account; installers only render launchers.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
@@ -355,7 +356,7 @@ class Studio:
             try:
                 fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
-                raise StudioError('Another Theme Studio operation is running.') from error
+                raise StudioError('Another Theme Studio Plus! operation is running.') from error
             yield
 
     def registry(self):
@@ -404,7 +405,7 @@ class Studio:
 <rect width="3840" height="2160" fill="url(#g)"/><ellipse cx="{offset}" cy="500" rx="1900" ry="1400" fill="url(#h)"/><path d="M0 1700 Q{offset} 700 3840 1500 V2160 H0Z" fill="{bg}" opacity=".45"/><path d="M0 1950 Q2400 {offset} 3840 1800 V2160 H0Z" fill="{bg}" opacity=".35"/></svg>''')
         return path
 
-    def install(self, family_id, profile="default"):
+    def install(self, family_id, profile="default", *, reinstall=False):
         if os.geteuid() == 0:
             raise StudioError('Refusing to install a per-user theme with administrator privileges.')
         entry = next((e for e in catalog() if e['id'] == family_id), None)
@@ -414,7 +415,7 @@ class Studio:
             raise StudioError('Unsupported build profile for this family.')
         with self.lock():
             registry = self.registry()
-            if family_id in registry:
+            if family_id in registry and not reinstall:
                 existing = registry[family_id].get('profile', 'default')
                 if existing != profile and profile != 'default':
                     raise StudioError(f'Family already installed with profile {existing}; reset and remove it before choosing another profile.')
@@ -448,17 +449,34 @@ class Studio:
                     raise StudioError('This source has no ready-to-install assets. Build support is needed for this revision.')
                 destination = self.safe(self.data / ('themes' if entry['kind'] == 'theme' else 'icons'))
                 destination.mkdir(parents=True, exist_ok=True)
+                previous = [Path(p) for p in registry.get(family_id, {}).get('paths', [])]
+                for path in previous:
+                    if path.parent != destination or path.name in ('.', '..') or path.is_symlink() or (
+                            path.exists() and not path.is_dir()):
+                        raise StudioError(f'Invalid managed directory: {path}')
+                    self.safe(path)
                 targets = []
                 for candidate in candidates:
                     name = entry['name'].replace(' ', '-') if candidate == root else candidate.name
                     target = self.safe(destination / name)
-                    if target.exists() or target.is_symlink() or target in targets:
+                    if (target.exists() and target not in previous) or target.is_symlink() or target in targets:
                         raise StudioError(f'Will not overwrite an existing theme: {target}')
                     targets.append(target)
                 sibling_roots = {candidate.resolve(): target for candidate, target in zip(candidates, targets)}
+                for path in previous:
+                    if path not in targets:
+                        self.check_unused(path)
                 copied = []
+                backups = {}
                 skipped = 0
                 try:
+                    # Move only receipt-owned directories; a failed rebuild
+                    # must leave even a partially damaged installation usable.
+                    for path in previous:
+                        if path.exists():
+                            backup = destination / ('.rtd-backup-' + uuid.uuid4().hex)
+                            path.rename(backup)
+                            backups[path] = backup
                     for candidate, target in zip(candidates, targets):
                         copied.append(target)
                         skipped += copy_assets(candidate, target, stage, entry['kind'], sibling_roots)
@@ -476,7 +494,11 @@ class Studio:
                     for target in copied:
                         if target.exists():
                             shutil.rmtree(target)
+                    for path, backup in backups.items():
+                        backup.rename(path)
                     raise
+                for backup in backups.values():
+                    shutil.rmtree(backup)
                 message = f"Installed {len(targets)} variants of {entry['name']}. Select an installed variant to apply."
                 if skipped:
                     message += f' Omitted {skipped} dangling upstream asset links; missing icons use theme inheritance.'
@@ -504,7 +526,12 @@ class Studio:
             if executable.exists():
                 args += ['--ro-bind', '/usr/bin/false', str(executable.resolve())]
         args += ['--bind', str(source), '/source', '--bind', str(output), '/output', '--chdir', '/source' + ('/' + build_dir if build_dir != '.' else ''),
-                 'bash', './install.sh', '-d', '/output'] + entry.get('profiles', {'default': []})[profile]
+                 'bash', './install.sh']
+        options = entry.get('profiles', {'default': []})[profile]
+        # McMojave consumes the argument *after* its destination too.
+        # Its boolean folder option must therefore come first.
+        destination = ['-d', '/output']
+        args += options + destination if entry['id'] == 'mcmojave-circle' else destination + options
         try:
             run(args)
             normalize_build_links(output, source)
@@ -514,23 +541,26 @@ class Studio:
                 f'unprivileged as desktop UID {os.geteuid()}; /output is its temporary sandbox staging directory.\n{error}'
             ) from error
 
+    def check_unused(self, path):
+        for schema, key in ((INTERFACE, 'gtk-theme'), (INTERFACE, 'icon-theme'),
+                            (INTERFACE, 'cursor-theme'), (SHELL, 'name')):
+            if self.settings.has(schema, key) and self.settings.get(schema, key) == quote(path.name):
+                raise StudioError('This family is active. Apply another look or reset before removing it.')
+        css = self.config / 'gtk-4.0/gtk.css'
+        if css.is_file() and path.as_uri() in css.read_text():
+            raise StudioError('GTK4 styling still uses this family. Reset styling before removal.')
+
     def uninstall(self, family_id):
         with self.lock():
             registry = self.registry()
             if family_id not in registry:
-                raise StudioError('Only families installed by Theme Studio can be removed.')
+                raise StudioError('Only families installed by Theme Studio Plus! can be removed.')
             paths = [Path(p) for p in registry[family_id]['paths']]
             for path in paths:
                 if path.parent not in (self.data / 'themes', self.data / 'icons') or path.is_symlink():
                     raise StudioError('Invalid managed asset path; refusing removal.')
                 self.safe(path)
-                for schema, key in ((INTERFACE, 'gtk-theme'), (INTERFACE, 'icon-theme'),
-                                    (INTERFACE, 'cursor-theme'), (SHELL, 'name')):
-                    if self.settings.has(schema, key) and self.settings.get(schema, key) == quote(path.name):
-                        raise StudioError('This family is active. Apply another look or reset before removing it.')
-                css = self.config / 'gtk-4.0/gtk.css'
-                if css.is_file() and path.as_uri() in css.read_text():
-                    raise StudioError('GTK4 styling still uses this family. Reset styling before removal.')
+                self.check_unused(path)
             for path in paths:
                 if path.exists():
                     shutil.rmtree(path)
@@ -649,16 +679,21 @@ class Studio:
                 changes, next_layout = transition(self.settings, changes, previous, layout)
             for schema, key, value in changes:
                 self.settings.check(schema, key, value)
-            from gtk4_styles import COMPACT_START, compact_gtk3
+            from gtk4_styles import COMPACT_START, PLUS_START, compact_gtk3, highlight_css
             gtk3 = self.config / 'gtk-3.0/gtk.css'
-            edit_gtk3 = (compact is not None and not gtk3.is_symlink() and not gtk3.parent.is_symlink()
-                         and (compact or (gtk3.is_file() and COMPACT_START.encode() in gtk3.read_bytes())))
+            edit_gtk3 = False
+            if not gtk3.is_symlink() and not gtk3.parent.is_symlink() and (compact is not None or highlight or complete):
+                existing = gtk3.read_bytes() if gtk3.is_file() else b''
+                edit_gtk3 = bool(compact or highlight or COMPACT_START.encode() in existing or PLUS_START.encode() in existing)
             folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or highlight),
                                    include_gtk3=edit_gtk3, layout=previous)
             atomic_json(pending, {'snapshot': folder.name})
             try:
                 if edit_gtk3:
-                    compact_gtk3(gtk3, compact)
+                    if compact is not None:
+                        compact_gtk3(gtk3, compact)
+                    if highlight or complete or gtk4:
+                        highlight_css(gtk3, highlight)
                 if gtk4:
                     from gtk4_styles import stylesheet
                     baseline = self.gtk4_baseline()
@@ -671,7 +706,6 @@ class Studio:
                         css.unlink(missing_ok=True)
                         css.write_text(stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')))
                 if highlight:
-                    from gtk4_styles import highlight_css
                     target = self.safe(self.config / 'gtk-4.0')
                     target.mkdir(parents=True, exist_ok=True)
                     highlight_css(target / 'gtk.css', highlight)
@@ -828,6 +862,8 @@ class Studio:
                     notice += f' Disabled conflicting extensions: {names}.'
             if layout:
                 requested.append(extensions.LAYOUTS[layout])
+                if desktop_style in ('classic', 'win10'):
+                    requested.append(extensions.APPS_MENU)
             self.safe(self.data / 'gnome-shell/extensions')
             extensions.prepare(self, requested)
             if desktop_style:
@@ -975,7 +1011,7 @@ class Studio:
             raise StudioError('The app launcher is a symbolic link; refusing to overwrite its target.')
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(launcher(HERE))
-        return 'Theme Studio added to your app grid.'
+        return 'Theme Studio Plus! added to your app grid.'
 
 
 def launcher(folder):
@@ -1002,7 +1038,7 @@ def terminal(studio):
                'Reset Ubuntu appearance', 'Reset distribution appearance', 'Recover interrupted change', 'Add to app grid',
                'OS Look', 'Plus! 98', 'Terminal theme', 'Install fonts', 'Undo terminal theme']
     while True:
-        print('\nRTD Theme Studio\n' + '\n'.join(f'{i+1}. {name}' for i, name in enumerate(actions)) + '\n0. Exit')
+        print('\nTheme Studio Plus!\n' + '\n'.join(f'{i+1}. {name}' for i, name in enumerate(actions)) + '\n0. Exit')
         choice = input('Choose: ').strip()
         try:
             if choice == '0':
@@ -1084,7 +1120,10 @@ def main(argv=None):
         p = sub.add_parser(name)
         p.add_argument('id')
         if name == 'install':
+            p.add_argument('--reinstall', action='store_true', help='Rebuild a managed family, retaining the old files on failure')
             p.add_argument('--profile', default='default', help='Family build profile; see list catalog for supported profiles')
+        if name == 'apply-plus':
+            p.add_argument('--tint-shell', action='store_true', help='Use a matching panel and menu palette via User Themes')
     term = sub.add_parser('apply-terminal', help='Style a default terminal profile and/or interactive prompt')
     term.add_argument('--target', choices=['auto', *themes.TARGETS], default='auto')
     term.add_argument('--shell', choices=themes.SHELLS)
@@ -1115,7 +1154,7 @@ def main(argv=None):
         parser.error('--terminal cannot be combined with a subcommand')
     try:
         if os.geteuid() == 0:
-            raise StudioError('Run Theme Studio as your logged-in desktop user, without sudo.')
+            raise StudioError('Run Theme Studio Plus! as your logged-in desktop user, without sudo.')
         studio = Studio()
         if args.command == 'shell-status':
             from gnome_extensions import shell_status
@@ -1157,18 +1196,18 @@ def main(argv=None):
             return 0
         desktop = os.environ.get('XDG_CURRENT_DESKTOP', '').lower()
         if desktop and 'gnome' not in desktop and 'ubuntu' not in desktop:
-            raise StudioError('Theme Studio targets GNOME. Use your desktop’s native appearance settings.')
+            raise StudioError('Theme Studio Plus! targets GNOME. Use your desktop’s native appearance settings.')
         if args.terminal:
             terminal(studio)
         elif not args.command:
             from studio_gtk import launch
             launch(studio)
         elif args.command in ('apply-os', 'apply-plus'):
-            print(presets.apply(studio, args.command.removeprefix('apply-'), args.id))
+            print(presets.apply(studio, args.command.removeprefix('apply-'), args.id, tint_shell=getattr(args, 'tint_shell', False)))
         elif args.command == 'apply':
             print(studio.apply(**{k: v for k, v in vars(args).items() if k not in ('command', 'terminal')}))
         else:
-            actions = {'install': lambda: studio.install(args.id, args.profile), 'uninstall': lambda: studio.uninstall(args.id),
+            actions = {'install': lambda: studio.install(args.id, args.profile, reinstall=args.reinstall), 'uninstall': lambda: studio.uninstall(args.id),
                        'apply-look': lambda: studio.apply_look(args.id), 'save-look': lambda: studio.save_look(args.id),
                        'reset': lambda: studio.reset(args.ubuntu), 'undo': lambda: studio.recover(True),
                        'recover': studio.recover, 'add-launcher': studio.add_launcher}
@@ -1178,7 +1217,7 @@ def main(argv=None):
         print(error, file=sys.stderr)
         return 125
     except (StudioError, OSError, ValueError, tarfile.TarError) as error:
-        print(f'Theme Studio: {error}', file=sys.stderr)
+        print(f'Theme Studio Plus!: {error}', file=sys.stderr)
         return 1
     except (KeyboardInterrupt, EOFError):
         return 130

@@ -83,7 +83,7 @@ def confirm(message, *, title='Install theme requirements?', action='Install and
                     return question.run() == Gtk.ResponseType.OK
                 finally:
                     question.destroy()
-    raise ValueError(message + ' Open RTD Theme Studio in a desktop session or terminal to confirm.')
+    raise ValueError(message + ' Open Theme Studio Plus! in a desktop session or terminal to confirm.')
 
 
 def require(*commands):

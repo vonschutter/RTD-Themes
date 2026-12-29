@@ -1,8 +1,8 @@
-# RTD Theme Studio
+# Theme Studio Plus!
 
 [RTD Themes](../../README.md) · [Desktop screenshots](../../doc/GALLERY.md) · [Sources](REFERENCES.md) · [Validation](VALIDATION.md)
 
-Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **RTD Theme Studio**, or open **RTD → RTD Theme Studio** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
+Theme Studio Plus! is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **Theme Studio Plus!**, or open **RTD → Theme Studio Plus!** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
 
 | I want to… | Open |
 | --- | --- |
@@ -41,17 +41,17 @@ Select **Apply OS Look** on a light or dark card. Studio checks the extensions f
 
 | Selection | Required GNOME extensions |
 | --- | --- |
-| Windows 95 Classic or Windows 10 | User Themes and Dash to Panel |
+| Windows 95 Classic or Windows 10 | User Themes, Dash to Panel and Apps Menu |
 | Mac | User Themes and Dash to Dock |
 | A custom GNOME Shell theme without a layout change | User Themes only |
 
-Studio reuses compatible extensions, repairs missing or damaged user settings schemas when possible, and requests approval to install missing extensions. It enables the required extensions and verifies activation. Switching layouts turns off the competing dock or panel, not unrelated extensions. **Plus!**, wallpaper-only and terminal changes do not require a Shell extension.
+Studio reuses compatible extensions, repairs missing or damaged user settings schemas when possible, and requests approval to install missing extensions. It enables the required extensions and verifies activation. Switching layouts turns off the competing dock or panel, not unrelated extensions. Standard **Plus!**, wallpaper-only and terminal changes do not require a Shell extension.
 
 ### Plus! palettes
 
 ![Plus! tab showing six of the 18 wallpapers, including Falling Leaves](Media_files/plus-gallery.png)
 
-Choose **Apply Plus! theme** to set the wallpaper, matching desktop and folder icons, a native accent where supported, and highlights in compatible GTK 4 applications. Studio selects a suitable installed pointer if it finds one. It leaves the GTK theme, light/dark mode, Shell theme, window buttons, layout and terminal settings alone.
+Choose **Apply Plus! theme** to set the wallpaper, matching desktop and folder icons, a native accent where supported, and highlights in compatible GTK 3 and 4 applications. Studio selects a suitable installed pointer if it finds one. By default it leaves the Shell theme alone. Select **Tint GNOME Shell panel and menus** (or run `rtd-theme-studio apply-plus jazz --tint-shell`) to switch to a matching User Themes stylesheet. Undo restores the previous Shell choice and widget styles. The layout, GTK theme selection, light/dark mode and terminal are unchanged.
 
 #### Falling Leaves
 
@@ -74,11 +74,11 @@ Both standalone and managed installations make [40 icon variants](../../icon/REA
 | [![GTK family cards with build-profile selectors and install buttons](Media_files/themes.png)](Media_files/themes.png) | [![Tela, Tela Circle, WhiteSur and other icon families](Media_files/icons.png)](Media_files/icons.png) |
 
 1. Search for a family. **Preview & upstream documentation** opens its GitHub page.
-2. Choose a build profile. Options vary by family and can include compact, all colors, solid and high definition.
-3. Select **Install family / profile**. This adds variants to your account **without applying them**.
+2. Cards show sample files from the bundled sources. **Standard build** runs the original installer without extra options; prebuilt families include all shipped variants. If multiple builds are supported, choose a profile. Options vary by family and can include compact, all colors, solid and high definition.
+3. Select **Install family**. This adds variants to your account **without applying them**.
 4. Open **Customize** to select the installed variants.
 
-All 16 GTK and 17 icon families have [local, checksum-verified source archives](../../archive/README.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. To switch build profiles for an installed family, first apply a different look or reset, then remove the inactive family in **Library & Recovery** and reinstall it.
+All 16 GTK and 17 icon families have [local, checksum-verified source archives](../../archive/README.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
 
 ## Terminal
 
@@ -168,7 +168,7 @@ A saved look records the appearance components, local wallpaper path, mode, acce
 | You want a clean starting point | **Reset to distribution defaults** or **Reset to Ubuntu defaults (Yaru)**. The Ubuntu option needs installed Yaru GTK and icon themes. |
 | You want to remove a downloaded family | Switch away from it first, then **Remove selected managed family**. Studio refuses to remove active or unmanaged themes. |
 | The top bar loses its style after unlocking | [Check the saved theme and enable optional recovery](#shell-theme-after-unlock). |
-| You started from a checkout | **Add Theme Studio to app grid** creates a personal launcher. Keep the checkout in place so the launcher still works. |
+| You started from a checkout | **Add Theme Studio Plus! to app grid** creates a personal launcher. Keep the checkout in place so the launcher still works. |
 
 For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop and terminal Undo leave installed assets in place.
 

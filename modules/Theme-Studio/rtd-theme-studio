@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#::                    RTD THEME STUDIO // Linux
+#::                    THEME STUDIO PLUS! // Linux
 #:: Author(s):    Vonschutter and the RTD team
 #:: Version:      1.03
 #:: Purpose:      Open the desktop editor or run a user-local appearance command.
@@ -15,7 +15,7 @@
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
-	printf 'Theme Studio requires Bash 4.4 or newer (found %s).\n' "$BASH_VERSION" >&2
+	printf 'Theme Studio Plus! requires Bash 4.4 or newer (found %s).\n' "$BASH_VERSION" >&2
 	exit 1
 fi
 
@@ -32,17 +32,17 @@ readonly SCRIPT_PATH SCRIPT_DIR
 
 theme_studio::error() {
 	local message="$*"
-	printf 'Theme Studio: %s\n' "$message" >&2
+	printf 'Theme Studio Plus!: %s\n' "$message" >&2
 	[[ ${RTD_NONINTERACTIVE:-0} != 1 && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || return 0
 	# Standalone installations do not require Core or its package catalog.
 	if command -v zenity >/dev/null; then
-		zenity --error --no-markup --title='RTD Theme Studio' --text="$message"
+		zenity --error --no-markup --title='Theme Studio Plus!' --text="$message"
 	elif command -v yad >/dev/null; then
-		yad --error --no-markup --title='RTD Theme Studio' --text="$message"
+		yad --error --no-markup --title='Theme Studio Plus!' --text="$message"
 	elif command -v kdialog >/dev/null; then
 		kdialog --error "$message"
 	else
-		notify-send 'RTD Theme Studio' "$message" || :
+		notify-send 'Theme Studio Plus!' "$message" || :
 	fi
 }
 
@@ -79,7 +79,7 @@ theme_studio::main() {
 	# Dependency setup is the only operation allowed as root.  In particular,
 	# never let an elevated helper continue into the per-user theme installer.
 	if ((EUID == 0)); then
-		theme_studio::error "Run Theme Studio as your logged-in desktop user, without sudo. Administrator access is requested separately when system dependencies are needed."
+		theme_studio::error "Run Theme Studio Plus! as your logged-in desktop user, without sudo. Administrator access is requested separately when system dependencies are needed."
 		return 1
 	fi
 
@@ -92,7 +92,7 @@ theme_studio::main() {
 		# Use the installer's read-only report, not another list of distro packages.
 		local details answer
 		details=$(/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py" --check 2>&1) || :
-		details="Missing Theme Studio runtime. $details
+		details="Missing Theme Studio Plus! runtime. $details
 Install these system requirements and continue? Administrator access is required."
 		if [[ ${RTD_NONINTERACTIVE:-0} == 1 ]]; then
 			printf '%s\n' "$details" >&2

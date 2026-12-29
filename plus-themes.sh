@@ -4,7 +4,7 @@ VERSION="1.00"
 #::                         RTD THEMES // Linux
 #:: Author(s):    SLS and the RTD team
 #:: Version:      1.00
-#:: Purpose:      Bootstrap Theme Studio or dispatch appearance and legacy asset tasks.
+#:: Purpose:      Bootstrap Theme Studio Plus! or dispatch appearance and legacy asset tasks.
 #:: Value:        Standalone and managed installs prepare the same launchers and assets.
 #:: Usage:        Install system-wide with consent. Open Studio without sudo.
 #:: Examples:     bash plus-themes.sh --install
@@ -59,7 +59,7 @@ theme::install() (
         fi
         root=$(realpath -m -- "$2")
     elif (( EUID != 0 )); then
-        echo "RTD Themes needs administrator access to install Theme Studio, icons and wallpapers for all users." >&2
+        echo "RTD Themes needs administrator access to install Theme Studio Plus!, icons and wallpapers for all users." >&2
         command -v sudo >/dev/null || { echo "Run the installer as root or with sudo." >&2; exit 1; }
         # Pass only the complete bootstrap functions, never unread pipe input.
         exec sudo -H /bin/bash -c "$(declare -f theme::install_packages theme::install); theme::install"
@@ -128,10 +128,10 @@ case "${1:-}" in
     -h|--help)
         cat <<'HELP'
 RTD Plus! — local desktop themes
-  --studio        Open Theme Studio (default for desktop users)
+  --studio        Open Theme Studio Plus! (default for desktop users)
   --install-plasma  Install bundled Plasma themes for this account
 Administrator options:
-  --install       Install RTD Theme Studio, all icon packs and wallpapers from main
+  --install       Install Theme Studio Plus!, all icon packs and wallpapers from main
   --terminal      Install Nerd Fonts and the Starship Bash theme (also --term, --bash)
   --gtk, --kde, --icons, --fonts, --wallpaper, --all
 HELP
@@ -142,7 +142,7 @@ HELP
         modules="$here/modules"
         [[ -x "$modules/Theme-Studio/rtd-theme-studio" ]] || modules="$here/../modules"
         if (( EUID == 0 )); then
-            echo "Run Theme Studio as your desktop user, without sudo." >&2
+            echo "Run Theme Studio Plus! as your desktop user, without sudo." >&2
             exit 1
         fi
         shift
@@ -274,7 +274,7 @@ theme::add_global ()
 	# An installed Studio already owns the system icon packs and backgrounds.
 	# Legacy OEM extras may add GTK/KDE and terminal themes, not replace those assets.
 	if [[ -f ${_my_scriptdir%/themes}/theme-assets/receipt.json && ( $1 == --icon || $1 == --wallpaper ) ]]; then
-		write_status "Using the registered Theme Studio assets."
+		write_status "Using the registered Theme Studio Plus! assets."
 		return 0
 	fi
 	case "${1}" in

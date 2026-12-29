@@ -1,7 +1,11 @@
-"""Appearance-only transitions. Never clear the GNOME settings tree."""
-from gnome_extensions import DOCK, PANEL, SHELL, UBUNTU_DOCK, USER_THEMES
+"""Preserve original layout and menu settings across Theme Studio Plus! changes.
 
-DASH = {PANEL, DOCK, UBUNTU_DOCK}
+Used by rtd-theme-studio apply-os win10-light and reset as the GNOME user.
+Requires PyGObject; no elevation, prompts or writes outside appearance settings.
+"""
+from gnome_extensions import APPS_MENU, DOCK, PANEL, SHELL, UBUNTU_DOCK, USER_THEMES
+
+DASH = {PANEL, DOCK, UBUNTU_DOCK, APPS_MENU}
 DASH_SCHEMAS = {'org.gnome.shell.extensions.dash-to-dock', 'org.gnome.shell.extensions.dash-to-panel'}
 LISTS = ('disabled-extensions', 'enabled-extensions')
 
@@ -37,6 +41,13 @@ def transition(settings, changes, previous, layout):
             continue
         if layout:
             baseline[key] = previous.get(key, [item for item in unpack(settings.get(SHELL, key)) if item in DASH])
+            if layout == 'dock' and key in previous:
+                values = unpack(incoming.get((SHELL, key), settings.get(SHELL, key)))
+                if APPS_MENU in previous[key] and APPS_MENU not in values:
+                    values.insert(0, APPS_MENU)
+                elif APPS_MENU not in previous[key] and APPS_MENU in values:
+                    values.remove(APPS_MENU)
+                incoming[SHELL, key] = GLib.Variant('as', values).print_(True)
         elif key in previous:
             current = settings.get(SHELL, key)
             values = unpack(incoming.get((SHELL, key), current))

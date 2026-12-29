@@ -1,8 +1,8 @@
 # RTD Themes
 
-Use **RTD Theme Studio** to give GNOME a familiar layout, change the colors and wallpaper, or set up your terminal.
+Use **Theme Studio Plus!** to give GNOME a familiar layout, change the colors and wallpaper, or set up your terminal.
 
-[Install RTD Themes](#install-rtd-themes) · [Theme Studio guide](modules/Theme-Studio/README.md) · [Screenshot gallery](doc/GALLERY.md) · [Terminal themes](#terminal-themes) · [Full RTD Setup](https://github.com/vonschutter/RTD-Setup#install)
+[Install RTD Themes](#install-rtd-themes) · [Theme Studio Plus! guide](modules/Theme-Studio/README.md) · [Screenshot gallery](doc/GALLERY.md) · [Terminal themes](#terminal-themes) · [Full RTD Setup](https://github.com/vonschutter/RTD-Setup#install)
 
 ![Falling Leaves wallpaper with orange and red maple leaves on a dark forest floor](modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg)
 
@@ -26,7 +26,7 @@ bash plus-themes.sh --install
 
 The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](install_themes.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow about **1.2 GiB** for the checkout and icons, plus prerequisites and temporary space during updates.
 
-- **Menu:** Search for **RTD Theme Studio** to open Theme Studio, or run `rtd-theme-studio` without sudo.
+- **Menu:** Search for **Theme Studio Plus!** to open Theme Studio Plus!, or run `rtd-theme-studio` without sudo.
 - **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Choose one in **Customize → Icon pack**, then click **Apply selected elements**.
 - **Wallpapers:** Find all 87 images in **Settings → Appearance** on GNOME or browse `/usr/share/backgrounds/RTD`. The installer also links the images in `/usr/share/wallpapers` for Plasma.
 
@@ -34,22 +34,22 @@ Installation leaves your current wallpaper, icons, layout and shell settings unc
 
 ## Getting started
 
-Full RTD desktop and VDI installations already include **RTD → RTD Theme Studio**. With an existing managed installation, `--install` asks the installed Setup to update the selected components, adding Themes if necessary. It does not create a second checkout or independently overwrite managed registrations.
+Full RTD desktop and VDI installations already include **RTD → Theme Studio Plus!**. With an existing managed installation, `--install` asks the installed Setup to update the selected components, adding Themes if necessary. It does not create a second checkout or independently overwrite managed registrations.
 
 | Open | Installed command | From this checkout |
 | --- | --- | --- |
-| Theme Studio on GNOME | `rtd-theme-studio` | `./plus-themes.sh --studio` |
+| Theme Studio Plus! on GNOME | `rtd-theme-studio` | `./plus-themes.sh --studio` |
 | Studio’s interactive text menu | `rtd-theme-studio --terminal` | `./plus-themes.sh --studio --terminal` |
 
 **Updating:** Close Studio. For a standalone installation, rerun the [install command](#install-rtd-themes). It fetches the latest `main` and stops if the checkout has local changes. For full RTD, use `rtd-self-update`. If an older updater only downloaded the installer, follow the [upgrade instructions](https://github.com/vonschutter/RTD-Setup#upgrading-an-existing-installation).
 
-## Theme Studio on GNOME
+## Theme Studio Plus! on GNOME
 
 Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Windows 95 Classic, Windows 10 or Mac in light or dark mode.
 
 | [OS Look](modules/Theme-Studio/README.md#os-look-and-plus) | [Plus!](modules/Theme-Studio/README.md#plus-palettes) |
 | --- | --- |
-| [![All six OS layout choices in Theme Studio](modules/Theme-Studio/Media_files/os-look.png)](modules/Theme-Studio/Media_files/os-look.png) | [![Plus! 98 wallpaper cards with matching accent colors](modules/Theme-Studio/Media_files/plus-gallery.png)](modules/Theme-Studio/Media_files/plus-gallery.png) |
+| [![All six OS layout choices in Theme Studio Plus!](modules/Theme-Studio/Media_files/os-look.png)](modules/Theme-Studio/Media_files/os-look.png) | [![Plus! 98 wallpaper cards with matching accent colors](modules/Theme-Studio/Media_files/plus-gallery.png)](modules/Theme-Studio/Media_files/plus-gallery.png) |
 | Changes the taskbar or dock, window controls, application style, icons and wallpaper. | Pick from 18 palettes. Change highlights, icons, wallpaper and an available pointer without moving the panel or window buttons. |
 
 ### Try Falling Leaves on Mac Dark
@@ -72,7 +72,7 @@ The Chris Titus-inspired Starship prompts show your username, directory and loca
 | --- | --- |
 | ![Studio preview with rounded ends](doc/image/README/terminal/titus-rounded.png) | ![Studio preview with pointed ends](doc/image/README/terminal/titus-sharp.png) |
 
-1. In [**Theme Studio → Terminal**](modules/Theme-Studio/README.md#terminal), select your terminal and the shell you use (**Bash** or **Zsh**).
+1. In [**Theme Studio Plus! → Terminal**](modules/Theme-Studio/README.md#terminal), select your terminal and the shell you use (**Bash** or **Zsh**).
 2. Under **Prompt**, choose **Starship · Titus Rounded** or **Starship · Titus Sharp**. For the look above, keep **GNOME Dark** and **DroidSansM Nerd Font** at **10 pt**.
 3. Click **Apply terminal theme**, review any installation prompts, then open a **new terminal window**. To go back, select **Undo terminal change** and open another window.
 

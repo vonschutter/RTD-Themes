@@ -1,4 +1,9 @@
-"""Studio presets: desktop structure (OS Look) and independent Plus! palettes."""
+"""Apply desktop layouts or Plus! palettes without replacing system theme files.
+
+Use rtd-theme-studio apply-plus jazz [--tint-shell] or apply-os win10-dark.
+Requires Python 3, GTK and GNOME; user-local assets persist after Undo.
+Extension installation asks before changes; use --noninteractive for automation.
+"""
 from pathlib import Path
 import re
 import shutil
@@ -105,7 +110,38 @@ def pointer(studio, dark, mac=False, accent=None):
                  (Path(installed[name]) / 'cursors/left_ptr').is_file()), None)
 
 
-def apply(studio, group, key):
+def palette_shell(studio, item):
+    """Layer palette highlights on the stock Shell via User Themes."""
+    name = 'RTD-Plus-' + item['id']
+    folder = studio.safe(studio.data / 'themes' / name)
+    from gtk4_styles import palette_ink
+    color = item['color']
+    panel = '#' + ''.join(f'{24 + int(color[n:n+2], 16) // 4:02x}' for n in (1, 3, 5))
+    css = f"""/* RTD Plus! */
+#panel, .popup-menu-content, .quick-settings {{
+  background-color: {panel}; color: white;
+  border-bottom: 3px solid {color};
+}}
+#panel .panel-button:hover, #panel .panel-button:active,
+.popup-menu-item:active, .popup-menu-item:checked, .quick-toggle:checked {{
+  background-color: {color}; color: {palette_ink(color)};
+}}
+"""
+    if folder.exists() or folder.is_symlink():
+        path = folder / 'gnome-shell/gnome-shell.css'
+        if folder.is_symlink() or not path.is_file() or path.read_text() != css:
+            raise ValueError(f'Cannot replace existing Shell theme: {folder}')
+    else:
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
+            stage = Path(tmp) / name / 'gnome-shell'
+            stage.mkdir(parents=True)
+            (stage / 'gnome-shell.css').write_text(css)
+            stage.parent.rename(folder)
+    return name
+
+
+def apply(studio, group, key, *, tint_shell=False):
     from studio import INTERFACE, StudioError
     items = os_looks() if group == 'os' else plus_themes()
     item = next((entry for entry in items if entry['id'] == key), None)
@@ -125,6 +161,8 @@ def apply(studio, group, key):
         values['cursor'] = pointer(studio, key in ('cityscape', 'corbis', 'jazz', 'horror',
                                                   'photodisc', 'rock-n-roll', 'science-fiction'), accent=item['accent'])
         values['highlight'] = item['color']
+        if tint_shell:
+            values['shell'] = palette_shell(studio, item)
     result = studio.apply(complete=group == 'os', **values)
     if not native:
         result += ' This GNOME version has no native accent setting.'

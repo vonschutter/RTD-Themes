@@ -151,7 +151,7 @@ def prepare(root, new, revision, managed):
     studio = (base if managed else live) / 'modules/Theme-Studio'
     check = SOURCE / 'modules/Theme-Studio'
     require(os.access(check / 'rtd-theme-studio', os.X_OK) and (check / 'studio.py').is_file()
-            and (check / 'Media_files/rtd-theme-studio.svg').is_file(), 'Missing Theme Studio')
+            and (check / 'Media_files/rtd-theme-studio.svg').is_file(), 'Missing Theme Studio Plus!')
     wallpapers = live / 'wallpaper'
     pictures = sorted(wallpapers / p.name for p in (SOURCE / 'wallpaper').glob('*')
                       if p.is_file() and not p.is_symlink() and p.suffix.lower() in ('.jpg', '.jpeg', '.png'))
@@ -278,7 +278,7 @@ def install(root, revision):
             require(path.exists(), f'Broken registration: {path}')
         undo.pop_all()
     print('Installed RTD icon themes and wallpapers. '
-          'Open RTD Theme Studio from the menu or run rtd-theme-studio as your desktop user.')
+          'Open Theme Studio Plus! from the menu or run rtd-theme-studio as your desktop user.')
 
 
 if __name__ == '__main__':
