@@ -1,4 +1,10 @@
-"""User-scoped fonts and Starship. No archive installer or downloaded shell script runs."""
+"""Install fonts and Starship for Theme Studio without running archive scripts.
+
+Examples: rtd-theme-studio install-font bundled; rtd-theme-studio install-font hack.
+Uses Python 3, Fontconfig and a local archive reader or verified HTTPS downloads.
+Microsoft Core Fonts requires interactive licence review and administrator
+authorization; it is never installed silently in unattended mode.
+"""
 import hashlib
 import json
 import os
@@ -81,6 +87,8 @@ def installed_fonts(mono=False):
 
 def core_fonts():
     """Let the distribution display its own licence and authorization prompts."""
+    if os.getenv('RTD_NONINTERACTIVE') == '1':
+        raise StudioError('Microsoft Core Fonts requires interactive licence review. Retry without unattended mode.')
     if not requirements.system_tool('apt-get'):
         raise StudioError('Microsoft Core Fonts requires Debian/Ubuntu contrib or multiverse. '
                           'Cascadia Code and Cascadia Mono are available on all supported systems.')

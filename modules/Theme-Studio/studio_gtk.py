@@ -1,7 +1,9 @@
 """Theme Studio desktop editor. Run rtd-theme-studio without sudo to preview and apply looks.
 
 Requires GTK 4, Libadwaita, PyGObject and the bundled application artwork.
-Use rtd-theme-studio --terminal for the same backend without this window.
+Use rtd-theme-studio --terminal for the same backend without this window, or
+rtd-theme-studio --noninteractive list installed for automation. Confirm host
+changes before elevation. Failed actions open a dialog; cancellation does not.
 """
 import threading
 
@@ -258,13 +260,15 @@ def create_application(studio):
 
             def worker():
                 requirements.dialog.confirm = self.confirm_requirement
+                failed = False
                 try:
                     message = action()
                 except requirements.Cancelled as error:
                     message = str(error)
                 except Exception as error:
+                    failed = True
                     message = f'Could not complete this operation: {error}'
-                GLib.idle_add(self.finished, str(message))
+                GLib.idle_add(self.finished, str(message), failed)
 
             threading.Thread(target=worker, daemon=False).start()
 
@@ -292,12 +296,19 @@ def create_application(studio):
             ready.wait()
             return accepted
 
-        def finished(self, message):
+        def finished(self, message, failed=False):
             self.busy = False
             self.content.set_sensitive(True)
             self.spinner.stop()
             self.message.set_label(message)
             self.refresh()
+            if failed:
+                dialog = Gtk.MessageDialog(transient_for=self, modal=True,
+                                           message_type=Gtk.MessageType.ERROR,
+                                           buttons=Gtk.ButtonsType.CLOSE, text='Theme Studio',
+                                           secondary_text=message)
+                dialog.connect('response', lambda box, _response: box.destroy())
+                dialog.present()
             return False
 
         def filter_items(self, *_):

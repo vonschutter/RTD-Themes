@@ -198,6 +198,8 @@ The [Themes installer](../../install_themes.py) prepares Studio's software and t
 
 ## Requirements and troubleshooting
 
+If Studio cannot start, the launcher shows a desktop error with the next step. For automation, prefix a command with `--auto` or `--noninteractive`, for example `rtd-theme-studio --noninteractive list installed`. With no command these flags prepare the GUI runtime without opening a window. System repairs require existing noninteractive sudo authorization. Microsoft Core Fonts still requires interactive license review.
+
 - **Runtime:** GNOME on Linux, Python 3.10+ and PyGObject with Gio/GLib. The graphical interface also needs GTK 4, Libadwaita and a display. Run in your desktop session without sudo.
 - **Missing prerequisites:** Review the named packages and select **Install and continue** to resume the same selection. Only system package installation needs administrator authorization. If you cancel, you can retry the selection later.
 - **Source builds:** Bubblewrap needs unprivileged namespaces. GTK source themes may need Sass, Murrine or GNOME extra themes. WhiteSur also needs `glib-compile-resources` and `xmllint`. On Fedora/RHEL the resource compiler comes from `glib2-devel`.

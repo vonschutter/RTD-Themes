@@ -1,4 +1,9 @@
-"""Check distro dependency declarations and packaged/local schema layouts."""
+"""Exercise user-level launcher recovery and extension schema detection.
+
+Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_launcher_dependencies.py
+from Themes with the Desktop checkout nearby. Requires Bash and Python 3.
+No real installation, system writes or authentication; UI helpers are simulated.
+"""
 import os
 import json
 import sys
@@ -44,6 +49,26 @@ theme_studio::main list 'two words'
                                     env={'PATH': '/usr/bin:/bin', 'DISPLAY': ':test', 'HOME': work}, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.splitlines()[-2:], ['list', 'two words'])
+
+    @unittest.skipUnless(os.geteuid(), 'desktop user only')
+    def test_broken_frontend_reports_failure_and_automatic_mode_never_opens_ui(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            script = folder / LAUNCHER.name
+            shutil.copy(LAUNCHER, script)
+            (folder / 'python3').write_text('#!/bin/bash\n[[ $1 == -I ]] && exit 0\necho "Failed to start Studio" >&2; exit 23\n')
+            (folder / 'zenity').write_text('#!/bin/bash\necho "$*" >> "$HOME/events"\n')
+            for name in ('python3', 'zenity'):
+                (folder / name).chmod(0o755)
+            env = dict(PATH=f'{folder}:/usr/bin:/bin', DISPLAY=':test', HOME=work)
+            result = subprocess.run([script], capture_output=True, env=env, timeout=5)
+            self.assertEqual(result.returncode, 23)
+            message = (folder / 'events').read_text()
+            self.assertIn('--error', message)
+            self.assertIn('Failed to start Studio', message)
+            for flag in ('--auto', '--noninteractive'):
+                subprocess.run([script, flag], env=env, timeout=5, check=True)
+            self.assertEqual((folder / 'events').read_text(), message)
 
     def test_global_schema_does_not_require_extension_local_cache(self):
         with tempfile.TemporaryDirectory() as directory:

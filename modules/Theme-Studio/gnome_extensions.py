@@ -1,4 +1,10 @@
-"""Install compatible GNOME Shell dependencies, separately from activating them."""
+"""Resolve GNOME extensions for Theme Studio, then verify live activation.
+
+Use rtd-theme-studio shell-status or rtd-theme-studio apply --shell Orchis-Dark.
+Python 3, PyGObject and GNOME tools run as the user; interactive installation
+asks permission. RTD_NONINTERACTIVE=1 uses verified staging without opening
+Shell's confirmation dialog. A new login may be needed after staging.
+"""
 import json
 import os
 from pathlib import Path
@@ -337,7 +343,8 @@ def resolve(data, uuid, version, session):
             raise ValueError('Extension installation is disabled by GNOME policy.')
         # Do not unpack over a local copy. Updating a loaded version may
         # require a new login; the staged installer preserves the old files.
-        if not local.exists() and not local.is_symlink() and not session.call('GetExtensionInfo', uuid):
+        if (os.getenv('RTD_NONINTERACTIVE') != '1' and not local.exists() and not local.is_symlink()
+                and not session.call('GetExtensionInfo', uuid)):
             try:
                 session.install(uuid)
             except ValueError:

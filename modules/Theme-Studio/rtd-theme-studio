@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 #::                    RTD THEME STUDIO // Linux
 #:: Author(s):    Vonschutter and the RTD team
-#:: Version:      1.01
+#:: Version:      1.02
 #:: Purpose:      Open the desktop editor or run a user-local appearance command.
 #:: Value:        Resume the same command after verified dependency repair.
 #:: Usage:        Start without sudo. Only --setup-dependencies elevates.
 #:: Examples:     rtd-theme-studio
 #::               rtd-theme-studio list os
+#::               rtd-theme-studio --noninteractive list installed
+#::               --auto/--noninteractive skip dialogs; use sudo -n for repairs.
+#::               Without an action, automation checks the GUI runtime only.
 #:: Dependencies: Bash 4.4+, Python 3.10+, PyGObject, GTK 4 for the GUI.
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
@@ -26,7 +29,21 @@ SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 readonly SCRIPT_PATH SCRIPT_DIR
 
-theme_studio::error() { printf 'Theme Studio: %s\n' "$*" >&2; }
+theme_studio::error() {
+	local message="$*"
+	printf 'Theme Studio: %s\n' "$message" >&2
+	[[ ${RTD_NONINTERACTIVE:-0} != 1 && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || return 0
+	# Standalone installations do not require Core or its package catalog.
+	if command -v zenity >/dev/null; then
+		zenity --error --no-markup --title='RTD Theme Studio' --text="$message"
+	elif command -v yad >/dev/null; then
+		yad --error --no-markup --title='RTD Theme Studio' --text="$message"
+	elif command -v kdialog >/dev/null; then
+		kdialog --error "$message"
+	else
+		notify-send 'RTD Theme Studio' "$message" || :
+	fi
+}
 
 theme_studio::runtime_ready() {
 	python3 -I -c 'import sys, gi; from gi.repository import Gio, GLib
@@ -38,11 +55,18 @@ sys.exit(sys.version_info < (3, 10))' "$@" >/dev/null 2>&1
 }
 
 theme_studio::main() {
+	case ${1:-} in --auto|--noninteractive) export RTD_NONINTERACTIVE=1; shift ;; esac
+	if [[ ${RTD_NONINTERACTIVE:-0} == 1 && ${1:-} == --terminal ]]; then
+		theme_studio::error "Choose a command instead of the interactive menu in unattended mode."
+		return 2
+	fi
 	if [[ "${1:-}" == "--setup-dependencies" ]]; then
 		# Standalone installations need not have RTD Core. Never source a
 		# desktop user's checkout in the privileged repair process.
 		if (( EUID == 0 )); then
 			/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py"
+		elif [[ ${RTD_NONINTERACTIVE:-0} == 1 ]]; then
+			sudo -n -H -- "$SCRIPT_PATH" --setup-dependencies </dev/null
 		elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v pkexec >/dev/null; then
 			pkexec "$SCRIPT_PATH" --setup-dependencies
 		else
@@ -65,25 +89,44 @@ theme_studio::main() {
 		# Use the installer's read-only report, not another list of distro packages.
 		local details answer
 		details=$(/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py" --check 2>&1) || :
-		theme_studio::error "Missing runtime. $details"
-		if [[ -t 0 ]]; then
-			read -r -p "Install requirements and continue? [y/N] " answer || return 1
-			[[ $answer =~ ^([Yy]|[Yy][Ee][Ss])$ ]] || return 1
-		elif [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
-			theme_studio::error "Run rtd-theme-studio --setup-dependencies from a terminal."
+		details="Missing Theme Studio runtime. $details
+Install these system requirements and continue? Administrator access is required."
+		if [[ ${RTD_NONINTERACTIVE:-0} == 1 ]]; then
+			printf '%s\n' "$details" >&2
+		elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v zenity >/dev/null; then
+			zenity --question --no-markup --text="$details" || return 125
+		elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v yad >/dev/null; then
+			yad --question --no-markup --text="$details" || return 125
+		elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v kdialog >/dev/null; then
+			kdialog --yesno "$details" || return 125
+		elif [[ -t 0 ]]; then
+			read -r -p "$details [y/N] " answer || return 1
+			[[ $answer =~ ^([Yy]|[Yy][Ee][Ss])$ ]] || return 125
+		else
+			theme_studio::error "No confirmation dialog available. Run rtd-theme-studio --setup-dependencies in a terminal to install Python, GTK 4 and Libadwaita."
 			return 1
-		elif command -v zenity >/dev/null; then
-			zenity --question --no-markup --text="$details
-Install Theme Studio requirements and continue?" || return 1
 		fi
-		"$SCRIPT_PATH" --setup-dependencies || return 1
+		"$SCRIPT_PATH" --setup-dependencies || {
+			theme_studio::error 'Could not install the runtime. Check authorization and your software repositories, then try again.'
+			return 1
+		}
 		hash -r
 		theme_studio::runtime_ready "$@" || {
 			theme_studio::error "Check the system Python runtime and retry the original command."
 			return 1
 		}
 	fi
-	exec python3 -B "$SCRIPT_DIR/studio.py" "$@"
+	if (( $# )); then
+		exec python3 -B "$SCRIPT_DIR/studio.py" "$@"
+		return $?
+	fi
+	[[ ${RTD_NONINTERACTIVE:-0} != 1 ]] || return 0
+	local failure rc
+	failure=$(python3 -B "$SCRIPT_DIR/studio.py" 2>&1) || {
+		rc=$?
+		theme_studio::error "${failure:0:1600} Check your graphical session or run rtd-theme-studio --terminal."
+		return "$rc"
+	}
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

@@ -1,5 +1,8 @@
 """Resolve a selected theme's requirements without running the theme as root.
 
+Called by Studio or directly: python3 theme_requirements.py bsdtar.
+Requires Python 3 and a supported system package manager. In unattended
+mode (RTD_NONINTERACTIVE=1) dependency repairs use sudo -n, never a dialog.
 Only distro package-manager commands and the package names listed here cross
 the privilege boundary. Downloads, extraction and settings stay in the user's
 existing workflow, so successful setup resumes the exact selection.
@@ -46,6 +49,8 @@ def system_tool(name):
 
 
 def confirm(message, *, title='Install theme requirements?', action='Install and continue'):
+    if os.getenv('RTD_NONINTERACTIVE') == '1':
+        return True
     if hasattr(dialog, 'confirm'):
         return dialog.confirm(message, title=title, action=action)
     if sys.stdin.isatty():
@@ -96,14 +101,17 @@ def require(*commands):
         index, manager = 1, (system_tool('yum'), '-y', 'install')
     packages = list(dict.fromkeys(pkg for cmd in missing for pkg in PROVIDERS[cmd][index].split()))
     terminal = sys.stdin.isatty() and not hasattr(dialog, 'confirm')
-    admin = system_tool('sudo') if terminal else system_tool('pkexec')
+    unattended = os.getenv('RTD_NONINTERACTIVE') == '1'
+    admin = system_tool('sudo') if terminal or unattended else system_tool('pkexec')
     names = ', '.join(packages)
     if not admin:
         raise ValueError(f'No authorization helper is available. Ask an administrator to install {names}, then retry.')
     if not confirm(f'This selection needs {names}. Install from your configured repositories and continue? '
                    'Only package installation needs administrator access.'):
         raise Cancelled('Setup cancelled. Your selection is unchanged.')
-    result = subprocess.run([admin, *manager, *packages], stdout=subprocess.PIPE,
+    elevate = [admin, '-n'] if unattended else [admin]
+    result = subprocess.run([*elevate, *manager, *packages], stdin=subprocess.DEVNULL if unattended else None,
+                            stdout=subprocess.PIPE,
                             stderr=None if terminal else subprocess.STDOUT,
                             text=True, errors='replace', check=False)
     if result.returncode == 126:
