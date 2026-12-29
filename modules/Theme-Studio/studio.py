@@ -967,11 +967,13 @@ def launcher(folder):
     entry = json.loads((HERE / 'tools.json').read_text())['rtd-theme-studio']
     executable = str(folder / 'rtd-theme-studio')
     escaped = executable.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
-    icon = folder / 'Media_files' / Path(entry['icon']).name
+    if entry['icon'] != 'Media_files/rtd-theme-studio.svg':
+        raise StudioError('Unexpected Theme Studio launcher icon.')
+    icon = folder / entry['icon']
     return (f"[Desktop Entry]\nType=Application\nName={entry['name']}\n"
             'Comment=Create and manage your GNOME appearance\n'
             f'Exec="{escaped}"\nTryExec={executable}\nPath={folder}\nIcon={icon}\nTerminal=false\n'
-            f"OnlyShowIn={entry['only']}\nCategories=X-RTD;Settings;DesktopSettings;\nX-RTD-Managed=true\n")
+            f"StartupWMClass=org.rtd.ThemeStudio\nOnlyShowIn={entry['only']}\nCategories=X-RTD;Settings;DesktopSettings;\nX-RTD-Managed=true\n")
 
 
 def quote(value):

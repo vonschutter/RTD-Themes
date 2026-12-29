@@ -1,4 +1,8 @@
-"""GTK4 / Libadwaita frontend. All writes go through the shared backend."""
+"""Theme Studio desktop editor. Run rtd-theme-studio without sudo to preview and apply looks.
+
+Requires GTK 4, Libadwaita, PyGObject and the bundled application artwork.
+Use rtd-theme-studio --terminal for the same backend without this window.
+"""
 import threading
 
 import theme_requirements as requirements
@@ -82,6 +86,8 @@ def create_application(studio):
     class Window(Adw.ApplicationWindow):
         def __init__(self, app):
             super().__init__(application=app, title='RTD Theme Studio', default_width=1120, default_height=800)
+            Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(str(presets.MEDIA))
+            self.set_icon_name('rtd-theme-studio')
             self.busy = False
             provider = Gtk.CssProvider()
             provider.load_from_data(b'.studio-card { padding: 14px; } .studio-tabs button { padding: 5px 10px; }')

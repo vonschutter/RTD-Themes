@@ -136,7 +136,8 @@ class ArchiveTests(unittest.TestCase):
         tools = json.loads(registries[0].read_text())
         self.assertEqual(list(tools), ["rtd-theme-studio"])
         entry = tools["rtd-theme-studio"]
-        path = Path(entry["icon"]).relative_to("/opt/rtd/modules/Theme-Studio")
+        path = Path(entry["icon"])
+        self.assertEqual(path, Path("Media_files/rtd-theme-studio.svg"))
         self.assertTrue((theme_archives.HERE / path).is_file())
         engine = self.library.engine
         engine.add_launcher()

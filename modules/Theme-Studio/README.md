@@ -15,6 +15,8 @@ Theme Studio is the GTK 4 and Libadwaita app for changing your GNOME desktop and
 | Mix installed components or use my own wallpaper | [Customize](#customize) |
 | Save, undo, reset, recover or remove a theme | [Library & Recovery](#library-and-recovery) |
 
+The [palette and brush](Media_files/rtd-theme-studio.svg) identify Studio in both install modes. The application icon is independent of the desktop icon packs you can install and apply. [RTD icon family](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/ICON_DESIGN.md)
+
 ## Looks
 
 Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card previews the wallpaper and names the GTK and icon families. It is not a screenshot of the resulting desktop.
