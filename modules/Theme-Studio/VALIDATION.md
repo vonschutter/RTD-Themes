@@ -31,7 +31,7 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-On 2026-12-29 the commands above passed: **101 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
+On 2026-12-29 the commands above passed: **102 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
 
 | Area | Coverage |
 | --- | --- |
@@ -47,6 +47,8 @@ On 2026-12-29 the commands above passed: **101 Theme Studio tests**, no skipped 
 ### Compare standalone and managed installations
 
 Use two separate private roots. For managed mode, run `bash tests/test-rtd --local --root "$managed_root"` from the sibling Setup checkout. For standalone mode use the procedure below. Compare the icon and wallpaper lists in each `opt/rtd/theme-assets/receipt.json`, resolve the links under `usr/share/icons` and `usr/share/wallpapers`, and compare the launcher after accounting for the different module prefixes. The managed installation must not have a second Themes Git checkout. Run Core's `test_split_install.py` via unittest discovery for update, removal, conflict, repair and rollback coverage.
+
+The migration test starts with an older Themes asset receipt and a GNOME wallpaper catalog not recorded by Core. When the OEM catalog already lists every image, the original RTD file contains an empty wallpaper list. The upgrade must register that file without duplicating OEM entries, reject local edits, and restore the old file and receipt on rollback.
 
 ### Test the standalone installer
 

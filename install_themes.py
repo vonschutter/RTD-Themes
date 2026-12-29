@@ -1,9 +1,13 @@
 """Prepare RTD Themes once for both standalone and managed installations.
 
-Use bash plus-themes.sh --install for a standalone installation. Core invokes
---managed LIVE ASSETS PLAN REVISION from the verified checkout to stage icons
-and return registrations, never to publish live files. Requires Python 3.10+,
-Studio and a working archive reader. Only live installs provision prerequisites.
+Use bash plus-themes.sh --install for a standalone installation, or add
+--root /path/to/test-root for an unprivileged test without host provisioning.
+Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
+to stage icons and return registrations, never to publish live files. Include
+the digest of a verified older catalog so upgrades preserve local edits.
+Requires Python 3.10+, Studio and an archive reader. Live installation needs
+administrator access. Standalone provisioning asks; managed mode follows
+Setup's selection and runs without a second installer prompt.
 """
 from contextlib import ExitStack
 import fcntl
@@ -20,7 +24,9 @@ SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
 from studio import launcher
-from wallpaper_catalog import wallpaper_xml
+from wallpaper_catalog import legacy_catalog_digest, wallpaper_xml
+
+CATALOG = Path('usr/share/gnome-background-properties/rtd-themes.xml')
 
 
 def require(condition, message):
@@ -151,7 +157,7 @@ def prepare(root, new, revision, managed):
                       if p.is_file() and not p.is_symlink() and p.suffix.lower() in ('.jpg', '.jpeg', '.png'))
     require(pictures, 'The RTD wallpaper collection is missing.')
     share = root / 'usr/share'
-    catalog = share / 'gnome-background-properties/rtd-themes.xml'
+    catalog = root / CATALOG
     desktop = share / 'applications/rtd-theme-studio.desktop'
     files = {catalog: wallpaper_xml(pictures, catalog.parent), desktop: launcher(studio)}
     links = {share / 'backgrounds/RTD': wallpapers}
@@ -193,6 +199,7 @@ def stage_managed(live, assets, plan, revision):
             'Run the managed installer through RTD Setup.')
     new = plan.parent / assets.name
     files, links = prepare(root, new, revision, True)
+    entries = {str(path.relative_to(root)): ['file', value] for path, value in files.items()}
     if assets.exists():
         # Older standalone installers could add assets to a managed tree.
         # Adopt only a matching, unmodified overlay in the disposable candidate.
@@ -205,9 +212,13 @@ def stage_managed(live, assets, plan, revision):
                 'Standalone or unrelated themes already installed; back up the existing installation first.')
         require(subprocess.run(['diff', '-qr', '--no-dereference', assets / 'icons', new / 'icons']).returncode == 0,
                 'Existing icons differ. Back up theme-assets and move it aside before retrying.')
+        # Older overlays registered this file outside Core's receipt. Supply a
+        # one-time precondition, not permission to overwrite arbitrary XML.
+        prior = legacy_catalog_digest(root / CATALOG, live / 'themes/wallpaper', old.get('wallpapers'))
+        if prior:
+            entries[str(CATALOG)].append(prior)
         shutil.rmtree(assets)
     new.rename(assets)
-    entries = {str(path.relative_to(root)): ['file', value] for path, value in files.items()}
     entries.update({str(path.relative_to(root)): ['link', str(value)] for path, value in links.items()})
     plan.write_text(json.dumps(entries))
 

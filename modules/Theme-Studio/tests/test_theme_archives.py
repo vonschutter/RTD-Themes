@@ -1,4 +1,10 @@
-"""Exercise the local catalog without writing to a live desktop session."""
+"""Test offline Theme Studio assets without changing the live desktop.
+
+Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_theme_archives.py
+from the repository root. Set RTD_TEST_ARCHIVES=1 to check real bundles with a
+local archive reader and GTK 4. Python 3 and PyGObject are required. Tests run
+unattended without sudo and use disposable homes and simulated settings.
+"""
 import json
 import os
 import shutil
@@ -170,7 +176,10 @@ class ArchiveTests(unittest.TestCase):
     def test_offline_assets(self, status, ensure):
         for key, pack in self.library.catalog["packs"].items():
             with self.subTest(key=key):
-                self.library.prepare(pack)
+                # Exercise the bundled files even on a workstation that has
+                # already registered the same themes system-wide.
+                with patch.object(self.library.engine, "installed", return_value={"gtk": {}, "shell": {}, "icons": {}}):
+                    self.library.prepare(pack)
                 self.library.engine.apply(**{k: pack[k] for k in ("gtk", "icons", "shell", "layout", "mode")})
                 self.assertEqual(self.settings.values["gtk-theme"], repr(pack["gtk"]))
                 self.assertEqual(self.settings.values["icon-theme"], repr(pack["icons"]))

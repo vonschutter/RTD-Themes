@@ -1,17 +1,20 @@
-"""Describe the bundled wallpapers to GNOME without changing any user's settings.
+"""Render GNOME wallpaper registrations and recognize older RTD output.
 
-The Themes installer calls wallpaper_xml(pictures, directory) for both modes.
-Use Python 3's standard library only. Older Core versions pass image names
-as JSON on stdin and the final folder and registry directory as arguments.
-For example: echo '["sky.jpg"]' | python3 wallpaper_catalog.py /photos /registry
+Both install modes use wallpaper_xml(pictures, directory) to avoid duplicates
+with the OEM catalog. During migration, compare the exact historical formats
+before letting Core replace an unrecorded file. Python 3 standard library only.
+No privileges, prompts or writes: the caller publishes the returned XML.
+Older Core versions can also pipe a JSON list of image names on stdin:
+echo '["sky.jpg"]' | python3 wallpaper_catalog.py /photos /registry
 """
+import hashlib
 import json
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 
 
-def wallpaper_xml(pictures, directory):
+def wallpaper_xml(pictures, directory, *, compact=False):
     """Skip images already registered by the older OEM setup; escape XML text."""
     legacy = directory / 'oem-backgrounds.xml'
     existing = set()
@@ -24,17 +27,36 @@ def wallpaper_xml(pictures, directory):
     for photo in sorted(set(pictures)):
         if str(photo) in existing:
             continue
-        entry = ET.SubElement(catalog, 'wallpaper', deleted='false')
+        entry = ET.SubElement(catalog, 'wallpaper')
+        if not compact:
+            entry.set('deleted', 'false')
         ET.SubElement(entry, 'name').text = photo.stem.replace('_', ' ')
         ET.SubElement(entry, 'filename').text = str(photo)
         ET.SubElement(entry, 'options').text = 'zoom'
-        ET.SubElement(entry, 'pcolor').text = '#000000'
-        ET.SubElement(entry, 'scolor').text = '#000000'
-        ET.SubElement(entry, 'shade_type').text = 'solid'
+        if not compact:
+            ET.SubElement(entry, 'pcolor').text = '#000000'
+            ET.SubElement(entry, 'scolor').text = '#000000'
+            ET.SubElement(entry, 'shade_type').text = 'solid'
     if hasattr(ET, 'indent'):
         ET.indent(catalog)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">\n'
             '<!-- RTD Themes -->\n<!-- X-RTD-Managed=true -->\n' + ET.tostring(catalog, encoding='unicode') + '\n')
+
+
+def legacy_catalog_digest(path, folder, names):
+    """Match only byte-for-byte output from a pre-registration asset receipt."""
+    if path.is_symlink() or not path.is_file() or not isinstance(names, list) or not names:
+        return None
+    if any(not isinstance(n, str) or Path(n).name != n or Path(n).suffix.lower() not in
+           ('.jpg', '.jpeg', '.png') for n in names):
+        return None
+    pictures = [folder / name for name in names]
+    original = path.read_bytes()
+    for compact in (True, False):
+        xml = wallpaper_xml(pictures, path.parent, compact=compact)
+        if original == xml.replace('<!-- X-RTD-Managed=true -->\n', '', 1).encode('utf-8'):
+            return hashlib.sha256(original).hexdigest()
+    return None
 
 
 if __name__ == '__main__':

@@ -1,4 +1,11 @@
-"""Standalone installation tests never elevate or modify the host desktop."""
+"""Check standalone installation, shared managed plans and safe upgrades.
+
+Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_standalone.py
+from the repository root. Tests use Python 3, Bash, and disposable roots without
+sudo or desktop changes. Set RTD_TEST_ARCHIVES=1 to exercise real icon bundles
+with a local archive reader. No test prompts or installs system dependencies.
+"""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -96,6 +103,30 @@ class StandaloneTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'RTD Setup'):
             self.deploy()
         self.assertFalse(self.share.exists())
+
+    def test_only_exact_previous_wallpaper_catalogs_match(self):
+        folder = self.base / 'themes/wallpaper'
+        name = 'Red & gold.jpg'
+        self.xml.parent.mkdir(parents=True)
+        old = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+               '<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">\n'
+               '<!-- RTD Themes -->\n<wallpapers>\n  <wallpaper>\n'
+               '    <name>Red &amp; gold</name>\n'
+               f'    <filename>{folder}/Red &amp; gold.jpg</filename>\n'
+               '    <options>zoom</options>\n  </wallpaper>\n</wallpapers>\n')
+        recent = installer.wallpaper_xml([folder / name], self.xml.parent)
+        for text in (old, recent.replace('<!-- X-RTD-Managed=true -->\n', '')):
+            self.xml.write_bytes(text.encode())
+            self.assertEqual(installer.legacy_catalog_digest(self.xml, folder, [name]),
+                             hashlib.sha256(text.encode()).hexdigest())
+        for text in (old.replace('zoom', 'scaled'), old.replace('\n', '\r\n'), '<wallpapers/>'):
+            self.xml.write_bytes(text.encode())
+            self.assertIsNone(installer.legacy_catalog_digest(self.xml, folder, [name]))
+        self.xml.unlink()
+        other = self.root / 'local.xml'
+        other.write_text(old)
+        self.xml.symlink_to(other)
+        self.assertIsNone(installer.legacy_catalog_digest(self.xml, folder, [name]))
 
     def test_bootstrap_hands_managed_updates_to_setup_with_saved_selection(self):
         self.base.mkdir()
