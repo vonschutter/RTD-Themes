@@ -95,6 +95,8 @@ The prompt applies to new interactive sessions of the selected shell, even in ot
 
 **Remove Studio prompt** removes the managed prompt when you apply. **Undo terminal change** restores the previous terminal settings or recovers an interrupted terminal update. It preserves edits outside the marked sections and does not consume your desktop Undo. Installed fonts, Starship and generated palettes remain available.
 
+**OEM Tweaks → Terminal** uses this same engine for the **RTD prompt and terminal theme** switch. To use the preset directly, run `rtd-theme-studio oem-terminal on` as your normal user. It chooses the detected terminal and Bash or Zsh, GNOME Dark, Titus Rounded and (for native profiles) DroidSansM Nerd Font 10. Run `rtd-theme-studio oem-terminal status` to check without requesting installation, or `rtd-theme-studio oem-terminal off` to restore the previous settings. The switch only undoes its own unchanged preset, not a later manual adjustment or a new Studio theme. The separate message-of-the-day switch belongs to Core and does not require Studio.
+
 ### Titus prompts
 
 **Starship · Titus Rounded** uses [RTD’s Chris Titus-inspired configuration](titus.toml). **Starship · Titus Sharp** changes only the two ends of the bar. [Compare both in a running Bash session](../../doc/GALLERY.md#titus-prompts).

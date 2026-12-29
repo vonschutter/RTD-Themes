@@ -1,4 +1,9 @@
-"""Terminal tests use isolated rc files, user font directories and settings."""
+"""Test terminal presets, shell edits and undo in isolated accounts.
+
+Run python3 -B -m unittest discover -s tests -p test_terminal_themes.py.
+Requires Python 3 and Gio; optional font, shell and Starship tests detect
+available tools. No user login files, package installation or sudo needed.
+"""
 import io
 import os
 from pathlib import Path
@@ -34,6 +39,35 @@ class TerminalTests(unittest.TestCase):
         guard = patch.object(requirements, 'confirm', side_effect=AssertionError('unexpected installation'))
         guard.start()
         self.addCleanup(guard.stop)
+
+    @patch.object(themes, 'targets', return_value=['portable'])
+    @patch.object(themes, 'default_shell', return_value='bash')
+    @patch.object(assets, 'installed_fonts', return_value={'DroidSansM Nerd Font'})
+    @patch.object(themes, 'prompt_code', return_value="PS1='RTD test '")
+    def test_oem_preset_undo_is_scoped_to_its_own_change(self, prompt, *_):
+        preset = themes.oem_terminal
+        self.rc.write_text("# existing\n")
+        self.assertEqual(preset(self.studio, 'status'), 'off')
+        preset(self.studio, 'on')
+        self.assertEqual(preset(self.studio, 'status'), 'on')
+        prompt.assert_called_once_with(self.studio, 'bash', 'titus-rounded')
+        preset(self.studio, 'on')
+        prompt.assert_called_once()
+        with self.rc.open('a') as stream:
+            stream.write('# settings added later\n')
+        preset(self.studio, 'off')
+        self.assertEqual(self.rc.read_text(), '# existing\n# settings added later\n')
+        preset(self.studio, 'on')
+        self.rc.write_text(self.rc.read_text().replace("RTD test", "personal prompt"))
+        self.assertEqual(preset(self.studio, 'status'), 'off')
+        preset(self.studio, 'off')
+        self.assertIn('personal prompt', self.rc.read_text())
+        themes.apply(self.studio, 'portable', 'bash', 'paper')
+        later = self.rc.read_bytes()
+        preset(self.studio, 'off')
+        self.assertEqual(self.rc.read_bytes(), later)
+        themes.undo(self.studio)
+        self.assertIn('personal prompt', self.rc.read_text())
 
     def test_portable_and_prompt_undo_preserve_personal_edits(self):
         original = b'export MY_VAR=1'

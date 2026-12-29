@@ -1,4 +1,11 @@
-"""Reversible terminal profile and interactive shell styling, independent of OS looks."""
+"""Reversible per-user terminal profiles and prompts, independent of OS looks.
+
+Use rtd-theme-studio apply-terminal --palette midnight --prompt classic or
+rtd-theme-studio oem-terminal on|off|status. The OEM switch uses the same
+verified assets and transaction as manual changes, protecting later edits.
+Requires Python 3, Gio, a supported shell and the Studio asset helpers.
+Run without sudo. Unattended requests follow Studio's dependency policy.
+"""
 import hashlib
 import os
 from pathlib import Path
@@ -274,7 +281,28 @@ def undo(studio):
     return 'Terminal settings restored. Reopen the terminal to reload your shell.'
 
 
-def apply(studio, target='auto', shell=None, palette=None, prompt='keep', font=None, size=12, colors=None):
+def oem_terminal(studio, action):
+    """Use the RTD preset without letting a switch undo somebody else's edit."""
+    session = engine(studio)
+    owner = 'oem-terminal'
+    enabled = session.owns_change(owner)
+    if action == 'status':
+        return 'on' if enabled else 'off'
+    if action == 'off':
+        if enabled:
+            session.recover(undo=True, owner=owner)
+        return 'off'
+    if action != 'on':
+        raise StudioError('Expected on, off or status.')
+    if enabled:
+        return 'on'
+    target = targets()[0]
+    font = None if target == 'portable' else 'droid-regular'
+    return apply(studio, target, default_shell(), 'gnome-dark', 'titus-rounded', font, 10, owner=owner)
+
+
+def apply(studio, target='auto', shell=None, palette=None, prompt='keep', font=None, size=12, colors=None,
+          owner=None):
     if os.geteuid() == 0:
         raise StudioError('Run Theme Studio as your normal account.')
     shell = shell or default_shell()
@@ -333,7 +361,7 @@ def apply(studio, target='auto', shell=None, palette=None, prompt='keep', font=N
     for index, (schema, key, value) in enumerate(changes):
         if schema in SHELLS and value:
             changes[index] = (schema, key, f'if [[ $- == *i* ]]; then\n{value}\nfi\n')
-    session.transaction(changes)
+    session.transaction(changes, owner=owner)
     message = 'Terminal theme applied. Open a new terminal window to load the changes.'
     if prompt in TITUS and not font:
         message += ' Use a Nerd Font for the separators. For the matching look, select DroidSansM Nerd Font 10.'

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #::                    RTD THEME STUDIO // Linux
 #:: Author(s):    Vonschutter and the RTD team
-#:: Version:      1.02
+#:: Version:      1.03
 #:: Purpose:      Open the desktop editor or run a user-local appearance command.
 #:: Value:        Resume the same command after verified dependency repair.
 #:: Usage:        Start without sudo. Only --setup-dependencies elevates.
 #:: Examples:     rtd-theme-studio
 #::               rtd-theme-studio list os
+#::               rtd-theme-studio oem-terminal status  (no repairs or prompts)
 #::               rtd-theme-studio --noninteractive list installed
 #::               --auto/--noninteractive skip dialogs; use sudo -n for repairs.
 #::               Without an action, automation checks the GUI runtime only.
@@ -86,6 +87,8 @@ theme_studio::main() {
 	# any remaining optional tools on selection. A freshly installed
 	# system extension may not be visible until the next GNOME login.
 	if ! theme_studio::runtime_ready "$@"; then
+		# Inspecting GUI toggle state must never install dependencies.
+		[[ ${1:-} == oem-terminal && ${2:-} == status ]] && return 127
 		# Use the installer's read-only report, not another list of distro packages.
 		local details answer
 		details=$(/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py" --check 2>&1) || :

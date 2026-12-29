@@ -3,6 +3,8 @@
 
 Run rtd-theme-studio list os as a desktop user to inspect available looks.
 Apply and undo affect the current account; installers only render launchers.
+Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
+Status is read-only. Changes use the terminal journal, not desktop Undo.
 Requires Python 3.10+, the Studio modules and the selected desktop tools.
 """
 from __future__ import annotations
@@ -635,7 +637,7 @@ class Studio:
 
     def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None, compact=None,
                     complete=False, layout=None, controllers=(), required_extensions=(),
-                    success='Appearance applied. Restart open applications to pick up the new styles.'):
+                    success='Appearance applied. Restart open applications to pick up the new styles.', owner=None):
         from desktop import ensure_overview, transition
         with self.lock():
             pending = self.state / 'pending.json'
@@ -702,6 +704,13 @@ class Studio:
                     atomic_json(self.layout_file(), next_layout)
                 if complete and isinstance(self.settings, Settings):
                     ensure_overview(self.settings)
+                record = {'snapshot': folder.name}
+                if owner:
+                    # A toggle must not undo changes made later, even manually.
+                    record['owner'] = owner
+                    record['applied'] = [[schema, key, self.settings.get(schema, key)]
+                                         for schema, key, _ in changes]
+                atomic_json(self.state / 'last.json', record)
             except Exception as error:
                 try:
                     self.rollback(folder)
@@ -709,7 +718,6 @@ class Studio:
                 except Exception as recovery_error:
                     raise StudioError(f'Change failed: {error}. Recovery also failed: {recovery_error}. Run recover after fixing the session.') from error
                 raise StudioError(f'Change failed and was rolled back: {error}') from error
-            atomic_json(self.state / 'last.json', {'snapshot': folder.name})
             pending.unlink()
         return success
 
@@ -937,11 +945,19 @@ class Studio:
                     changes.append((schema, key, value))
         return self.transaction(changes, reset_gtk4=True, compact=False, complete=True)
 
-    def recover(self, undo=False):
+    def owns_change(self, owner):
+        record = read_json(self.state / 'last.json', {})
+        if record.get('owner') != owner or not record.get('applied'):
+            return False
+        return all(self.settings.get(schema, key) == value for schema, key, value in record['applied'])
+
+    def recover(self, undo=False, owner=None):
         with self.lock():
             pointer = self.state / ('last.json' if undo else 'pending.json')
             if undo and (self.state / 'pending.json').exists():
                 raise StudioError('Recover the interrupted change before undoing a previous change.')
+            if owner and not self.owns_change(owner):
+                raise StudioError('The terminal settings changed. Preserving the newer settings.')
             record = read_json(pointer, None)
             if not record:
                 raise StudioError('No change available to undo.' if undo else 'No interrupted operation to recover.')
@@ -1077,6 +1093,8 @@ def main(argv=None):
     term.add_argument('--font', help='Font catalog ID or installed monospace family')
     term.add_argument('--size', type=int, default=12)
     sub.add_parser('undo-terminal', help='Recover or undo the last terminal change')
+    oem = sub.add_parser('oem-terminal', help='Inspect, enable or restore the RTD terminal preset')
+    oem.add_argument('action', choices=('status', 'on', 'off'))
     sub.add_parser('install-plasma', help='Install bundled Plasma themes for this account')
     fonts = sub.add_parser('install-font', help='Install a bundled or online font family')
     fonts.add_argument('id', choices=[*assets.FAMILIES, 'bundled', 'microsoft-core'])
@@ -1123,6 +1141,9 @@ def main(argv=None):
             return 0
         if args.command == 'apply-terminal':
             print(themes.apply(studio, args.target, args.shell, args.palette, args.prompt, args.font, args.size))
+            return 0
+        if args.command == 'oem-terminal':
+            print(themes.oem_terminal(studio, args.action))
             return 0
         if args.command == 'undo-terminal':
             print(themes.undo(studio))
