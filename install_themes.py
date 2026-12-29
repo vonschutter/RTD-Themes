@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
+from wallpaper_catalog import wallpaper_xml
 
 
 def require(condition, message):
@@ -128,25 +129,6 @@ def check_checkout(live, previous):
             f'Local changes in {live}. Back them up and restore the clean checkout before retrying.')
 
 
-def wallpaper_xml(pictures, directory):
-    # Older RTD installers already registered some paths in the OEM catalog.
-    existing = set()
-    legacy = directory / 'oem-backgrounds.xml'
-    if legacy.is_file():
-        existing.update(e.text for e in ET.parse(legacy).iter('filename'))
-    catalog = ET.Element('wallpapers')
-    for photo in pictures:
-        if str(photo) in existing:
-            continue
-        entry = ET.SubElement(catalog, 'wallpaper')
-        ET.SubElement(entry, 'name').text = photo.stem.replace('_', ' ')
-        ET.SubElement(entry, 'filename').text = str(photo)
-        ET.SubElement(entry, 'options').text = 'zoom'
-    ET.indent(catalog)
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">\n'
-            '<!-- RTD Themes -->\n' + ET.tostring(catalog, encoding='unicode') + '\n')
-
-
 def install(root, revision):
     base = root / 'opt/rtd'
     live, assets = base / 'themes', base / 'theme-assets'
@@ -229,7 +211,8 @@ def install(root, revision):
                 undo.callback(path.unlink, missing_ok=True)
             with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
                 candidate = Path(tmp) / path.name
-                candidate.write_text(value)
+                candidate.write_text(value, encoding='utf-8')
+                candidate.chmod(0o644)
                 candidate.replace(path)
         for path, target in links.items():
             if not path.is_symlink():

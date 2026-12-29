@@ -125,36 +125,10 @@ theme_studio::manual_instructions() {
 	fi
 }
 
+# The shared provisioner owns package selection, Shell compatibility and
+# verification for both new installations and explicit administrator repair.
 theme_studio::install_dependencies() {
-	local distro package rc=0
-	distro="$(system::distribution_type 2>/dev/null || printf unknown)"
-	local -a packages=()
-	mapfile -t packages < <(theme_studio::packages "$distro" 2>/dev/null || true)
-	((${#packages[@]} > 0)) || {
-		theme_studio::error "Automatic dependency installation is not available for distribution family: ${distro}."
-		return 1
-	}
-	for package in "${packages[@]}"; do
-		software::is_native_package_installed "$package" && continue
-		if software::is_native_package_available "$package"; then
-			software::check_native_package_dependency "$package" || rc=1
-		else
-			write_warning "Theme Studio dependency package is not available from configured repositories: ${package}"
-		fi
-	done
-	# Ubuntu/Debian's split GNOME extension packages can leave schemas only in
-	# the global schema directory, while GNOME Shell expects a compiled schema
-	# beside the extension. The shared installer also repairs ZIP file modes.
-	local extension_installer
-	for extension_installer in \
-		"${SCRIPT_DIR}/../gnome-shell-extension-installer.mod/rtd-gnome-shell-extension-installer" \
-		"${SCRIPT_DIR}/../../../RTD-Desktop-Admin-Tools/modules/gnome-shell-extension-installer.mod/rtd-gnome-shell-extension-installer" \
-		"/opt/rtd/modules/gnome-shell-extension-installer.mod/rtd-gnome-shell-extension-installer"; do
-		[[ -r "$extension_installer" ]] || continue
-		bash "$extension_installer" --repair || rc=1
-		break
-	done
-	return "$rc"
+	/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py"
 }
 
 theme_studio::confirm_install() {
@@ -212,19 +186,15 @@ theme_studio::ensure_dependencies() {
 
 theme_studio::main() {
 	if [[ "${1:-}" == "--setup-dependencies" ]]; then
-		theme_studio::bootstrap_library || {
-			theme_studio::error "Unable to load the RTD dependency installer."
-			return 1
-		}
-		if ((EUID != 0)); then
-			if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v pkexec >/dev/null 2>&1; then
-				security::ensure_admin --gtk --setup-dependencies
-			else
-				security::ensure_admin --sudo --setup-dependencies
-			fi
-			return $?
+		# Standalone installations need not have RTD Core. Never source a
+		# desktop user's checkout in the privileged repair process.
+		if (( EUID == 0 )); then
+			theme_studio::install_dependencies
+		elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v pkexec >/dev/null; then
+			pkexec "$SCRIPT_PATH" --setup-dependencies
+		else
+			sudo -H -- "$SCRIPT_PATH" --setup-dependencies
 		fi
-		theme_studio::install_dependencies
 		return $?
 	fi
 
@@ -236,9 +206,8 @@ theme_studio::main() {
 	fi
 
 	# A local palette needs neither a compiler nor a Shell extension. Resolve
-	# optional tools on selection, not before opening the gallery. In particular,
-	# let Shell install missing extensions live rather than preinstalling an RPM
-	# or deb which Shell might not discover until the next session.
+	# any remaining optional tools on selection. A freshly installed
+	# system extension may not be visible until the next GNOME login.
 	if ! python3 -c 'import sys, gi; from gi.repository import Gio, GLib
 if len(sys.argv) == 1:
     gi.require_version("Gtk", "4.0")

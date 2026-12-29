@@ -183,6 +183,17 @@ If the selection and file are correct, there are no conflicts and the panel stil
 
 The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks once, 1.5 seconds after returning to the desktop. It reloads a mismatched stylesheet only when User Themes is active and its current selection points to a file. It does not store a second theme, change the lock screen or run a background service. Disable it in GNOME Extensions or use **Undo last appearance change** immediately after enabling it.
 
+## Install-time preparation
+
+Both RTD Setup and the [standalone installer](../../README.md#install-rtd-themes) prepare Studio's software and the three supported GNOME layout extensions before first use. The standalone terminal asks before adding missing prerequisites. A live GNOME install checks User Themes, Dash to Panel and Dash to Dock against the local Shell version and settings schemas. Missing extensions use native packages first, then matching GNOME Extensions releases. RTD's fallback copies live under `/usr/local/share/gnome-shell/extensions`. They are not enabled automatically. Current layout, wallpaper and personal extension directories are untouched.
+
+1. Reopen **Settings → Appearance**. The bundled backgrounds are registered in the GNOME gallery. You can also browse `/usr/share/backgrounds/RTD`.
+2. Sign out and back in if newly installed extensions are not yet listed. Do not enable both layout extensions at once.
+3. To retry system prerequisites, run `rtd-theme-studio --setup-dependencies`. If a matching release is not available, Studio also retries for your own account on **Apply**. The optional unlock-recovery extension, user-selected terminal, Nerd Fonts and shell prompts remain opt-in.
+4. To check without changing anything, run `python3 -I -B "$(dirname "$(readlink -f "$(command -v rtd-theme-studio)")")/install_support.py" --check`.
+
+[Illustrated GNOME checks](https://github.com/vonschutter/RTD-Setup/blob/main/docs/GETTING_STARTED.md#verify-theme-studio-after-installation)
+
 ## Requirements and troubleshooting
 
 - **Runtime:** GNOME on Linux, Python 3.10+ and PyGObject with Gio/GLib. The graphical interface also needs GTK 4, Libadwaita and a display. Run in your desktop session without sudo.

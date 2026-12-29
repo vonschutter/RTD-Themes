@@ -115,6 +115,11 @@ theme::install() (
         https://github.com/vonschutter/RTD-Themes.git "$checkout"
     revision=$(git -C "$checkout" rev-parse --verify 'refs/remotes/origin/main^{commit}')
     [[ $(git -C "$checkout" rev-parse HEAD) == "$revision" ]] || { echo "Invalid main checkout." >&2; exit 1; }
+    # Use the same verified dependency and extension installer as RTD Setup.
+    # An isolated target must never change the computer running this command.
+    if [[ -z $root ]]; then
+        python3 -I -B "$checkout/modules/Theme-Studio/install_support.py" --ask
+    fi
     # Retry only when no local reader could handle the verified icon archive.
     python3 -I -B "$checkout/install_themes.py" "${root:-/}" "$revision" || {
         rc=$?
@@ -443,7 +448,8 @@ theme::register_wallpapers_for_gnome ()
 	shopt -s nullglob
 	for i in "$_wallpaper_dir"/*.jpg "$_wallpaper_dir"/*.png; do
 		[[ -f "$i" ]] || continue
-		if grep -Fq "<filename>$i</filename>" "$tmp_xml"; then
+		if grep -Fq "<filename>$i</filename>" "$tmp_xml" ||
+            { [[ -r $dest_dir/rtd-themes.xml ]] && grep -Fq "<filename>$i</filename>" "$dest_dir/rtd-themes.xml"; }; then
 			((skipped++))
 			continue
 		fi

@@ -24,7 +24,7 @@ less plus-themes.sh
 bash plus-themes.sh --install
 ```
 
-The [bootstrap](plus-themes.sh) checks Git, Python 3.10+, GTK 4 and Libadwaita, then clones `main` into `/opt/rtd/themes`. The [installer](install_themes.py) tries local archive readers before requesting additional packages. Allow about **1.2 GiB** for the installed checkout and icons, plus temporary space when updating.
+The [bootstrap](plus-themes.sh) checks Git, Python 3.10+, GTK 4 and Libadwaita, then clones `main` into `/opt/rtd/themes`. The [installer](install_themes.py) tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow about **1.2 GiB** for the checkout and icons, plus prerequisites and temporary space during updates.
 
 - **Menu:** Search for **RTD Themes** to open Theme Studio, or run `rtd-theme-studio` without sudo.
 - **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Choose one in **Customize → Icon pack**, then click **Apply selected elements**.
