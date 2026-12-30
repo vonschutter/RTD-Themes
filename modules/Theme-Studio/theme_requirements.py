@@ -24,6 +24,7 @@ class Cancelled(Exception):
 
 # Executable -> package provider for APT, DNF/Yum and Zypper, respectively.
 PROVIDERS = {
+    'canberra-gtk-play': ('gnome-session-canberra', 'libcanberra-gtk3', 'libcanberra-gtk3-0'),
     **{tool: ('fontconfig',) * 3 for tool in ('fc-list', 'fc-cache', 'fc-scan')},
     **{tool: (tool,) * 3 for tool in ('starship', 'bash', 'zsh', 'xterm', 'gnome-terminal', 'tilix', 'ptyxis')},
     'bsdtar': ('libarchive-tools', 'bsdtar', 'bsdtar'),

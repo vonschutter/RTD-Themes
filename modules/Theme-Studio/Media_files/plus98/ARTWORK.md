@@ -29,3 +29,7 @@ Shared prefix for all entries except World Traveler:
 [World Traveler](world-traveler.jpg) used its own prompt:
 
 > Create a single cinematic 16:9 horizontal edge-to-edge desktop wallpaper photograph, high resolution, no text, no frame, no collage. Inspired by the World Traveler desktop theme of the late 1990s. A tiny solitary fisherman wearing a straw conical hat stands with a long bamboo pole in a slender dark wooden skiff, seen as a finely detailed silhouette in side view just to the right of center on the shimmering mirrored jade water of a misty river. Subtle wake, ripples, and warm golden first light among layered receding limestone karst mountain silhouettes, an enveloping turquoise, pine and pale apricot dawn. Lovely quiet negative space on left. National Geographic travel photography, fine analog slide film texture, simple iconic graphic composition. No UI, no lettering or watermarks.
+
+## Additional palette: Avengers
+
+The Avengers wallpaper comes from the existing RTD Avengers GTK archive, `src/gtk-3.0/theme-assets/Default/nautilus_bg_img_bottom.jpg`. The two preview images show Files using the corresponding tinted Win11 icons. This artwork is separate from the 18 generated reinterpretations above.

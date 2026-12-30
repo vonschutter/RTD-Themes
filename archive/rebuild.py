@@ -1,4 +1,9 @@
-"""Maintainer tool: rebuild the offline source mirror from Studio's pinned Git commits."""
+"""Rebuild verified family archives in gtk/ and icon/ for offline installation.
+
+Run python3 archive/rebuild.py --jobs 2 from a Themes checkout as a normal user.
+Requires Python 3 and curl. Downloads catalog revisions, replaces the matching
+archives and updates the manifest; review those files before publishing.
+"""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 import hashlib
@@ -56,7 +61,8 @@ def pack(entry):
                 member.mtime = 0
                 out.addfile(member, src.extractfile(member) if member.isfile() else None)
         checksum = hashlib.sha256(target.read_bytes()).hexdigest()
-        target.replace(HERE / target.name)
+        directory = 'gtk' if entry['kind'] == 'theme' else 'icon'
+        target.replace(HERE.parent / directory / target.name)
         print(name, checksum, flush=True)
         return name, {'repository': repo, 'revision': revision, 'sha256': checksum}
 

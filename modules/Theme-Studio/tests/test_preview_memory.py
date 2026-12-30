@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as home:
         for parts in (set(), {'icons'}, {'tint'}, {'wallpaper'}, {'tint', 'icons'}):
             for name, check in window.plus_checks.items():
                 check.set_active(name in parts)
-            states.append(len(window.plus_cards) == 18 and all(
+            states.append(len(window.plus_cards) == 19 and all(
                 button.get_sensitive() == bool(parts) and
                 folder.get_visible() == ('icons' in parts) and
                 swatches.get_visible() == ('tint' in parts)

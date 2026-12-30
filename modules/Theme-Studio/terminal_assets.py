@@ -1,6 +1,7 @@
 """Install fonts and Starship for Theme Studio without running archive scripts.
 
 Examples: rtd-theme-studio install-font bundled; rtd-theme-studio install-font hack.
+Cache verified downloads by type under the account’s XDG cache.
 Uses Python 3, Fontconfig and a local archive reader or verified HTTPS downloads.
 Microsoft Core Fonts requires interactive licence review and administrator
 authorization; it is never installed silently in unattended mode.
@@ -19,7 +20,7 @@ import urllib.parse
 import urllib.request
 
 from presets import HERE, ROOT
-from studio import StudioError, run
+from studio import StudioError, run, file_digest, asset_cache, cache_copy
 import theme_requirements as requirements
 
 BUNDLED = {
@@ -51,6 +52,12 @@ def approve(message):
 
 
 def download(url, target, expected):
+    kind = 'bash' if target.name.endswith('.tar.gz') else 'font'
+    cached = asset_cache(kind) / expected
+    if (cached.is_file() and not cached.is_symlink() and cached.stat().st_size <= 16 * 1024**2
+            and file_digest(cached) == expected):
+        shutil.copyfile(cached, target)
+        return
     with urllib.request.urlopen(url, timeout=60) as response:
         if not response.url.startswith('https://'):
             raise StudioError('Refusing an insecure download redirect.')
@@ -58,12 +65,13 @@ def download(url, target, expected):
     if hashlib.sha256(data).hexdigest() != expected:
         raise StudioError(f'Unexpected download for {target.name}. No unverified data will be installed.')
     target.write_bytes(data)
+    cache_copy(target, cached)
 
 
 def unpack(archive, sha, stage, patterns):
     # Filter this large solid archive when possible. The shared reader also
     # handles installations that have only libarchive/GnomeAutoar.
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != sha:
+    if file_digest(archive) != sha:
         raise StudioError(f'Checksum mismatch for {archive.name}. Repair RTD before retrying.')
     for tool in ('7zz', '7z', '7za', '7zr'):
         if shutil.which(tool):

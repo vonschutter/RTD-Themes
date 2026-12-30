@@ -1,6 +1,6 @@
 {
   "archives": {
-    "gtk/Legacy-OS-UI-Compatability-Pack.7z": "646ea0882dbba6b656ec92aa0fccdeaa43281d2e300b1d4b4c0bfe28e9050f0a",
+    "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z": "646ea0882dbba6b656ec92aa0fccdeaa43281d2e300b1d4b4c0bfe28e9050f0a",
     "icon/Arc-icon-theme.7z": "1b9bc5d675b3eec91d3f31eec4e436f0930a4ff54c53bac0d1c365af483b470e",
     "icon/Flatery-icon-themes.7z": "cf79c9fc677dd224bc2791921e613d4bf73e0f1384e1dbbd256d65992cae82c1",
     "icon/WhiteSur-icon-theme.7z": "f6049b9b4a073899248553b96918c0dbfdff760f5af202c49b817601a369ddb0",
@@ -9,32 +9,46 @@
     "icon/Windows-10-icons.7z": "c4c2cfff89a98d8bdf6cd01535471fde780897033d7dd8e4c6c8d3e2830f03bb",
     "kde/RTD-Crisp-KDE-Theme.7z": "f8c425f3373bf35a404755d896085858634b27cb3877de9a383d8848013035c3",
     "kde/RTD-Windows-11-KDE-Theme.7z": "90bd34587f4fd5fe5a28b1e48a5f951603b84a1aa718d10567ee3be0f271a34d",
-    "icon/Chicago95-icons.7z": "3531e401a3d6d023efe98a66412aab7ca3789611b2915f62f40186e748a32ebf"
+    "icon/Chicago95-icons.7z": "3531e401a3d6d023efe98a66412aab7ca3789611b2915f62f40186e748a32ebf",
+    "gtk/packs/PopOS-Themes.7z": "f68e2aa2bcd795ca89cd72fe8f05dc5f87e06eae806f5a2e1f58187c9cec1063",
+    "gtk/packs/Avengers-GTK-Theme.7z": "b7b4678b8c0e4523b4d3394d20c0344aa7d771f3d2dc1b49a3106c54991a3844"
   },
   "gtk": {
     "Windows-95": [
-      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z",
       "Windows-95"
     ],
     "OS-2-Warp-4": [
-      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z",
       "OS-2-Warp-4"
     ],
     "Solaris-9": [
-      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z",
       "Solaris-9"
     ],
     "Windows XP Luna": [
-      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z",
       "Windows-XP/Windows XP Luna"
     ],
     "Windows-10": [
-      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z",
       "Windows-10"
     ],
     "Windows-10-Dark": [
-      "gtk/Legacy-OS-UI-Compatability-Pack.7z",
+      "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z",
       "Windows-10-Dark"
+    ],
+    "Avengers": [
+      "gtk/packs/Avengers-GTK-Theme.7z",
+      "src"
+    ],
+    "Pop": [
+      "gtk/packs/PopOS-Themes.7z",
+      "Pop"
+    ],
+    "Pop-dark": [
+      "gtk/packs/PopOS-Themes.7z",
+      "Pop-dark"
     ]
   },
   "icons": {

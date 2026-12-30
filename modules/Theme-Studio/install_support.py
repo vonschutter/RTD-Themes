@@ -139,21 +139,28 @@ def usable(path, uuid, version):
         metadata = json.loads((path / 'metadata.json').read_text())
         if not ext.compatible(metadata, uuid, version) or not (path / 'extension.js').is_file():
             return False
-        schema, key = ext.SCHEMAS[uuid]
+        schema, key = ext.SCHEMAS[ext.DOCK if uuid == ext.UBUNTU_DOCK else uuid]
         schemas = path / 'schemas'
         args = ['gsettings']
         if schemas.is_dir():
-            if not ext.usable_cache(schemas, uuid):
+            if not ext.usable_cache(schemas, ext.DOCK if uuid == ext.UBUNTU_DOCK else uuid):
                 return False
             args.extend(['--schemadir', str(schemas)])
         result = subprocess.run([*args, 'list-keys', schema], capture_output=True, text=True,
                                 env=dict(os.environ, GSETTINGS_BACKEND='memory'), check=False)
         return not result.returncode and key in result.stdout.splitlines()
-    except (ImportError, ValueError, OSError):
+    except (ImportError, ValueError, OSError, KeyError):
         return False
 
 
 def ready(uuid, version):
+    # Ubuntu Dock already implements the dock. Reuse it rather than
+    # provisioning a second copy of the same Shell controller.
+    if uuid == ext.DOCK:
+        for folder in (LOCAL, SYSTEM):
+            ubuntu = folder / ext.UBUNTU_DOCK
+            if ubuntu.exists() and usable(ubuntu, ext.UBUNTU_DOCK, version):
+                return True
     # A stale local installation takes precedence over a distro copy.
     for folder in (LOCAL, SYSTEM):
         if (folder / uuid).exists():

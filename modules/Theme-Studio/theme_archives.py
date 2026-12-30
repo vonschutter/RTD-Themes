@@ -5,16 +5,18 @@ desktop user. Missing packs are staged locally, including RTD-prefixed icon
 names when a third-party set occupies the usual location. Requires Python 3
 and an archive reader; approved dependency repair may need elevation.
 Use --noninteractive before the command to avoid interactive prompts.
+The administrator's plus-themes.sh --gtk operation installs verified shared
+GTK assets only, without invoking third-party setup scripts or setting a look.
 """
-import hashlib
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from presets import HERE, ROOT
-from studio import StudioError, read_json
+from studio import StudioError, read_json, file_digest
 import theme_requirements as requirements
 
 
@@ -71,7 +73,7 @@ def archive_readers(install=True):
 
 def extract(archive, expected, dest, *, install=True):
     """Expand only verified assets. Never run an archive's install scripts."""
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
+    if file_digest(archive) != expected:
         raise StudioError(f"Unexpected contents in {archive.name}. Repair RTD before applying.")
     errors = []
     # Some 7-Zip builds deliberately refuse links used by icon packs. Never
@@ -94,8 +96,12 @@ def deploy(source, target, marker):
         if not (target / marker).is_file():
             raise StudioError(f"Existing directory is incomplete: {target}")
         return
-    if not (source / marker).is_file():
+    if source.is_symlink() or not (source / marker).is_file():
         raise StudioError(f"Missing theme component: {source.name}/{marker}")
+    if source.parent.name == "Avengers-GTK-Theme":
+        # Old editor backups have no purpose in a desktop theme.
+        for backup in source.glob("gtk-3.0/theme-assets/*~"):
+            backup.unlink()
     for path in source.rglob("*"):
         if path.is_symlink() and (path.readlink().is_absolute() or
                                  not path.resolve().is_relative_to(source.resolve())):
@@ -158,3 +164,28 @@ class Library:
                         if item.is_dir():
                             deploy(item, self.engine.safe(data / parent / item.name), marker)
         return "Installed RTD Plasma themes for this account. Choose a look in Global Theme."
+
+def install_shared_gtk(destination):
+    """Prepare each local pack once and use the same validated deployment as Customize."""
+    destination.mkdir(parents=True, exist_ok=True)
+    library = Library(None)
+    by_archive = {}
+    for name, (filename, member) in library.catalog['gtk'].items():
+        target = destination / name
+        if not (target / 'gtk-3.0/gtk.css').is_file():
+            by_archive.setdefault(filename, []).append((target, member))
+    for filename, members in by_archive.items():
+        with tempfile.TemporaryDirectory(dir=destination) as tmp:
+            pack = extract(ROOT / filename, library.catalog['archives'][filename], Path(tmp), install=False)
+            for target, member in members:
+                deploy(pack / member, target, 'gtk-3.0/gtk.css')
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] != ['--gtk'] or os.geteuid() != 0:
+        sys.exit('Use plus-themes.sh --gtk for shared theme assets.')
+    os.umask(0o022)
+    try:
+        install_shared_gtk(Path('/usr/share/themes'))
+    except (OSError, ValueError, StudioError) as error:
+        sys.exit(f'RTD GTK themes: {error}')

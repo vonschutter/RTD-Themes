@@ -23,6 +23,7 @@ CLASSIC_DARK = 'RTD-Classic-Dark'
 # Only a translucent wash of the last color reaches the current GTK surfaces.
 PALETTES = {
     'architecture': ('Architecture', 'blue', '#365eac', '#905022'),
+    'avengers': ('Avengers', 'red', '#ac3841', '#843746'),
     'cathy': ('Cathy', 'pink', '#cb4076', '#aa3382'),
     'cityscape': ('Cityscape', 'purple', '#664db2', '#394bb8'),
     'corbis': ('Corbis Photography', 'yellow', '#bb7c0e', '#917650'),
@@ -163,7 +164,7 @@ PLUS_PARTS = {
 }
 
 
-def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None):
+def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None, sounds=None):
     """Translate legacy Plus! combinations and independent controls to one write set."""
     from gtk4_styles import plus_css
     from studio import INTERFACE, StudioError
@@ -184,11 +185,13 @@ def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None):
             parts.add('tint')
         if tint_shell:
             parts.add('shell')
-    if parts == {'tint'}:
+    if sounds and (group != 'plus' or colors == 'only'):
+        raise StudioError('Select a full Plus! look to include sounds.')
+    if parts == {'tint'} and not sounds:
         return studio.transaction([], plus_style=plus_css(item['color'], item['tint']),
                                   success='Window tint applied. Reopen apps to see it; your GTK theme is unchanged.')
 
-    values = {}
+    values = {'sounds': sounds} if sounds else {}
     notices = []
     if group == 'os' or 'wallpaper' in parts:
         if not Path(item['wallpaper']).is_file():

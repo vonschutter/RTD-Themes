@@ -13,6 +13,7 @@ Theme Studio Plus! is the GTK 4 and Libadwaita app for changing your GNOME deskt
 | Change terminal colors, the prompt or fonts | [Terminal](#terminal) |
 | Set up a segmented Starship prompt | [Titus Rounded and Titus Sharp](#titus-prompts) |
 | Mix installed components or use my own wallpaper | [Customize](#customize) |
+| Preview login sounds or set event sounds | [Sounds](#sounds) |
 | Save, undo, reset, recover or remove a theme | [Library & Recovery](#library-and-recovery) |
 
 The [palette and brush](Media_files/rtd-theme-studio.svg) identify Studio in both install modes. The application icon is independent of the desktop icon packs you can install and apply. [RTD icon family](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/ICON_DESIGN.md)
@@ -48,6 +49,8 @@ Select **Apply OS Look** on a light or dark card. Studio checks the extensions f
 Studio reuses compatible extensions, repairs missing or damaged user settings schemas when possible, and requests approval to install missing extensions. It enables the required extensions and verifies activation. Switching layouts turns off the competing dock or panel, not unrelated extensions. Standard **Plus!**, wallpaper-only and terminal changes do not require a Shell extension.
 
 ### Plus! palettes
+
+**Avengers** uses the existing pack’s artwork and a red accent, folder recoloring and optional window tint. Like other Plus! themes it preserves your layout, light/dark mode and GTK theme. For the original GTK 3 style choose **Customize → Applications / GTK → Avengers** explicitly. Pop and Pop-dark are available there too. GTK 4 applications need not honor GTK 3 styles.
 
 ![Plus! with independent checkboxes, desktop previews, folder icons and light/dark swatches](Media_files/plus-gallery.png)
 
@@ -92,7 +95,27 @@ Both standalone and managed installations make [40 icon variants](../../icon/REA
 3. Select **Install family**. This adds variants to your account **without applying them**.
 4. Open **Customize** to select the installed variants.
 
-All 16 GTK and 17 icon families have [local, checksum-verified source archives](../../archive/README.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
+All 16 GTK and 16 buildable icon families have [local, checksum-verified source archives](../../archive/README.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
+
+## Sounds
+
+![Sounds tab](Media_files/sounds.png)
+
+Choose **Sounds** to preview a clip before applying a theme. **RTD Classic**, **HAL** and **Windows XP** use bundled samples. **Custom folder** reads a local folder (initially `~/bin/LegacyCustomSounds`); use **Choose folder** or enter a path and press Enter. Files stay local. Use **Choose sound** to assign any supported local clip to an individual event, or **Reset event** to restore its preset mapping. Select a login behavior separately, then choose **Apply sound theme**. The GNOME login action uses the selected theme at sign-in. Disable an older OEM Startup Sound first to avoid duplicate playback.
+
+Use names such as `desktop-login.ogg`, `dialog-error.wav`, `device-added.wav` and `message-new-instant.oga`. Common legacy names such as `Windows XP Error.wav` are recognized too. WAV and Vorbis samples up to 16 MiB are copied into a per-user freedesktop sound theme. Other events inherit the system defaults. Not all applications emit sound events, and logout playback depends on the session.
+
+```bash
+rtd-theme-studio list sounds
+rtd-theme-studio preview-sound hal --event dialog-error
+rtd-theme-studio apply-sounds classic --login
+rtd-theme-studio apply-sounds classic --clip dialog-error "$HOME/bin/LegacyCustomSounds/DS9 ERROR.WAV"
+rtd-theme-studio apply-sounds local --directory "$HOME/bin/LegacyCustomSounds"
+rtd-theme-studio apply-plus avengers --tint --sounds hal
+rtd-theme-studio undo
+```
+
+**Plus! → Event sounds** defaults to **Keep current**. Selecting a set applies it with your checked visual elements in one Undo operation. **Sounds → Remove Studio login sound** removes only Studio’s login action on Apply. Undo restores the previous settings and entry; installed samples remain available.
 
 ## Terminal
 
@@ -171,7 +194,7 @@ The GTK 4 checkbox applies available CSS. With it checked, switching to a GTK 3-
 
 ![Library and Recovery showing an installed family, a saved workday look, and desktop undo and reset controls](Media_files/library.png)
 
-Open **Library & Recovery** and enter a name such as `workday`. Use lowercase letters, numbers and hyphens, starting with a letter or number, up to 64 characters. Select **Save current look**. To reuse it, select the saved name and click **Apply saved look**.
+Open **Library** and enter a name such as `workday`. Use lowercase letters, numbers and hyphens, starting with a letter or number, up to 64 characters. Select **Save current look**. To reuse it, select the saved name and click **Apply saved look**.
 
 A saved look records the appearance components, local wallpaper path, mode, accent, recognized GTK 4 theme and managed family profiles. It is not a backup of the entire desktop, extensions or terminal. Keep personal wallpapers in place. Studio reinstalls missing managed families when applying the saved look.
 
@@ -201,7 +224,7 @@ GNOME uses its own style while locked. If the desktop panel stays black after un
 
 If Studio reports a conflict, select the desired **GNOME Shell** theme in **Customize** and click **Apply selected elements**, or run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant. Choose **Disable and apply** to turn off just the listed extensions before applying the theme. They stay installed. **Undo last appearance change** restores their previous state. Cancel to leave the choice with those extensions instead.
 
-If the selection and file are correct, there are no conflicts and the panel still reverts, choose **Library & Recovery → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
+If the selection and file are correct, there are no conflicts and the panel still reverts, choose **Library → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
 
 The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks once, 1.5 seconds after returning to the desktop. It reloads a mismatched stylesheet only when User Themes is active and its current selection points to a file. It does not store a second theme, change the lock screen or run a background service. Disable it in GNOME Extensions or use **Undo last appearance change** immediately after enabling it.
 

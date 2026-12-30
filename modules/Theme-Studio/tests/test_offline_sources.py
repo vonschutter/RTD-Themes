@@ -1,4 +1,8 @@
-"""Integrity and source selection for the bundled Studio mirror."""
+"""Test offline source selection, integrity and the per-user fallback cache.
+
+Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_offline_sources.py.
+Requires Python 3. Tests use disposable caches and no network or elevated access.
+"""
 import json
 from pathlib import Path
 import sys
@@ -19,7 +23,8 @@ class OfflineSources(unittest.TestCase):
             for entry in studio.catalog():
                 with self.subTest(family=entry['id']):
                     path, digest = studio.family_source(entry, Path(work))
-                    self.assertEqual(path, mirror / (entry['id'] + '.tar.xz'))
+                    kind = 'gtk' if entry['kind'] == 'theme' else 'icon'
+                    self.assertEqual(path, mirror.parent / kind / (entry['id'] + '.tar.xz'))
                     self.assertEqual(digest, manifest[entry['id']]['sha256'])
 
     def test_corrupt_mirror_is_never_used(self):
@@ -35,10 +40,13 @@ class OfflineSources(unittest.TestCase):
 
     def test_missing_archive_falls_back_to_pinned_revision(self):
         with tempfile.TemporaryDirectory() as work, patch.object(studio.presets, 'ROOT', Path(work)), \
-                patch('urllib.request.urlopen') as download:
+                patch.dict('os.environ', XDG_CACHE_HOME=work), patch('urllib.request.urlopen') as download:
             download.return_value.__enter__.return_value.read.side_effect = [b'data', b'']
             entry = studio.catalog()[0]
             path, _ = studio.family_source(entry, Path(work))
             self.assertEqual(path.read_bytes(), b'data')
+            cached, checksum = studio.family_source(entry, Path(work))
+            self.assertEqual(cached.parent, Path(work) / 'rtd-theme-studio/gtk')
+            self.assertEqual(cached.read_bytes(), b'data')
             download.assert_called_once_with(
                 f"https://codeload.github.com/{entry['repository']}/tar.gz/{entry['revision']}", timeout=45)

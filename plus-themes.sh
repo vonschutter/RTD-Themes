@@ -1,14 +1,16 @@
 #!/bin/bash
 PUBLICATION=$(basename "$0" .sh | cut -c 1-3 | tr '[:lower:]' '[:upper:]'); PUBLICATION="${PUBLICATION} Simple Global Theme Install"
-VERSION="1.00"
+VERSION="1.01"
 #::                         RTD THEMES // Linux
 #:: Author(s):    SLS and the RTD team
-#:: Version:      1.00
+#:: Version:      1.01
 #:: Purpose:      Bootstrap Theme Studio Plus! or dispatch appearance and legacy asset tasks.
 #:: Value:        Standalone and managed installs prepare the same launchers and assets.
 #:: Usage:        Install system-wide with consent. Open Studio without sudo.
 #:: Examples:     bash plus-themes.sh --install
 #::               bash plus-themes.sh --studio list os
+#::               bash plus-themes.sh --gtk  (administrator; verified data only)
+#::               Automatic desktop setup never installs a terminal prompt.
 #:: Dependencies: Bash, Git, Python 3.10+ and install_themes.py from main.
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
@@ -278,7 +280,12 @@ theme::add_global ()
 		return 0
 	fi
 	case "${1}" in
-			--bash | --font | --gtk | --icon | --kde )
+			--gtk)
+				local module="$_my_scriptdir/modules/Theme-Studio"
+				[[ -f $module/theme_archives.py ]] || module="$_my_scriptdir/../modules/Theme-Studio"
+				python3 -E -s -B "$module/theme_archives.py" --gtk
+			;;
+			--bash | --font | --icon | --kde )
 				local _tmp_base _tmp _archives dir_name
 				if ! (
 					cd "${_my_scriptdir}/${1/--/}" || { write_error "${1/--/} not found where expected"; exit 1; }
@@ -740,15 +747,15 @@ main() {
 
 	case $1 in
 		--gtk | --gnome )
-			system::log_item "Foced install of GTK themes..."
+			system::log_item "Requested installation of GTK themes..."
 			theme::add_global --gtk
 		;;
 		--kde | --plasma )
-			system::log_item "Foced install of KDE themes..."
+			system::log_item "Requested installation of KDE themes..."
 			theme::add_global --kde
 		;;
 		--all )
-			write_information "Foced install of ALL themes..."
+			write_information "Requested installation of ALL themes..."
 			theme::add_global --kde
 			theme::add_global --gtk
 			theme::add_global --icon
@@ -776,16 +783,16 @@ main() {
 		* )
 			system::log_item "No preference stated. Autodetecting themes for current environment..."
 			if  pgrep -f "plasmashell" ; then
-				system::log_item "Found plasmashell; installing kde themes, icons, fonts, bash theme, and wallpapers..."
+				system::log_item "Found plasmashell; installing kde themes, icons, fonts and wallpapers..."
 				theme::add_global --kde
 				theme::add_global --icon
-				theme::install_terminal || return 1
+				theme::add_global --font || return 1
 				theme::add_global --wallpaper
 			elif  pgrep -f "gnome-shell"; then
-				system::log_item "Found gnome-shell; installing gnome themes, icons, fonts, bash theme, and wallpapers..."
+				system::log_item "Found gnome-shell; installing gnome themes, icons, fonts and wallpapers..."
 				theme::add_global --gtk
 				theme::add_global --icon
-				theme::install_terminal || return 1
+				theme::add_global --font || return 1
 				theme::add_global --wallpaper
 			else
 				system::log_item "Neither plasma or gnome was found! Only installing Icons, wallpapers and fonts."

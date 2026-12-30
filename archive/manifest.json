@@ -158,10 +158,5 @@
     "repository": "zayronxio/Zafiro-icons",
     "revision": "5c7f38ca3b01194104481ffb803111e31851cf5d",
     "sha256": "205690d3c2a04d35dbf07cd33a60ac2886444e098b5d0d3994055c712cc300ca"
-  },
-  "win11": {
-    "repository": "yeyushengfan258/Win11-icon-theme",
-    "revision": "a5b460a407da143b32f19a503d7fcebb3edf2371",
-    "sha256": "3c9b26a875986b38b5854b23d66928f7c9e399537f1a3ee3451348f6fcb108d0"
   }
 }

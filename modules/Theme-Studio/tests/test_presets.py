@@ -58,7 +58,7 @@ class Presets(unittest.TestCase):
 
     def test_all_plus_themes_are_layout_neutral_and_reversible(self):
         items = presets.plus_themes()
-        self.assertEqual(len({item['wallpaper'] for item in items}), 18)
+        self.assertEqual(len({item['wallpaper'] for item in items}), 19)
         with patch.object(ext, 'ensure', side_effect=AssertionError('unexpected extension setup')):
             for item in items:
                 with self.subTest(preset=item['id']):
@@ -215,7 +215,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
 
     def test_tints_use_translucent_surfaces_only(self):
         from gtk4_styles import PLUS_START, TINT_STRENGTH, tint_sample
-        self.assertEqual(len(presets.PALETTES), 18)
+        self.assertEqual(len(presets.PALETTES), 19)
         self.assertEqual(TINT_STRENGTH, .08)
         self.assertEqual(tint_sample('#ffffff', '#941639'), '#f6ecef')
         self.assertEqual(tint_sample('#27272b', '#941639'), '#30262c')

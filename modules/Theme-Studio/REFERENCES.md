@@ -41,9 +41,9 @@ Instead of reproducing separate Windows title, button and document colors, each 
 | --- | --- |
 | Coordinated looks | 30 independently composed presets; automatic installation of missing community families |
 | Original high-resolution wallpapers | 30 deterministic original vector compositions, 3840×2160, generated locally |
-| Theme/icon catalog | 16 GTK and 17 icon families with immutable source commits in [catalog.json](catalog.json) |
+| Theme/icon catalog | 16 GTK and 16 buildable icon families with immutable source commits in [catalog.json](catalog.json) |
 | OS Look | Six light and dark presets with GNOME Shell layouts, window controls and reversible dock or panel settings |
-| Plus! | 18 separate wallpaper and accent palettes, matching folder and desktop icons, and available cursors |
+| Plus! | 19 separate wallpaper and accent palettes, matching folder and desktop icons, and available cursors |
 | Terminal | Seven editable palettes, native profile or portable shell colors, Starship and built-in prompts, independent Undo |
 | Fonts | Ten local Nerd Font Mono families, checked online downloads and optional distribution-managed Microsoft Core Fonts |
 | Build profiles | Family-specific options and installed variants detected from disk |

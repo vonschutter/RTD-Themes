@@ -6,7 +6,7 @@ Use **Theme Studio Plus!** to give GNOME a familiar layout, change the colors an
 
 ![Falling Leaves wallpaper with orange and red maple leaves on a dark forest floor](modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg)
 
-*Falling Leaves is one of 18 Plus! palettes. [See it applied to Mac Dark](doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers](doc/GALLERY.md#plus-98-palettes).*
+*Falling Leaves is one of 19 Plus! palettes. [See it applied to Mac Dark](doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 19 wallpapers](doc/GALLERY.md#plus-98-palettes).*
 
 ## Install RTD Themes
 
@@ -50,7 +50,9 @@ Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Wind
 | [OS Look](modules/Theme-Studio/README.md#os-look-and-plus) | [Plus!](modules/Theme-Studio/README.md#plus-palettes) |
 | --- | --- |
 | [![All six OS layout choices in Theme Studio Plus!](modules/Theme-Studio/Media_files/os-look.png)](modules/Theme-Studio/Media_files/os-look.png) | [![Plus! 98 wallpaper cards with matching accent colors](modules/Theme-Studio/Media_files/plus-gallery.png)](modules/Theme-Studio/Media_files/plus-gallery.png) |
-| Changes the taskbar or dock, window controls, application style, icons and wallpaper. | Pick from 18 palettes. Change highlights, icons, wallpaper and an available pointer without moving the panel or window buttons. |
+| Changes the taskbar or dock, window controls, application style, icons and wallpaper. | Pick from 19 palettes. Change highlights, icons, wallpaper and an available pointer without moving the panel or window buttons. |
+
+**New in Plus!** Select Avengers to reuse the bundled artwork and tint without replacing your layout. Open [Sounds](modules/Theme-Studio/README.md#sounds) for event themes, local clips and optional login playback. Terminal styling is always a separate choice.
 
 ### Try Falling Leaves on Mac Dark
 
@@ -62,7 +64,7 @@ Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Wind
 
 To go back from Falling Leaves to Mac Dark, click **Undo last change**. The terminal has its own Undo. Switching full looks restores the layout settings the previous look changed. RTD keeps the categorized GNOME overview and your personal folders.
 
-Use **Themes** and **Icons** to install individual families, **Customize** to mix them and **Library & Recovery** to save or restore a look. The [local source archive](archive/README.md) covers all 16 GTK and 17 icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
+Use **Themes** and **Icons** to install individual families, **Customize** to mix them and **Library** to save or restore a look. The [local source archive](archive/README.md) covers all 16 GTK and 16 buildable icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
 
 ## Terminal themes
 

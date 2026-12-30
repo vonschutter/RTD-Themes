@@ -6,6 +6,7 @@ Use apply-plus jazz --tint-only for subtle window tinting, clear-plus-colors to
 remove them or apply-plus jazz --tint --tint-shell for the full look.
 Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
 undo restores them. Only the current account changes; no elevation required.
+Use apply-sounds classic --login for login and event sounds; undo reverts both.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
 Requires Python 3.10+, the Studio modules and the selected desktop tools.
@@ -85,20 +86,60 @@ def catalog():
     return read_json(HERE / 'catalog.json', [])
 
 
+def file_digest(path):
+    """Hash large theme and font packs without a second copy in memory."""
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def asset_cache(kind):
+    root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
+    return root / 'rtd-theme-studio' / kind
+
+
+def cache_copy(source, target):
+    """An unavailable cache must not invalidate an otherwise good installation."""
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            candidate = Path(tmp) / 'asset'
+            shutil.copyfile(source, candidate)
+            candidate.replace(target)
+        return True
+    except OSError:
+        return False
+
+
 def family_source(entry, stage):
     """Use only the exact pinned revision. Never extract a corrupt local mirror."""
     mirror = presets.ROOT / 'archive'
-    local = mirror / (entry['id'] + '.tar.xz')
+    directory = 'gtk' if entry['kind'] == 'theme' else 'icon'
+    local = presets.ROOT / directory / (entry['id'] + '.tar.xz')
+    if not local.exists():
+        # A previous installation can still supply the exact verified revision.
+        local = mirror / local.name
     index = read_json(mirror / 'manifest.json', {})
     record = index.get(entry['id'], {})
     digest = hashlib.sha256()
     if local.is_file() and all(record.get(k) == entry[k] for k in ('repository', 'revision')):
-        with local.open('rb') as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
-                digest.update(chunk)
-        if digest.hexdigest() != record.get('sha256'):
+        checksum = file_digest(local)
+        if checksum != record.get('sha256'):
             raise StudioError(f'Checksum mismatch for {local.name}. Repair RTD or restore the archive and retry.')
-        return local, digest.hexdigest()
+        return local, checksum
+
+    # Cache only the fallback download, not a second copy of shipped archives.
+    # This digest detects damaged cache entries, not publisher identity.
+    identity = hashlib.sha256(f"{entry['repository']}@{entry['revision']}".encode()).hexdigest()
+    cached = asset_cache(directory) / (identity + '.tar.gz')
+    receipt = cached.with_suffix('.sha256')
+    if cached.is_file() and receipt.is_file() and not (cached.is_symlink() or receipt.is_symlink()):
+        if cached.stat().st_size <= 250 * 1024**2 and receipt.stat().st_size == 64:
+            checksum = file_digest(cached)
+            if checksum == receipt.read_text(encoding='ascii', errors='replace'):
+                return cached, checksum
 
     # Older/minimal installations and newly pinned families may lack a mirror.
     archive = stage / 'source.tar.gz'
@@ -114,6 +155,10 @@ def family_source(entry, stage):
                 output.write(chunk)
     except OSError as error:
         raise StudioError(f'Download failed: {error}. Restore the bundled archive or retry online.') from error
+    if cache_copy(archive, cached):
+        digest_file = stage / 'source.sha256'
+        digest_file.write_text(digest.hexdigest())
+        cache_copy(digest_file, receipt)
     return archive, digest.hexdigest()
 
 
@@ -410,6 +455,14 @@ class Studio:
     def install(self, family_id, profile="default", *, reinstall=False):
         if os.geteuid() == 0:
             raise StudioError('Refusing to install a per-user theme with administrator privileges.')
+        if family_id == 'win11':
+            if profile not in ('default', 'all-colors'):
+                raise StudioError('Choose default or all-colors for Win11.')
+            name, _ = presets.win11_base(self)
+            if profile == 'all-colors':
+                variants = [presets.palette_icons(self, item) for item in presets.plus_themes()]
+                return f'Prepared {len(variants)} folder palettes sharing {name}.'
+            return f'Using the shared {name} pack. Use Plus! to tint folders.'
         entry = next((e for e in catalog() if e['id'] == family_id), None)
         if not entry or not entry.get('revision'):
             raise StudioError('Unknown family or missing pinned source revision.')
@@ -570,11 +623,14 @@ class Studio:
             atomic_json(self.state / 'installed.json', registry)
             return 'Removed managed family.'
 
-    def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None, defaults=None, plus=None):
+    def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None, defaults=None, plus=None, login=None):
         folder = self.safe(self.state / 'history' / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8]))
         folder.mkdir(parents=True)
         settings = [[schema, key, self.settings.get(schema, key)] for schema, key, _ in changes]
         snapshot = {'settings': settings}
+        if login is not None:
+            from sound_themes import login_entry
+            snapshot['sound_login'] = login_entry(self).exists()
         if layout is not None:
             snapshot['layout'] = layout
         if plus:
@@ -633,6 +689,9 @@ class Studio:
                 self.settings.set(schema, key, value)
             except StudioError as error:
                 failures.append(str(error))
+        if 'sound_login' in snapshot:
+            from sound_themes import set_login
+            set_login(self, snapshot['sound_login'])
         if 'plus' in snapshot:
             from gtk4_styles import highlight_css
             for version in ('gtk-3.0', 'gtk-4.0'):
@@ -687,7 +746,7 @@ class Studio:
 
     def transaction(self, changes, gtk4=None, reset_gtk4=False, plus_style=None, compact=None, defaults=False,
                     complete=False, layout=None, controllers=(), required_extensions=(),
-                    success='Appearance applied. Restart open applications to pick up the new styles.', owner=None):
+                    success='Appearance applied. Restart open applications to pick up the new styles.', owner=None, login=None):
         from desktop import ensure_overview, transition
         with self.lock():
             pending = self.state / 'pending.json'
@@ -723,9 +782,12 @@ class Studio:
                 existing = gtk3.read_bytes() if gtk3.is_file() else b''
                 edit_gtk3 = bool(compact or COMPACT_START.encode() in existing or PLUS_START.encode() in existing)
             folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4),
-                                   include_gtk3=edit_gtk3, layout=previous, defaults=overrides, plus=plus)
+                                   include_gtk3=edit_gtk3, layout=previous, defaults=overrides, plus=plus, login=login)
             atomic_json(pending, {'snapshot': folder.name})
             try:
+                if login is not None:
+                    from sound_themes import set_login
+                    set_login(self, login)
                 if defaults:
                     self.apply_defaults(folder, overrides)
                 if edit_gtk3:
@@ -851,9 +913,16 @@ class Studio:
             highlight_css(target / 'gtk.css')
 
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
-              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, plus_style=None, complete=False):
-        inventory = self.installed()
+              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, plus_style=None, complete=False,
+              sounds=None, sound_directory=None, login=None, sound_files=None):
+        if gtk:
+            from theme_archives import Library
+            Library(self).prepare({'gtk': gtk})
+        inventory = self.installed() if any((gtk, gtk4, gtk4_theme, shell, icons, cursor, complete)) else {}
         changes = []
+        if sounds:
+            from sound_themes import changes as sound_changes
+            changes.extend(sound_changes(self, sounds, sound_directory, login, sound_files))
         if complete:
             # One preflighted write set: reset omitted appearance components
             # without a visible intermediate reset or a second undo operation.
@@ -949,7 +1018,7 @@ class Studio:
         from gtk4_styles import COMPACT
         message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, plus_style=plus_style,
                                    compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout,
-                                   controllers=controllers, required_extensions=requested)
+                                   controllers=controllers, required_extensions=requested, login=login)
         return message + notice
 
     def apply_look(self, look_id):
@@ -1188,13 +1257,14 @@ def terminal(studio):
 def main(argv=None):
     import terminal_assets as assets
     import terminal_themes as themes
+    import sound_themes
     parser = argparse.ArgumentParser(prog='rtd-theme-studio', description=__doc__)
     parser.add_argument('--terminal', action='store_true', help='Open the interactive terminal interface')
     sub = parser.add_subparsers(dest='command')
     sub.add_parser('shell-status', help='Check the selected GNOME Shell stylesheet and User Themes copies')
     sub.add_parser('enable-shell-recovery', help='Enable the optional per-user Shell theme check after unlock')
     listing = sub.add_parser('list', help='List catalog, looks, installed components, or managed families')
-    listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed', 'terminal', 'fonts'])
+    listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed', 'terminal', 'fonts', 'sounds'])
     listing.add_argument('--search', default='')
     for name in ('install', 'uninstall', 'apply-look', 'apply-os', 'apply-plus', 'save-look'):
         p = sub.add_parser(name)
@@ -1210,6 +1280,18 @@ def main(argv=None):
                                 help='Tint current windows without changing themes, icons or wallpaper')
             p.set_defaults(colors='accent')
             p.add_argument('--tint-shell', action='store_true', help='Use a matching panel and menu palette via User Themes')
+            p.add_argument('--sounds', choices=list(sound_themes.PACKS), help='Include event sounds in Plus! Undo')
+    for command in ('apply-sounds', 'preview-sound'):
+        p = sub.add_parser(command)
+        p.add_argument('pack', choices=list(sound_themes.PACKS))
+        p.add_argument('--directory', type=Path, help='Use with local; defaults to ~/bin/LegacyCustomSounds')
+        if command == 'apply-sounds':
+            p.add_argument('--clip', nargs=2, action='append', metavar=('EVENT', 'FILE'),
+                           help='Override an event with a local WAV or Ogg Vorbis file; repeat as needed')
+            p.add_argument('--login', action=argparse.BooleanOptionalAction, default=None,
+                           help='Enable or remove the managed login sound; omit to keep current behavior')
+        else:
+            p.add_argument('--event', default='desktop-login', choices=list(sound_themes.ALIASES))
     term = sub.add_parser('apply-terminal', help='Style a default terminal profile and/or interactive prompt')
     term.add_argument('--target', choices=['auto', *themes.TARGETS], default='auto')
     term.add_argument('--shell', choices=themes.SHELLS)
@@ -1255,6 +1337,7 @@ def main(argv=None):
             data = {'catalog': catalog, 'os': presets.os_looks, 'plus': presets.plus_themes,
                     'looks': lambda: looks() + [{'id': k, **v} for k, v in read_json(studio.assets / 'looks.json', {}).items()],
                     'terminal': lambda: dict(targets=themes.targets(), prompts=themes.PROMPTS, palettes=themes.PALETTES),
+                    'sounds': lambda: {key: value[0] for key, value in sound_themes.PACKS.items()},
                     'fonts': lambda: dict(assets.FAMILIES, bundled='All bundled mono Nerd Fonts',
                                           **{'microsoft-core': 'Microsoft Core Fonts for the Web'}),
                     'installed': studio.installed, 'managed': studio.registry}[args.kind]()
@@ -1264,6 +1347,9 @@ def main(argv=None):
                 else:
                     data = {k: v for k, v in data.items() if args.search.lower() in (k + json.dumps(v)).lower()}
             print(json.dumps(data, indent=2))
+            return 0
+        if args.command == 'preview-sound':
+            print(sound_themes.preview(args.pack, args.event, args.directory))
             return 0
         if args.command == 'apply-terminal':
             print(themes.apply(studio, args.target, args.shell, args.palette, args.prompt, args.font, args.size))
@@ -1289,9 +1375,13 @@ def main(argv=None):
         elif not args.command:
             from studio_gtk import launch
             launch(studio)
+        elif args.command == 'apply-sounds':
+            studio.apply(sounds=args.pack, sound_directory=args.directory, login=args.login,
+                         sound_files=dict(args.clip or []))
+            print('Sound theme applied. Use undo to restore your previous settings.')
         elif args.command in ('apply-os', 'apply-plus'):
             print(presets.apply(studio, args.command.removeprefix('apply-'), args.id, tint_shell=getattr(args, 'tint_shell', False),
-                                colors=getattr(args, 'colors', 'accent')))
+                                colors=getattr(args, 'colors', 'accent'), sounds=getattr(args, 'sounds', None)))
         elif args.command == 'apply':
             print(studio.apply(**{k: v for k, v in vars(args).items() if k not in ('command', 'terminal')}))
         else:
