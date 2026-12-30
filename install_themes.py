@@ -3,7 +3,7 @@
 Use bash plus-themes.sh --install for a standalone installation, or add
 --root /path/to/test-root for an unprivileged test without host provisioning.
 Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
-to stage icons and return registrations, never to publish live files. Include
+to stage icons and verified Plus! audio and return registrations, never to publish live files. Include
 the digest of a verified older catalog so upgrades preserve local edits.
 Requires Python 3.10+, Studio and an archive reader. Live installation needs
 administrator access. Standalone provisioning asks; managed mode follows
@@ -23,6 +23,7 @@ import xml.etree.ElementTree as ET
 SOURCE = Path(__file__).resolve().parent
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
+import sound_themes
 from studio import launcher
 from wallpaper_catalog import legacy_catalog_digest, wallpaper_xml
 
@@ -169,6 +170,8 @@ def prepare(root, new, revision, managed):
                         *([] if managed else ['--ask'])], check=True)
     new.mkdir()
     new.chmod(0o755)
+    print('Verifying and preparing Plus! event sounds...', flush=True)
+    clip_count = sound_themes.extract(SOURCE, new / 'sounds')
     try:
         names = extract_icons(SOURCE, new / 'icons')
     except theme_archives.MissingReader:
@@ -187,7 +190,9 @@ def prepare(root, new, revision, managed):
             destination = destination.with_name('RTD-' + name)
         links[destination] = target
     (new / 'receipt.json').write_text(json.dumps(dict(installer='rtd-themes', revision=revision,
-        managed=managed, icons=names, wallpapers=[p.name for p in pictures]), indent=2) + '\n')
+        managed=managed, icons=names, sounds={'archive': sound_themes.ARCHIVE_SHA256,
+                                             'sets': len(sound_themes.FOLDERS), 'clips': clip_count},
+        wallpapers=[p.name for p in pictures]), indent=2) + '\n')
     return files, links
 
 
@@ -204,14 +209,24 @@ def stage_managed(live, assets, plan, revision):
         # Older standalone installers could add assets to a managed tree.
         # Adopt only a matching, unmodified overlay in the disposable candidate.
         marker = assets / 'receipt.json'
-        require(not assets.is_symlink() and not marker.is_symlink() and marker.is_file()
-                and {p.name for p in assets.iterdir()} == {'icons', 'receipt.json'}
-                and not (assets / 'icons').is_symlink(), 'Unrecognized theme-assets directory; back it up first.')
+        require(not assets.is_symlink() and not marker.is_symlink() and marker.is_file(),
+                'Unrecognized theme-assets directory; back it up first.')
         old = json.loads(marker.read_text())
         require(old.get('installer') == 'rtd-themes' and old.get('managed') is True,
                 'Standalone or unrelated themes already installed; back up the existing installation first.')
-        require(subprocess.run(['diff', '-qr', '--no-dereference', assets / 'icons', new / 'icons']).returncode == 0,
-                'Existing icons differ. Back up theme-assets and move it aside before retrying.')
+        # Older overlays had only icons. Never adopt unexpected or edited audio.
+        folders = ['icons']
+        if 'sounds' in old:
+            require(isinstance(old['sounds'], dict) and old['sounds'].get('archive') == sound_themes.ARCHIVE_SHA256,
+                    'Unrecognized sound collection. Back up theme-assets first.')
+            folders.append('sounds')
+        require({p.name for p in assets.iterdir()} == {'receipt.json', *folders},
+                'Unrecognized theme-assets directory; back it up first.')
+        for name in folders:
+            previous = assets / name
+            require(previous.is_dir() and not previous.is_symlink() and
+                    subprocess.run(['diff', '-qr', '--no-dereference', previous, new / name]).returncode == 0,
+                    f'Existing {name} differ. Back up theme-assets and move it aside before retrying.')
         # Older overlays registered this file outside Core's receipt. Supply a
         # one-time precondition, not permission to overwrite arbitrary XML.
         prior = legacy_catalog_digest(root / CATALOG, live / 'themes/wallpaper', old.get('wallpapers'))
@@ -277,7 +292,7 @@ def install(root, revision):
                 undo.callback(path.unlink)
             require(path.exists(), f'Broken registration: {path}')
         undo.pop_all()
-    print('Installed RTD icon themes and wallpapers. '
+    print('Installed RTD icons, wallpapers and Plus! sounds. '
           'Open Theme Studio Plus! from the menu or run rtd-theme-studio as your desktop user.')
 
 

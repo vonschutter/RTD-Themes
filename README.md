@@ -52,7 +52,7 @@ Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Wind
 | [![All six OS layout choices in Theme Studio Plus!](modules/Theme-Studio/Media_files/os-look.png)](modules/Theme-Studio/Media_files/os-look.png) | [![Plus! 98 wallpaper cards with matching accent colors](modules/Theme-Studio/Media_files/plus-gallery.png)](modules/Theme-Studio/Media_files/plus-gallery.png) |
 | Changes the taskbar or dock, window controls, application style, icons and wallpaper. | Pick from 19 palettes. Change highlights, icons, wallpaper and an available pointer without moving the panel or window buttons. |
 
-**New in Plus!** Select Avengers to reuse the bundled artwork and tint without replacing your layout. Open [Sounds](modules/Theme-Studio/README.md#sounds) for event themes, local clips and optional login playback. Terminal styling is always a separate choice.
+**Sound themes** pair 18 collections of classic effects with all 19 Plus! palettes and six OS looks. Preview each card’s login sound, choose another set, or uncheck **Sound theme** to keep your current audio. [Browse pairings and edit individual events](modules/Theme-Studio/README.md#sounds). Setup extracts the 296 clips once; applying a look does not require another download.
 
 ### Try Falling Leaves on Mac Dark
 

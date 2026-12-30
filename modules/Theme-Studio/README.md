@@ -30,6 +30,8 @@ The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent o
 
 **OS Look** changes the desktop layout. **Plus!** changes the colors and artwork on top of it. You can use either tab by itself.
 
+**Sound theme** starts checked on both tabs. Leave **Match each theme** selected to hear the paired sound scheme. Press ▶ on a card to audition its sign-in sound, or pick another set from the list. Uncheck **Sound theme** to keep your current audio settings. [See the pairings and customize events](#sounds).
+
 ![OS Look tab showing all three desktop styles in light and dark versions](Media_files/os-look.png)
 
 | OS Look | Applications and icons | What changes |
@@ -54,11 +56,11 @@ Studio reuses compatible extensions, repairs missing or damaged user settings sc
 
 ![Plus! with independent checkboxes, desktop previews, folder icons and light/dark swatches](Media_files/plus-gallery.png)
 
-Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, **Pointer** and **Shell tint**, then apply a card. Unchecked parts stay as they are. At least one choice is required. **Undo last change** restores the whole selection in one step.
+Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, **Pointer**, **Shell tint** and **Sound theme**, then apply a card. Unchecked parts stay as they are. At least one choice is required. **Undo last change** restores the whole selection in one step.
 
 - **Icons** uses the [bundled Win11 pack](../../icon/README.md#win11-and-plus). Each card shows the folder you’ll get. Studio tints the folder faces, the Files launcher and device accents while keeping the badges, shading and application logos. **Window tint** shows light and dark swatches. The tint follows the surface underneath it without styling the title bar, buttons, text or selections separately.
 - **Accent** uses GNOME’s native accent setting when available. **Pointer** uses an installed matching cursor. **Shell tint** is optional: it changes the panel and menu theme through User Themes.
-- Click a screenshot to compare **Light**, **Dark** and **Wallpaper**. The [36 GNOME screenshots](../../doc/GALLERY.md#plus-98-palettes) show complete examples, not a live simulation of your checkboxes. Only the original wallpaper is ever applied as a background.
+- Click a screenshot to compare **Light**, **Dark** and **Wallpaper**. The [38 desktop screenshots](../../doc/GALLERY.md#plus-98-palettes) show complete examples, not a live simulation of your checkboxes. Only the original wallpaper is ever applied as a background.
 
 | World Traveler · Light | World Traveler · Dark |
 | --- | --- |
@@ -74,7 +76,7 @@ For the command line, use `rtd-theme-studio apply-plus jazz --tint-only` for bur
 
 ![Falling Leaves wallpaper with red, orange and gold autumn leaves](Media_files/plus98/falling-leaves.jpg)
 
-Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and Window tint checked. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers and IDs](../../doc/GALLERY.md#plus-98-palettes).
+Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and Window tint checked. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 19 wallpapers and IDs](../../doc/GALLERY.md#plus-98-palettes).
 
 ### Switching full looks
 
@@ -103,21 +105,67 @@ All 16 GTK and 16 buildable icon families have [local, checksum-verified source 
 
 ![Sounds tab](Media_files/sounds.png)
 
-Choose **Sounds** to preview a clip before applying a theme. **RTD Classic**, **HAL** and **Windows XP** use bundled samples. **Custom folder** reads a local folder (initially `~/bin/LegacyCustomSounds`); use **Choose folder** or enter a path and press Enter. Files stay local. Use **Choose sound** to assign any supported local clip to an individual event, or **Reset event** to restore its preset mapping. Select a login behavior separately, then choose **Apply sound theme**. The GNOME login action uses the selected theme at sign-in. Disable an older OEM Startup Sound first to avoid duplicate playback.
+### Try a sound scheme
 
-Use names such as `desktop-login.ogg`, `dialog-error.wav`, `device-added.wav` and `message-new-instant.oga`. Common legacy names such as `Windows XP Error.wav` are recognized too. WAV and Vorbis samples up to 16 MiB are copied into a per-user freedesktop sound theme. Other events inherit the system defaults. Not all applications emit sound events, and logout playback depends on the session.
+1. Choose **Sounds**. The status shows the active set and whether GNOME event and Studio login playback are on. Pick a set to inspect it without changing your desktop.
+2. Search by event or filename, or filter by session, windows, alerts, controls, devices or edits. Use ▶ to preview individual clips. A system fallback means the set has no specific clip for that event.
+3. Use the folder button on a row to choose a WAV or Ogg Vorbis clip (up to 16 MiB). The undo arrow resets just that assignment. **Custom folder** also recognizes standard event filenames such as `desktop-login.ogg`, `dialog-error.wav` and `device-added.oga`, and older names such as `Windows XP Error.wav`. It starts at `~/bin/LegacyCustomSounds`. Enter a path and press Enter or use **Choose folder**.
+4. Choose **Play on login**, **Keep login setting** or **Remove login sound**, then **Apply sound theme**. The login player resolves the active clip at sign-in. A recognized older RTD startup action is suspended so it cannot play a second sound; Undo restores it. Unrecognized personal login files are protected.
+
+**System defaults** clears Studio’s active sound associations and login action. **Undo last change** restores the last combined desktop and sound snapshot. A full look without a sound pairing returns an active RTD scheme to system defaults. Partial changes, **Window tint only** and an unchecked sound option preserve your current audio.
+
+### Plus! pairings
+
+These are RTD pairings by subject, not a reconstruction of the original retail combinations. All 18 sets are selectable separately. Where a set lacks a clip, Studio uses a related sound from the same set. The complete scheme replaces the previous association in one switch, never by merging it with the old files.
+
+| Plus! theme | Sound scheme |
+| --- | --- |
+| Architecture | Leonardo Da Vinci |
+| Avengers | Robotz |
+| Cathy | Utopia |
+| Cityscape | The Golden Era |
+| Corbis Photography | Underwater |
+| Doonesbury | Sports |
+| Falling Leaves | Nature |
+| Fashion | The Golden Era |
+| FoxTrot | Dangerous Creatures |
+| Garfield | Jungle |
+| Geometry | Science |
+| Horror Channel | Mystery |
+| Jazz | Musica |
+| Peanuts | Baseball |
+| PhotoDisc | Inside Your Computer |
+| Rock ’n’ Roll | The 60's USA |
+| Science Fiction | Space |
+| Windows 98 | Windows 98 |
+| World Traveler | Travel |
+
+### OS Look pairings
+
+Light and dark modes share the same audio. **Windows 95 Classic** uses The Microsoft Sound and Windows NT logoff. **Windows 10** uses the supplied Windows logon and logoff clips. Both use the Windows 98 set for other events. **Mac** uses Utopia as a stylistic match; no original Mac sound set was supplied. Choose another scheme from the menu if preferred.
+
+Studio enables GNOME event sounds and input feedback. The 70 event IDs cover sign-in/out, window actions, menus, alerts, buttons, trash, messages and devices. Applications and the desktop decide which events to emit. For example, not every toolkit plays window sounds or sends a sign-out event. Studio does not raise volume, unmute the device or install a background event monitor.
+
+### From the terminal
 
 ```bash
 rtd-theme-studio list sounds
-rtd-theme-studio preview-sound hal --event dialog-error
-rtd-theme-studio apply-sounds classic --login
+rtd-theme-studio preview-sound mystery --event menu-popup
+rtd-theme-studio apply-plus falling-leaves --tint
+rtd-theme-studio apply-plus jazz --no-sounds
+rtd-theme-studio apply-os win10-light --sounds robotz
+rtd-theme-studio apply-sounds nature --login
 rtd-theme-studio apply-sounds classic --clip dialog-error "$HOME/bin/LegacyCustomSounds/DS9 ERROR.WAV"
 rtd-theme-studio apply-sounds local --directory "$HOME/bin/LegacyCustomSounds"
-rtd-theme-studio apply-plus avengers --tint --sounds hal
+rtd-theme-studio reset-sounds
 rtd-theme-studio undo
 ```
 
-**Plus! → Event sounds** defaults to **Keep current**. Selecting a set applies it with your checked visual elements in one Undo operation. **Sounds → Remove Studio login sound** removes only Studio’s login action on Apply. Undo restores the previous settings and entry; installed samples remain available.
+On **Plus!** and **OS Look**, `--sounds ID` overrides the pairing and `--no-sounds` preserves the current scheme. For `apply-sounds`, omitting `--login` or `--no-login` preserves the existing login setting.
+
+### Where sounds are stored
+
+Both standalone installation and RTD Setup verify and unpack the [296-clip archive](../../sound/Plus!-Sound-Themes.zip) to `/opt/rtd/theme-assets/sounds` during staging. A direct source checkout uses its private XDG cache. No extra download is needed. The account’s named freedesktop sound themes live under `~/.local/share/sounds`; only one is selected at a time. Previous sets remain available for Undo. The per-user login action lives at `~/.config/autostart/rtd-studio-sound.desktop`. Custom XDG locations are honored.
 
 ## Terminal
 

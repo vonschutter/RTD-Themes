@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Local authoring copies; publish only the verified sound archive.
+/sound/Plus!-Sound-Themes/

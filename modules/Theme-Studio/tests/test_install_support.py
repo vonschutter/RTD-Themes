@@ -1,4 +1,8 @@
-"""Test the system provisioner without packages, root, login or network changes."""
+"""Test desktop and audio provisioning without installing any packages.
+
+Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_install_support.py.
+Requires Python 3 and GLib. No elevation, user prompts or network access.
+"""
 import io
 import json
 from pathlib import Path
@@ -27,6 +31,14 @@ class ProvisionTests(unittest.TestCase):
             mock = patch.object(target, name, return_value=value)
             mock.start()
             self.addCleanup(mock.stop)
+
+    def test_gnome_reuses_a_player_and_other_desktops_skip_audio_provisioning(self):
+        for names in (set(), {'pw-play'}, {'paplay'}, {'canberra-gtk-play'}):
+            def available(name):
+                return name if name in names or name not in ('pw-play', 'paplay', 'canberra-gtk-play') else None
+            with patch.object(support.requirements, 'system_tool', side_effect=available):
+                self.assertEqual(support.missing_packages('apt-get', True), [] if names else ['pulseaudio-utils'])
+                self.assertEqual(support.missing_packages('apt-get', False), [])
 
     def test_build_tool_packages_share_the_runtime_mapping(self):
         with patch.object(support.requirements, 'system_tool', side_effect=lambda name:

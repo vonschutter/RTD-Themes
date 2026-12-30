@@ -1,4 +1,4 @@
-"""Check standalone installation, shared managed plans and safe upgrades.
+"""Check standalone and managed installations of sounds, icons and wallpapers, and safe upgrades.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_standalone.py
 from the repository root. Tests use Python 3, Bash, and disposable roots without
@@ -38,6 +38,9 @@ class StandaloneTests(unittest.TestCase):
         (self.module / 'Media_files/rtd-theme-studio.svg').touch()
         (self.module / 'studio.py').touch()
         (self.module / 'rtd-theme-studio').touch(mode=0o755)
+        (self.source / 'sound').mkdir()
+        archive = Path('sound') / installer.sound_themes.ARCHIVE
+        shutil.copyfile(ROOT / archive, self.source / archive)
         (self.source / 'wallpaper').mkdir()
         (self.source / 'wallpaper/Red & gold.jpg').touch()
         change = patch.object(installer, 'SOURCE', self.source)
@@ -88,14 +91,26 @@ class StandaloneTests(unittest.TestCase):
         with patch.object(installer, 'extract_icons', self.icons):
             installer.stage_managed(self.base, dest, plan / 'entries', 'test-revision')
         self.assertFalse(self.base.exists() or self.share.exists())
+        self.assertEqual(len(list((dest / 'sounds').rglob('*.ogg'))), 296)
+        self.assertEqual(json.loads((dest / 'receipt.json').read_text())['sounds']['sets'], 18)
         entries = json.loads((plan / 'entries').read_text())
         self.deploy()
+        installed = self.base / 'theme-assets/sounds'
+        self.assertEqual({p.relative_to(installed): p.read_bytes() for p in installed.rglob('*.ogg')},
+                         {p.relative_to(dest / 'sounds'): p.read_bytes() for p in (dest / 'sounds').rglob('*.ogg')})
         for rel, (kind, content) in entries.items():
             path = self.root / rel
             if kind == 'file':
                 self.assertEqual(content, path.read_text().replace('/themes/modules/', '/modules/'))
             else:
                 self.assertEqual(content, str(path.readlink()))
+
+    def test_sound_archive_damage_stops_publication(self):
+        (self.source / 'sound' / installer.sound_themes.ARCHIVE).write_bytes(b'broken')
+        with self.assertRaisesRegex(installer.sound_themes.StudioError, 'Checksum mismatch'):
+            self.deploy()
+        self.assertFalse(self.desktop.exists())
+        self.assertFalse((self.base / 'theme-assets').exists())
 
     def test_managed_install_cannot_be_modified_by_standalone_writer(self):
         self.base.mkdir()

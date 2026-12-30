@@ -1,4 +1,4 @@
-"""Check GTK preview memory, Win11 discovery, Plus! screenshots and part selection.
+"""Check GTK preview memory, Win11 discovery, Plus! sounds and part selection.
 
 Run python3 -B -m unittest discover -s tests -p test_preview_memory.py with
 GTK 4, PyGObject and Libadwaita. Temporary homes and in-memory settings avoid
@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory() as home:
     app = create_application(Studio(home=home))
     def measure():
         window = app.get_active_window()
-        states = []
+        states = [window.plus_checks['sounds'].get_active(), window.os_sound.get_active(),
+                  len(window.sound_rows['os']) == 6, len(window.sound_rows['plus']) == 19]
         window.stack.set_visible_child_name('icons')
         status, button, profiles, _, selector = window.family_cards['win11']
         for query in ('win', 'win11', 'Windows 11', 'Win 11'):
@@ -85,9 +86,11 @@ with tempfile.TemporaryDirectory() as home:
         states.append(profiles == ['default', 'all-colors'] and button.get_label() == 'Install family')
         window.search.set_text('')
         window.filter_items()
-        for parts in (set(), {'icons'}, {'tint'}, {'wallpaper'}, {'tint', 'icons'}):
+        for parts in (set(), {'sounds'}, {'icons'}, {'tint'}, {'wallpaper'}, {'tint', 'icons'}):
             for name, check in window.plus_checks.items():
                 check.set_active(name in parts)
+            states.append(window.sound_selectors['plus'].get_sensitive() == ('sounds' in parts))
+            states.append(all(row.get_visible() == ('sounds' in parts) for row, *_ in window.sound_rows['plus']))
             states.append(len(window.plus_cards) == 19 and all(
                 button.get_sensitive() == bool(parts) and
                 folder.get_visible() == ('icons' in parts) and

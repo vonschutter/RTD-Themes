@@ -7,7 +7,9 @@ remove them or apply-plus jazz --tint --tint-shell for the full look.
 Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
 undo restores them. Only the current account changes; no elevation required.
 Use install win11 --profile all-colors to prepare variants without applying them.
-Use apply-sounds classic --login for login and event sounds; undo reverts both.
+Full Plus! and OS looks include matching sounds unless --no-sounds is selected.
+Use apply-sounds nature --login, preview-sound nature, or reset-sounds.
+Undo covers both appearance and audio. Login playback never installs software.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
 Requires Python 3.10+, the Studio modules and the selected desktop tools.
@@ -634,8 +636,8 @@ class Studio:
         settings = [[schema, key, self.settings.get(schema, key)] for schema, key, _ in changes]
         snapshot = {'settings': settings}
         if login is not None:
-            from sound_themes import login_entry
-            snapshot['sound_login'] = login_entry(self).exists()
+            from sound_themes import login_state
+            snapshot['sound_login'] = login_state(self)
         if layout is not None:
             snapshot['layout'] = layout
         if plus:
@@ -928,6 +930,12 @@ class Studio:
         if sounds:
             from sound_themes import changes as sound_changes
             changes.extend(sound_changes(self, sounds, sound_directory, login, sound_files))
+        elif complete and sounds is None:
+            # A full look without a scheme must not keep playing the last Plus! theme.
+            from sound_themes import default_changes
+            changes.extend(default_changes(self))
+            if changes:
+                login = False
         if complete:
             # One preflighted write set: reset omitted appearance components
             # without a visible intermediate reset or a second undo operation.
@@ -1024,6 +1032,16 @@ class Studio:
         message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, plus_style=plus_style,
                                    compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout,
                                    controllers=controllers, required_extensions=requested, login=login)
+        if sounds:
+            from sound_themes import PACKS
+            detail = f"Sounds: {PACKS[sounds][0]}."
+            if login is True:
+                detail += ' Login playback enabled.'
+            elif login is False:
+                detail += ' Studio login playback disabled.'
+            if not any((gtk, icons, wallpaper, shell, complete, accent, cursor, plus_style)):
+                return detail
+            message += ' ' + detail
         return message + notice
 
     def apply_look(self, look_id):
@@ -1125,7 +1143,9 @@ class Studio:
                     if key == 'name':
                         value = quote('')
                     changes.append((schema, key, value))
-        return self.transaction(changes, defaults=True, complete=True, success=(
+        from sound_themes import default_changes
+        audio = default_changes(self)
+        return self.transaction(changes + audio, defaults=True, complete=True, login=False if audio else None, success=(
             'Desktop defaults restored. Fully quit and reopen apps. For Files, finish any transfers, '
             'run nautilus --quit, then open Files again. Undo restores the previous appearance.'))
 
@@ -1162,17 +1182,25 @@ class Studio:
         return 'Theme Studio Plus! added to your app grid.'
 
 
+def desktop_argument(path):
+    """Quote one literal executable or file argument for an XDG Exec field."""
+    if any(c in str(path) for c in ('\r', '\n')):
+        raise StudioError('Unsafe launcher path.')
+    escaped = str(path).replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
+    return f'"{escaped}"'
+
+
 def launcher(folder):
     """Render the same application entry for personal, standalone and managed use."""
     entry = json.loads((HERE / 'tools.json').read_text())['rtd-theme-studio']
     executable = str(folder / 'rtd-theme-studio')
-    escaped = executable.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
+    escaped = desktop_argument(executable)
     if entry['icon'] != 'Media_files/rtd-theme-studio.svg':
         raise StudioError('Unexpected Theme Studio launcher icon.')
     icon = folder / entry['icon']
     return (f"[Desktop Entry]\nType=Application\nName={entry['name']}\n"
             'Comment=Create and manage your GNOME appearance\n'
-            f'Exec="{escaped}"\nTryExec={executable}\nPath={folder}\nIcon={icon}\nTerminal=false\n'
+            f'Exec={escaped}\nTryExec={executable}\nPath={folder}\nIcon={icon}\nTerminal=false\n'
             f"StartupWMClass=org.rtd.ThemeStudio\nOnlyShowIn={entry['only']}\nCategories=X-RTD;Settings;DesktopSettings;\nX-RTD-Managed=true\n")
 
 
@@ -1285,7 +1313,13 @@ def main(argv=None):
                                 help='Tint current windows without changing themes, icons or wallpaper')
             p.set_defaults(colors='accent')
             p.add_argument('--tint-shell', action='store_true', help='Use a matching panel and menu palette via User Themes')
-            p.add_argument('--sounds', choices=list(sound_themes.PACKS), help='Include event sounds in Plus! Undo')
+        if name in ('apply-plus', 'apply-os'):
+            audio = p.add_mutually_exclusive_group()
+            audio.add_argument('--sounds', choices=list(sound_themes.PACKS), help='Override the paired sound theme')
+            audio.add_argument('--no-sounds', dest='sounds', action='store_const', const=False,
+                               help='Keep existing sound and login settings')
+    sub.add_parser('reset-sounds', help='Clear Studio sound associations and login playback')
+    sub.add_parser('play-login', help='Play the active Studio login clip without prompts')
     for command in ('apply-sounds', 'preview-sound'):
         p = sub.add_parser(command)
         p.add_argument('pack', choices=list(sound_themes.PACKS))
@@ -1353,6 +1387,12 @@ def main(argv=None):
                     data = {k: v for k, v in data.items() if args.search.lower() in (k + json.dumps(v)).lower()}
             print(json.dumps(data, indent=2))
             return 0
+        if args.command == 'play-login':
+            sound_themes.play_login(studio)
+            return 0
+        if args.command == 'reset-sounds':
+            print(sound_themes.reset(studio))
+            return 0
         if args.command == 'preview-sound':
             print(sound_themes.preview(args.pack, args.event, args.directory))
             return 0
@@ -1381,9 +1421,8 @@ def main(argv=None):
             from studio_gtk import launch
             launch(studio)
         elif args.command == 'apply-sounds':
-            studio.apply(sounds=args.pack, sound_directory=args.directory, login=args.login,
-                         sound_files=dict(args.clip or []))
-            print('Sound theme applied. Use undo to restore your previous settings.')
+            print(studio.apply(sounds=args.pack, sound_directory=args.directory, login=args.login,
+                               sound_files=dict(args.clip or [])))
         elif args.command in ('apply-os', 'apply-plus'):
             print(presets.apply(studio, args.command.removeprefix('apply-'), args.id, tint_shell=getattr(args, 'tint_shell', False),
                                 colors=getattr(args, 'colors', 'accent'), sounds=getattr(args, 'sounds', None)))

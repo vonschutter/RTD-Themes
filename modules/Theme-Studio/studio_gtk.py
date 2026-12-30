@@ -8,7 +8,8 @@ styles and offers to quit Files; Undo restores the previous appearance.
 Plus! previews full desktops and tinted Win11 folders without installation. Check
 only the appearance components you want to apply in one undoable change.
 Search Icons for Win11 to prepare the shared family or its Plus! variants.
-Use Sounds to preview local audio and set events or GNOME login playback.
+Full Plus! and OS cards pair event sounds with GNOME login audio by default.
+Use Sounds to preview, search, replace or reset clips without changing visuals.
 Failed actions open a dialog; cancellation does not.
 """
 from pathlib import Path
@@ -156,7 +157,12 @@ def create_application(studio):
             root.append(self.content)
             self.search = Gtk.SearchEntry(placeholder_text='Search looks, themes, and icon families…')
             self.search.connect('search-changed', self.filter_items)
-            self.content.append(self.search)
+            # Keep the tabs in place when switching to the longer event list.
+            self.event_search = Gtk.SearchEntry(placeholder_text='Find a sound event or clip…')
+            searches = Gtk.Stack()
+            searches.add_named(self.search, 'looks')
+            searches.add_named(self.event_search, 'events')
+            self.content.append(searches)
             self.stack = Gtk.Stack(vexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
             switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER)
             switcher.add_css_class('studio-tabs')
@@ -165,6 +171,12 @@ def create_application(studio):
             tabs.set_child(switcher)
             self.content.append(tabs)
             self.content.append(self.stack)
+            def switch_search(stack, _):
+                events = stack.get_visible_child_name() == 'sounds'
+                searches.set_visible_child_name('events' if events else 'looks')
+                if events:
+                    self.event_search.grab_focus()
+            self.stack.connect('notify::visible-child-name', switch_search)
             self.cards = []
             self.look_flow = self.grid('looks', 'Looks')
             for look in looks():
@@ -187,6 +199,9 @@ def create_application(studio):
                 self.button(box, 'Apply Look', lambda item=look: studio.apply_look(item['id']), suggested=True)
                 self.look_flow.append(box)
                 self.cards.append((box.get_parent(), (look['name'] + ' ' + look['accent'] + ' ' + look['theme_family'] + ' ' + look['icon_family']).lower()))
+            self.sound_keys = [None] + [key for key in sound_themes.PACKS if key != 'local']
+            self.sound_selectors = {}
+            self.sound_rows = {}
             self.preset_grid('os', 'OS Look', presets.os_looks(),
                              'Change the desktop layout, window controls, applications, icons and wallpaper. '
                              'GNOME may ask to install extensions.')
@@ -303,12 +318,21 @@ def create_application(studio):
                     check.connect('toggled', self.plus_selection_changed)
                     options.append(check)
                 page.append(options)
-                audio = Gtk.Box(spacing=10)
-                audio.append(Gtk.Label(label='Event sounds'))
-                self.plus_sound = Gtk.DropDown.new_from_strings(
-                    ['Keep current'] + [v[0] for k, v in sound_themes.PACKS.items() if k != 'local'])
-                audio.append(self.plus_sound)
-                page.append(audio)
+            audio = Gtk.Box(spacing=10)
+            if group == 'os':
+                self.os_sound = Gtk.CheckButton(label='Sound theme', active=True)
+                self.os_sound.connect('toggled', lambda *_: self.update_pairings('os'))
+                audio.append(self.os_sound)
+            selector = Gtk.DropDown.new_from_strings(
+                ['Match each theme'] + [sound_themes.PACKS[key][0] for key in self.sound_keys[1:]])
+            selector.set_enable_search(True)
+            self.sound_selectors[group] = selector
+            self.sound_rows[group] = []
+            selector.connect('notify::selected', lambda *_: self.update_pairings(group))
+            audio.append(selector)
+            audio.append(Gtk.Label(label='Includes login and desktop events. Uncheck to keep current sounds.',
+                                   wrap=True, xalign=0, css_classes=['dim-label']))
+            page.append(audio)
             flow = self.flow()
             page.append(flow)
             for item in items:
@@ -357,13 +381,29 @@ def create_application(studio):
                     samples.append(folder)
                     samples.append(details)
                     card.append(samples)
+                sound_row = Gtk.Box(spacing=6)
+                play = Gtk.Button.new_from_icon_name('media-playback-start-symbolic')
+                play.add_css_class('flat')
+                play.set_tooltip_text('Preview login sound')
+                sound_name = Gtk.Label(xalign=0, ellipsize=3, max_width_chars=26, hexpand=True)
+                sound_name.add_css_class('heading')
+                sound_row.append(play)
+                sound_row.append(sound_name)
+                card.append(sound_row)
+                self.sound_rows[group].append((sound_row, sound_name, item['sounds']))
+
+                def preview_login(_button, paired=item['sounds']):
+                    key = self.sound_keys[selector.get_selected()] or paired
+                    self.perform(lambda: sound_themes.preview(key), preview=True)
+
+                play.connect('clicked', preview_login)
                 action = Gtk.Button(label='Apply OS Look' if desktop else 'Apply Plus! theme')
                 action.add_css_class('suggested-action')
 
                 def apply_preset(_button, key=item['id']):
                     parts = self.plus_selection() if group == 'plus' else None
-                    choices = [None] + [k for k in sound_themes.PACKS if k != 'local']
-                    sounds = choices[self.plus_sound.get_selected()] if group == 'plus' else None
+                    enabled = 'sounds' in parts if parts is not None else self.os_sound.get_active()
+                    sounds = self.sound_keys[selector.get_selected()] if enabled else False
                     self.perform(lambda: presets.apply(studio, group, key, parts=parts, sounds=sounds))
 
                 if not desktop:
@@ -371,16 +411,28 @@ def create_application(studio):
                 action.connect('clicked', apply_preset)
                 card.append(action)
                 flow.append(card)
-                terms = ' '.join([title, caption, *item.values()]).lower()
+                terms = ' '.join([title, caption, sound_themes.PACKS[item['sounds']][0], *item.values()]).lower()
                 self.cards.append((card.get_parent(), terms))
             if group == 'plus':
                 self.plus_selection_changed()
+            else:
+                self.update_pairings(group)
+
+        def update_pairings(self, group):
+            enabled = self.os_sound.get_active() if group == 'os' else 'sounds' in self.plus_selection()
+            selector = self.sound_selectors[group]
+            selector.set_sensitive(enabled)
+            override = self.sound_keys[selector.get_selected()]
+            for row, label, paired in self.sound_rows[group]:
+                row.set_visible(enabled)
+                label.set_label(sound_themes.PACKS[override or paired][0])
 
         def plus_selection(self):
             return {key for key, check in self.plus_checks.items() if check.get_active()}
 
         def plus_selection_changed(self, *_):
             selected = self.plus_selection()
+            self.update_pairings('plus')
             label = 'Apply selected' if selected else 'Choose an option above'
             if len(selected) == 1:
                 label = 'Apply ' + presets.PLUS_PARTS[next(iter(selected))].lower()
@@ -431,13 +483,14 @@ def create_application(studio):
             parent.append(button)
             return button
 
-        def perform(self, action):
+        def perform(self, action, *, preview=False):
             if self.busy:
                 return
             self.busy = True
             self.content.set_sensitive(False)
             self.spinner.start()
-            self.message.set_label('Working… preparing themes and building sources can take several minutes. Please keep this window open.')
+            self.message.set_label('Playing preview…' if preview else
+                                   'Preparing your selection… Please keep this window open.')
 
             def worker():
                 requirements.dialog.confirm = self.confirm_requirement
@@ -449,7 +502,7 @@ def create_application(studio):
                 except Exception as error:
                     failed = True
                     message = f'Could not complete this operation: {error}'
-                GLib.idle_add(self.finished, str(message), failed)
+                GLib.idle_add(self.finished, str(message), failed, preview)
 
             threading.Thread(target=worker, daemon=False).start()
 
@@ -477,12 +530,13 @@ def create_application(studio):
             ready.wait()
             return accepted
 
-        def finished(self, message, failed=False):
+        def finished(self, message, failed=False, preview=False):
             self.busy = False
             self.content.set_sensitive(True)
             self.spinner.stop()
             self.message.set_label(message)
-            self.refresh()
+            if not preview:
+                self.refresh()
             if failed:
                 dialog = Gtk.MessageDialog(transient_for=self, modal=True,
                                            message_type=Gtk.MessageType.ERROR,
@@ -506,40 +560,103 @@ def create_application(studio):
             return box
 
         def sound_page(self):
-            page = self.page('sounds', 'Sounds')
-            page.append(Gtk.Label(label='Login and event sounds', xalign=0, css_classes=['title-1']))
-            page.append(Gtk.Label(label='Preview a clip before applying. Unspecified events use the freedesktop '
-                                  'defaults. Applications decide which events to play.', wrap=True, xalign=0))
+            # Keep controls and actions visible while scrolling the event list.
+            page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=12,
+                           margin_end=12, margin_top=8, margin_bottom=8)
+            self.stack.add_titled(page, 'sounds', 'Sounds')
+            title = Gtk.Box(spacing=12)
+            title.append(Gtk.Label(label='Desktop sounds', xalign=0, hexpand=True, css_classes=['title-1']))
+            current = Gtk.Label(xalign=1, wrap=True, css_classes=['dim-label'])
+            title.append(current)
+            page.append(title)
+
             packs = list(sound_themes.PACKS)
             selector = Gtk.DropDown.new_from_strings([value[0] for value in sound_themes.PACKS.values()])
-            page.append(selector)
+            selector.set_enable_search(True)
+            selector.set_hexpand(True)
+            selector.set_tooltip_text('Choose a sound theme or a custom folder')
+            login = Gtk.DropDown.new_from_strings(['Keep login setting', 'Play on login', 'Remove login sound'])
+            login.set_selected(1)
+            choices = Gtk.Box(spacing=10)
+            choices.append(selector)
+            choices.append(login)
+            page.append(choices)
+            paired = Gtk.Label(xalign=0, wrap=True, css_classes=['dim-label'])
+            page.append(paired)
             directory = Gtk.Entry(text=str(studio.home / 'bin/LegacyCustomSounds'), hexpand=True)
             browse = Gtk.Button(label='Choose folder…')
-            row = Gtk.Box(spacing=8)
-            row.append(directory)
-            row.append(browse)
-            page.append(row)
-            login = Gtk.DropDown.new_from_strings(['Keep current login behavior', 'Play on login',
-                                                  'Remove Studio login sound'])
-            page.append(login)
-            overrides = {key: {} for key in packs}
-            names = list(sound_themes.ALIASES)
-            event_choice = Gtk.DropDown.new_from_strings([name.replace('-', ' ').title() for name in names])
-            event_choice.set_hexpand(True)
             custom = Gtk.Box(spacing=8)
-            custom.append(event_choice)
-            assign = Gtk.Button(label='Choose sound…')
-            clear = Gtk.Button(label='Reset event')
-            custom.append(assign)
-            custom.append(clear)
+            custom.append(directory)
+            custom.append(browse)
             page.append(custom)
-            page.append(Gtk.Label(label='Available events', xalign=0, css_classes=['heading']))
-            events = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            page.append(events)
+
+            filters = Gtk.Box(spacing=8)
+            search = self.event_search
+            groups = ['All events', 'Session', 'Windows', 'Alerts', 'Controls', 'Devices', 'Edited']
+            category = Gtk.DropDown.new_from_strings(groups)
+            count = Gtk.Label(css_classes=['dim-label'])
+            filters.append(Gtk.Label(label='Event assignments', xalign=0, hexpand=True, css_classes=['heading']))
+            filters.append(category)
+            filters.append(count)
+            page.append(filters)
+            scroll = Gtk.ScrolledWindow(vexpand=True, min_content_height=120,
+                                       hscrollbar_policy=Gtk.PolicyType.NEVER)
+            events = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=['boxed-list'])
+            scroll.set_child(events)
+            page.append(scroll)
+            actions = Gtk.Box(spacing=10)
+            self.button(actions, 'System defaults', lambda: sound_themes.reset(studio))
+            self.button(actions, 'Undo last change', lambda: studio.recover(True))
+            actions.append(Gtk.Box(hexpand=True))
+            save = Gtk.Button(label='Apply sound theme', css_classes=['suggested-action'])
+            actions.append(save)
+            page.append(actions)
+            overrides = {key: {} for key in packs}
+            rows = []
+            last_active = None
+
+            titles = {
+                'desktop-login': 'Sign in', 'desktop-logout': 'Sign out',
+                'window-new': 'Open window', 'window-close': 'Close window',
+                'window-minimized': 'Minimize', 'window-maximized': 'Maximize',
+                'window-unminimized': 'Restore from minimized', 'window-unmaximized': 'Restore from maximized',
+                'menu-popup': 'Open menu', 'menu-click': 'Choose menu item', 'menu-popdown': 'Close menu',
+                'dialog-critical': 'Critical stop', 'dialog-program-error': 'Program error',
+                'trash-empty': 'Empty trash', 'bell-terminal': 'Terminal bell',
+            }
+
+            def section(event):
+                prefix = event.partition('-')[0]
+                if prefix in ('desktop', 'service'):
+                    return 'Session'
+                if prefix == 'window':
+                    return 'Windows'
+                if prefix in ('dialog', 'message', 'alarm', 'bell', 'notification', 'complete'):
+                    return 'Alerts'
+                if prefix in ('device', 'battery', 'network', 'power', 'audio', 'phone', 'camera', 'screen'):
+                    return 'Devices'
+                return 'Controls'
+
+            def filter_events(*_):
+                text = search.get_text().strip().casefold()
+                choice = groups[category.get_selected()]
+                shown = 0
+                for widget, event, terms, edited in rows:
+                    match = choice in ('All events', section(event)) or (choice == 'Edited' and edited)
+                    widget.set_visible(match and text in terms)
+                    shown += int(widget.get_visible())
+                count.set_label(f'{shown} of {len(rows)}' if shown or not rows else 'No matching events')
+                scroll.get_vadjustment().set_value(0)
 
             def refresh(*_):
                 key = packs[selector.get_selected()]
-                row.set_visible(key == 'local')
+                custom.set_visible(key == 'local')
+                names = [item['name'] for item in presets.plus_themes() if item['sounds'] == key]
+                names += [item['name'].split(' · ')[0] for item in presets.os_looks()
+                          if item['mode'] == 'light' and item['sounds'] == key]
+                paired.set_label('Paired with ' + ' · '.join(names) if names else
+                                 'Choose an event to customize. Other sounds follow system defaults.')
+                rows.clear()
                 while events.get_first_child():
                     events.remove(events.get_first_child())
                 folder = directory.get_text()
@@ -547,13 +664,44 @@ def create_application(studio):
                     clips = sound_themes.selected(key, folder, overrides[key])
                 except (OSError, StudioError) as error:
                     events.append(Gtk.Label(label=str(error), wrap=True, xalign=0))
+                    save.set_sensitive(False)
+                    filter_events()
                     return
-                for event, path in clips.items():
-                    line = Gtk.Box(spacing=12, css_classes=['card', 'studio-card'])
-                    line.append(Gtk.Label(label=event.replace('-', ' ').title(), xalign=0, hexpand=True))
-                    line.append(Gtk.Label(label=path.name, ellipsize=3, max_width_chars=32, css_classes=['dim-label']))
-                    self.button(line, 'Preview', lambda name=event: sound_themes.preview(key, name, folder, overrides[key]))
+                save.set_sensitive(True)
+                for event in sound_themes.ALIASES:
+                    path = clips.get(event)
+                    edited = event in overrides[key]
+                    line = Gtk.Box(spacing=10, margin_top=5, margin_bottom=5,
+                                   margin_start=12, margin_end=12)
+                    play = Gtk.Button.new_from_icon_name('media-playback-start-symbolic')
+                    play.add_css_class('flat')
+                    play.set_sensitive(bool(path))
+                    play.set_tooltip_text('Preview ' + event)
+                    play.connect('clicked', lambda _b, clip=path: self.perform(
+                        lambda: sound_themes.preview_file(clip), preview=True))
+                    line.append(play)
+                    label = Gtk.Label(label=titles.get(event, event.replace('-', ' ').capitalize()),
+                                      xalign=0, hexpand=True)
+                    label.set_tooltip_text(event)
+                    line.append(label)
+                    filename = path.name if path else 'System fallback'
+                    detail = Gtk.Label(label=filename, ellipsize=3, max_width_chars=38, xalign=1)
+                    detail.add_css_class('accent' if edited else 'dim-label')
+                    detail.set_tooltip_text(str(path) if path else filename)
+                    line.append(detail)
+                    for icon, hint, callback in (
+                        ('document-open-symbolic', 'Choose WAV or Ogg Vorbis clip', assign_clip),
+                        ('edit-undo-symbolic', 'Reset this event', clear_clip)):
+                        button = Gtk.Button.new_from_icon_name(icon)
+                        button.set_tooltip_text(hint)
+                        button.add_css_class('flat')
+                        button.connect('clicked', callback, key, event)
+                        button.set_sensitive(edited or callback != clear_clip)
+                        line.append(button)
                     events.append(line)
+                    terms = ' '.join((event, event.replace('-', ' '), label.get_text(), filename)).casefold()
+                    rows.append((line.get_parent(), event, terms, edited))
+                filter_events()
 
             def choose(*_):
                 dialog = Gtk.FileChooserNative(title='Choose sound folder', transient_for=self,
@@ -566,9 +714,7 @@ def create_application(studio):
                 dialog.connect('response', chosen)
                 dialog.show()
 
-            def assign_clip(*_):
-                key = packs[selector.get_selected()]
-                event = names[event_choice.get_selected()]
+            def assign_clip(_button, key, event):
                 dialog = Gtk.FileChooserNative(title='Select a WAV or Ogg Vorbis clip', transient_for=self,
                                                action=Gtk.FileChooserAction.OPEN)
                 def chosen(box, response):
@@ -579,12 +725,9 @@ def create_application(studio):
                 dialog.connect('response', chosen)
                 dialog.show()
 
-            def clear_clip(*_):
-                overrides[packs[selector.get_selected()]].pop(names[event_choice.get_selected()], None)
+            def clear_clip(_button, key, event):
+                overrides[key].pop(event, None)
                 refresh()
-
-            assign.connect('clicked', assign_clip)
-            clear.connect('clicked', clear_clip)
 
             def apply_sound(*_):
                 key = packs[selector.get_selected()]
@@ -594,15 +737,35 @@ def create_application(studio):
                 self.perform(lambda: studio.apply(sounds=key, sound_directory=folder, login=behavior,
                                                   sound_files=custom_files))
 
+            def update_active():
+                nonlocal last_active
+                active = sound_themes.active(studio)
+                name = sound_themes.PACKS[active[0]][0] if active else 'System'
+                at_login = (studio.config / 'autostart/rtd-studio-sound.desktop').is_file()
+                enabled = (studio.settings.has(sound_themes.SCHEMA, 'event-sounds')
+                           and studio.settings.get(sound_themes.SCHEMA, 'event-sounds') == 'true')
+                current.set_label(f"{name}  ·  Events {'on' if enabled else 'off'}  ·  Login {'on' if at_login else 'off'}")
+                if active and active != last_active:
+                    key, stereo = active
+                    # Reopening Sounds must preview the actual applied overrides,
+                    # not a stale draft left over from an earlier visual theme.
+                    if key != 'local':
+                        originals = sound_themes.clips(key)
+                        overrides[key] = sound_themes.applied_overrides(stereo, originals)
+                    login.set_selected(1 if at_login else 2)
+                    if selector.get_selected() == packs.index(key):
+                        refresh()
+                    else:
+                        selector.set_selected(packs.index(key))
+                last_active = active
+
+            self.update_sound_status = update_active
             browse.connect('clicked', choose)
+            search.connect('search-changed', filter_events)
+            category.connect('notify::selected', filter_events)
             selector.connect('notify::selected', refresh)
             directory.connect('activate', refresh)
-            actions = Gtk.Box(spacing=10)
-            save = Gtk.Button(label='Apply sound theme', css_classes=['suggested-action'])
             save.connect('clicked', apply_sound)
-            actions.append(save)
-            self.button(actions, 'Undo last appearance change', lambda: studio.recover(True))
-            page.append(actions)
             refresh()
 
         def elements(self):
@@ -755,6 +918,7 @@ def create_application(studio):
         def refresh(self):
             try:
                 from theme_archives import Library
+                self.update_sound_status()
                 inventory = studio.installed()
                 bundled_gtk = Library(studio).catalog['gtk']
                 for kind, selector in self.selectors.items():

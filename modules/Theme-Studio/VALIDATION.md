@@ -26,6 +26,7 @@ To inspect the catalogs and launchers without applying a look:
 ./plus-themes.sh --studio list plus
 ./plus-themes.sh --studio list catalog
 ./plus-themes.sh --studio list terminal
+./plus-themes.sh --studio list sounds
 ./plus-themes.sh --studio list fonts
 ```
 
@@ -35,6 +36,7 @@ On 2026-12-29 the commands above passed: **103 Theme Studio tests**, no skipped 
 
 | Area | Coverage |
 | --- | --- |
+| [Sound themes](tests/test_sounds.py) | All 296 clips and 18 sets, per-event overrides, login handoff, isolated switching, opt-out, reset and recovery |
 | [Studio presets](tests/test_presets.py) | Six OS looks, 19 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
 | [Extension handling](tests/test_gnome_extensions.py) and [launcher prerequisites](tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
 | [Offline sources](tests/test_offline_sources.py) | All 33 catalog entries resolve to a matching local archive; corrupt archives fail and missing archives use the pinned fallback |

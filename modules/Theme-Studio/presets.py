@@ -2,6 +2,7 @@
 
 Use rtd-theme-studio apply-plus jazz --tint-only for a soft, reversible window tint,
 --tint with artwork, or apply-os win10-dark for a layout change.
+Full Plus! and OS presets include GNOME sounds and login; --no-sounds preserves audio.
 Plus! tints bundled Win11 folder and file-manager artwork and inherits app logos.
 Use install win11 --profile all-colors to prepare every folder palette. A checkout can install its verified
 Win11 archive locally; a missing archive reader may require approval.
@@ -44,9 +45,23 @@ PALETTES = {
 }
 
 
+# These are RTD pairings, not claims about the original retail combinations.
+# Keep the visual IDs independent of the audio IDs so they can be overridden.
+PLUS_SOUNDS = {
+    'architecture': 'leonardo-da-vinci', 'avengers': 'robotz',
+    'cathy': 'utopia', 'cityscape': 'the-golden-era', 'corbis': 'underwater',
+    'doonesbury': 'sports', 'falling-leaves': 'nature', 'fashion': 'the-golden-era',
+    'foxtrot': 'dangerous-creatures', 'garfield': 'jungle', 'geometry': 'science',
+    'horror': 'mystery', 'jazz': 'musica', 'peanuts': 'baseball',
+    'photodisc': 'inside-your-computer', 'rock-n-roll': 'the-60s-usa',
+    'science-fiction': 'space', 'windows-98': 'windows-98', 'world-traveler': 'travel',
+}
+OS_SOUNDS = {'classic': 'win95', 'win10': 'win10', 'mac': 'utopia'}
+
+
 def plus_themes():
     return [dict(id=key, name=name, accent=accent, color=color, tint=tint,
-                 wallpaper=str(MEDIA / 'plus98' / (key + '.jpg')))
+                 sounds=PLUS_SOUNDS[key], wallpaper=str(MEDIA / 'plus98' / (key + '.jpg')))
             for key, (name, accent, color, tint) in PALETTES.items()]
 
 
@@ -63,7 +78,7 @@ def os_looks():
              ROOT / 'wallpaper' / ('MojaveNight.jpg' if dark else 'MojaveDay.jpg'), 'blue', '#1676ea'),
         ):
             result.append(dict(id=f'{family}-{mode}', name=f'{label} · {mode.title()}', mode=mode,
-                               gtk=theme, shell=theme, icons=icons, accent=accent, color=color,
+                               gtk=theme, shell=theme, icons=icons, accent=accent, color=color, sounds=OS_SOUNDS[family],
                                layout='dock' if family == 'mac' else 'panel', wallpaper=str(wallpaper)))
     return result
 
@@ -160,7 +175,7 @@ def palette_shell(studio, item, tinted=False):
 
 PLUS_PARTS = {
     'icons': 'Icons', 'tint': 'Window tint', 'wallpaper': 'Wallpaper',
-    'accent': 'Accent', 'cursor': 'Pointer', 'shell': 'Shell tint',
+    'accent': 'Accent', 'cursor': 'Pointer', 'shell': 'Shell tint', 'sounds': 'Sound theme',
 }
 
 
@@ -180,18 +195,25 @@ def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None, 
     if legacy:
         if colors == 'only' and tint_shell:
             raise StudioError('Window tint only leaves the Shell theme unchanged.')
-        parts = {'tint'} if colors == 'only' else {'wallpaper', 'icons', 'accent', 'cursor'}
+        parts = {'tint'} if colors == 'only' else {'wallpaper', 'icons', 'accent', 'cursor', 'sounds'}
         if colors in ('classic', 'tint'):
             parts.add('tint')
         if tint_shell:
             parts.add('shell')
-    if sounds and (group != 'plus' or colors == 'only'):
-        raise StudioError('Select a full Plus! look to include sounds.')
+    if colors == 'only' and sounds:
+        raise StudioError('Window tint only leaves sounds unchanged.')
+    include_audio = group == 'os' or 'sounds' in parts
+    if sounds is False:
+        include_audio = False
     if parts == {'tint'} and not sounds:
         return studio.transaction([], plus_style=plus_css(item['color'], item['tint']),
                                   success='Window tint applied. Reopen apps to see it; your GTK theme is unchanged.')
 
-    values = {'sounds': sounds} if sounds else {}
+    values = {}
+    if include_audio or sounds:
+        values.update(sounds=sounds or item['sounds'], login=True)
+    elif group == 'os':
+        values['sounds'] = False  # Explicit opt-out, not an unpaired look.
     notices = []
     if group == 'os' or 'wallpaper' in parts:
         if not Path(item['wallpaper']).is_file():

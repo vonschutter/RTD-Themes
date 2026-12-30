@@ -4,6 +4,8 @@
   "mounts": {"modules": "modules"},
   "required": [
     "plus-themes.sh",
+    "sound/Plus!-Sound-Themes.zip",
+    "modules/Theme-Studio/sound_themes.py",
     "modules/Theme-Studio/tools.json",
     "modules/Theme-Studio/install_support.py",
     "modules/Theme-Studio/studio.py",

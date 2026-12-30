@@ -5,7 +5,8 @@ Called by the standalone and RTD Setup installers after checkout verification.
 Resolve missing tools in one native transaction and check the actual commands
 again. Only a host with GNOME Shell needs the three layout extensions. Prefer
 compatible existing copies, then distribution packages, then GNOME's versioned
-bundles. Do not start Shell, enable a layout, or write a user's settings here.
+bundles. Prepare a local audio player and compatible GTK event support on GNOME.
+Do not start Shell, enable a layout, or write a user's settings here.
 
 Run with --check for a read-only report. --ask is for standalone terminals;
 the Setup picker already authorizes provisioning as part of Themes.
@@ -76,6 +77,8 @@ def missing_packages(manager, gnome):
     commands = ['bwrap', 'gsettings', 'glib-compile-schemas', 'fc-list', 'fc-cache', 'fc-scan']
     if gnome:
         commands.append('gnome-extensions')
+        if not any(requirements.system_tool(name) for name in ('pw-play', 'paplay', 'canberra-gtk-play')):
+            packages.append(('pulseaudio-utils', 'pulseaudio-utils', 'pulseaudio-utils', 'libpulse')[index])
     # The catalog contains executable names, never arbitrary package-manager flags.
     for entry in json.loads((HERE / 'catalog.json').read_text()):
         commands.extend(entry.get('requires', []))
@@ -86,9 +89,14 @@ def missing_packages(manager, gnome):
 
 
 def compatibility_packages(manager):
-    """Distros which still ship GTK 2 may need these extra rendering engines."""
+    """Prefer installed GTK engines and event modules; check package availability before adding extras."""
     index = MANAGERS[manager][0]
     packages = []
+    if requirements.system_tool('gnome-shell'):
+        patterns = ('lib*/gtk-3.0/modules/libcanberra-gtk*.so', 'lib/*/gtk-3.0/modules/libcanberra-gtk*.so')
+        if not any(path.is_file() for pattern in patterns for path in Path('/usr').glob(pattern)):
+            packages.append(('libcanberra-gtk3-module', 'libcanberra-gtk3', 'libcanberra-gtk3-module',
+                             'libcanberra')[index])
     engines = ('lib*/gtk-2.0/*/engines/libmurrine.so', 'lib/*/gtk-2.0/*/engines/libmurrine.so')
     if not any(path.is_file() for pattern in engines for path in Path('/usr').glob(pattern)):
         packages.append(('gtk2-engines-murrine', 'gtk-murrine-engine',
@@ -295,7 +303,7 @@ def prepare(*, check=False, ask=False):
     if packages:
         print('Theme Studio packages: ' + ', '.join(packages), flush=True)
     if extras:
-        print('GTK 2 compatibility: ' + ', '.join(extras), flush=True)
+        print('GTK compatibility and event sounds: ' + ', '.join(extras), flush=True)
     if missing:
         print('GNOME Shell ' + version + ': ' + ', '.join(EXTENSIONS[u][0] for u in missing) +
               ' (system packages or extensions.gnome.org; installed, not enabled)', flush=True)
@@ -319,7 +327,7 @@ def prepare(*, check=False, ask=False):
         install_packages(manager, extras)
         for package in compatibility_packages(manager):
             if package in extras:
-                print(f'Optional GTK 2 support unavailable: {package}', file=sys.stderr)
+                print(f'Optional GTK support unavailable: {package}', file=sys.stderr)
     for uuid in missing:
         name, provider = EXTENSIONS[uuid]
         if ready(uuid, version):

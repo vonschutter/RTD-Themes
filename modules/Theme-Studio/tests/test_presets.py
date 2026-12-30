@@ -12,6 +12,7 @@ from unittest.mock import call, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gnome_extensions as ext
 import presets
+import sound_themes as audio
 from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND, SHELL
 
 
@@ -48,6 +49,9 @@ class Presets(unittest.TestCase):
         self.addCleanup(env.stop)
         self.settings = Settings()
         self.studio = Studio(settings=self.settings)
+        player = patch.object(audio, 'players', return_value=['fixture'])
+        player.start()
+        self.addCleanup(player.stop)
         self.css = self.studio.config / 'gtk-4.0/gtk.css'
         self.css.parent.mkdir(parents=True)
         self.css.write_text('/* independent styling */')
@@ -64,7 +68,11 @@ class Presets(unittest.TestCase):
                 with self.subTest(preset=item['id']):
                     self.settings.values.clear()
                     presets.apply(self.studio, 'plus', item['id'])
-                    self.assertTrue(all(schema in (INTERFACE, BACKGROUND) for schema, _ in self.settings.values))
+                    self.assertTrue(all(schema in (INTERFACE, BACKGROUND, audio.SCHEMA)
+                                        for schema, _ in self.settings.values))
+                    self.assertEqual(audio.active(self.studio)[0], item['sounds'])
+                    self.assertTrue(audio.login_entry(self.studio).exists())
+                    self.assertEqual(self.settings.get(audio.SCHEMA, 'input-feedback-sounds'), 'true')
                     self.assertNotIn((INTERFACE, 'color-scheme'), self.settings.values)
                     self.assertNotIn((INTERFACE, 'gtk-theme'), self.settings.values)
                     self.assertEqual(self.settings.get(INTERFACE, 'accent-color'), repr(item['accent']))
@@ -383,6 +391,9 @@ assert not errors, errors
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
                 presets.apply(self.studio, 'os', item['id'])
+                self.assertEqual(audio.active(self.studio)[0], item['sounds'])
+                self.assertTrue(audio.login_entry(self.studio).is_file())
+                self.assertEqual(self.settings.get(audio.SCHEMA, 'event-sounds'), 'true')
                 mac = item['layout'] == 'dock'
                 layout = [ext.DOCK] if mac else [ext.PANEL, ext.APPS_MENU]
                 ensure.assert_called_once_with(self.studio.data, [ext.USER_THEMES, *layout])

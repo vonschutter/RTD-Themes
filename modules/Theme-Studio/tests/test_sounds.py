@@ -4,6 +4,7 @@ Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_sounds
 Uses Python 3, fixture settings and bundled samples; never plays audio, installs
 software, writes to the real home directory or requires administrator privileges.
 """
+import configparser
 import os
 from pathlib import Path
 import sys
@@ -27,20 +28,30 @@ class SoundTests(unittest.TestCase):
                          XDG_CONFIG_HOME=str(home / 'config'), XDG_STATE_HOME=str(home / 'state'))
         env.start()
         self.addCleanup(env.stop)
+        cache = patch.dict(os.environ, XDG_CACHE_HOME=str(home / 'cache'))
+        cache.start()
+        self.addCleanup(cache.stop)
         self.studio = Studio(settings=Settings())
+        tool = patch.object(sounds.requirements, 'system_tool', return_value='/usr/bin/pw-play')
+        tool.start()
+        self.addCleanup(tool.stop)
         uid = patch.object(sounds.os, 'geteuid', return_value=1000)
         uid.start()
         self.addCleanup(uid.stop)
 
     def test_login_and_events_restore_together(self):
-        with patch.object(sounds.requirements, 'require') as require:
+        with patch.object(sounds.requirements, 'system_tool', side_effect=[None, None, None, None, None, 'fixture']), \
+                patch.object(sounds.requirements, 'require') as require:
             self.studio.apply(sounds='classic', login=True)
             require.assert_called_once_with('canberra-gtk-play')
         entry = sounds.login_entry(self.studio)
-        self.assertIn('--id=desktop-login', entry.read_text())
+        self.assertIn('play-login', entry.read_text())
         name = self.studio.settings.get(sounds.SCHEMA, 'theme-name').strip("'")
         folder = self.studio.data / 'sounds' / name
-        self.assertIn('Inherits=freedesktop', (folder / 'index.theme').read_text())
+        index = configparser.ConfigParser()
+        index.read(folder / 'index.theme')
+        self.assertEqual(index['Sound Theme']['Inherits'], 'freedesktop')
+        self.assertEqual(index['stereo']['OutputProfile'], 'stereo')
         self.assertTrue((folder / 'stereo/desktop-login.oga').is_file())
         self.studio.recover(True)
         self.assertFalse(entry.exists())
@@ -51,7 +62,7 @@ class SoundTests(unittest.TestCase):
             presets.apply(self.studio, 'plus', 'avengers', parts={'tint'}, sounds=chosen)
             name = self.studio.settings.get(sounds.SCHEMA, 'theme-name')
             self.assertEqual('RTD-hal-' in name, bool(chosen))
-            self.assertFalse(sounds.login_entry(self.studio).exists())
+            self.assertEqual(sounds.login_entry(self.studio).exists(), bool(chosen))
             self.studio.recover(True)
 
     def test_import_only_named_regular_clips_and_reject_bad_data(self):
@@ -74,6 +85,117 @@ class SoundTests(unittest.TestCase):
                          clip.read_bytes())
         with self.assertRaises(StudioError):
             sounds.prepare(self.studio, 'classic', overrides={'unknown': clip})
+
+    def test_every_clip_has_a_role_and_all_looks_have_a_pairing(self):
+        collection = sounds.collection()
+        self.assertEqual(len(sounds.FOLDERS), 18)
+        plus = {item['id']: item['sounds'] for item in presets.plus_themes()}
+        self.assertEqual(set(plus.values()), set(sounds.FOLDERS))
+        self.assertEqual(plus['windows-98'], 'windows-98')
+        self.assertEqual(plus['jazz'], 'musica')
+        self.assertEqual(plus['horror'], 'mystery')
+        self.assertEqual(plus['falling-leaves'], 'nature')
+        used = set()
+        for pack, folder in sounds.FOLDERS.items():
+            events = sounds.clips(pack)
+            self.assertEqual(set(events), set(sounds.ALIASES))
+            self.assertEqual({clip.parent.name for clip in events.values()}, {folder})
+            used.update(events.values())
+        self.assertEqual(used, set(collection.rglob('*.ogg')))
+        self.assertEqual(len(used), 296)
+        for clip in used:
+            self.assertEqual(sounds.read_clip(clip)[0], 'oga')
+        for pack in ('win95', 'win10'):
+            events = sounds.clips(pack)
+            self.assertEqual(set(events), set(sounds.ALIASES))
+            self.assertEqual(events['desktop-login'].name, sounds.PACKS[pack][1]['desktop-login'])
+
+    def test_switch_removes_old_associations_without_deleting_undo_assets(self):
+        studio = self.studio
+        first = 'windows-98'
+        presets.apply(studio, 'plus', first, parts={'sounds'})
+        pack, previous = sounds.active(studio)
+        self.assertEqual(pack, first)
+        self.assertTrue((previous / 'menu-click.oga').is_file())
+        presets.apply(studio, 'plus', 'jazz', parts={'sounds'})
+        pack, current = sounds.active(studio)
+        self.assertEqual(pack, 'musica')
+        self.assertNotEqual(current, previous)
+        self.assertEqual({path.stem for path in current.iterdir()}, set(sounds.ALIASES))
+        for event, path in sounds.clips(pack).items():
+            self.assertEqual((current / f'{event}.oga').read_bytes(), path.read_bytes())
+        with patch.object(sounds, 'play') as play:
+            sounds.play_login(studio)
+            play.assert_called_once_with(current / 'desktop-login.oga', repair=False)
+        self.assertEqual(len(list(studio.config.glob('autostart/*.desktop'))), 1)
+        studio.recover(True)
+        self.assertEqual(sounds.active(studio), (first, previous))
+        studio.apply(sounds='hal', login=True)
+        self.assertFalse((sounds.active(studio)[1] / 'menu-click.oga').exists())
+        sounds.reset(studio)
+        self.assertIsNone(sounds.active(studio))
+        self.assertFalse(sounds.login_entry(studio).exists())
+        studio.recover(True)
+        self.assertEqual(sounds.active(studio)[0], 'hal')
+
+    def test_disabled_sound_checkbox_and_tint_only_preserve_audio(self):
+        studio = self.studio
+        studio.apply(sounds='nature', login=True)
+        original = sounds.active(studio)
+        for options in ({'parts': {'wallpaper'}}, {'colors': 'only'}, {'sounds': False}):
+            with patch('shortcut_icons.install_fallbacks'):
+                presets.apply(studio, 'plus', 'jazz', **options)
+            self.assertEqual(sounds.active(studio), original)
+            self.assertTrue(sounds.login_entry(studio).exists())
+        studio.apply(complete=True)
+        self.assertIsNone(sounds.active(studio))
+        self.assertFalse(sounds.login_entry(studio).exists())
+        studio.recover(True)
+        self.assertEqual(sounds.active(studio), original)
+
+    def test_existing_oem_login_is_suspended_and_undo_restores_it(self):
+        previous = sounds.previous_entry(self.studio)
+        previous.parent.mkdir(parents=True)
+        helper = self.studio.data / 'rtd/startup-sound/play-startup-sound.sh'
+        text = f'[Desktop Entry]\nName=RTD Startup Sound\nExec={helper}\n'
+        previous.write_text(text)
+        self.studio.apply(sounds='mystery', login=True)
+        self.assertFalse(previous.exists())
+        self.assertTrue(sounds.login_entry(self.studio).exists())
+        self.studio.recover(True)
+        self.assertEqual(previous.read_text(), text)
+        self.assertFalse(sounds.login_entry(self.studio).exists())
+        previous.write_text('personal configuration')
+        with self.assertRaises(StudioError):
+            self.studio.apply(sounds='science', login=True)
+        self.assertEqual(previous.read_text(), 'personal configuration')
+
+    def test_failure_after_login_setup_restores_previous_theme(self):
+        studio = self.studio
+        studio.apply(sounds='xp', login=False)
+        previous = sounds.active(studio)
+        original = studio.settings.set
+
+        def fail_once(schema, key, value):
+            if key == 'theme-name' and 'robotz' in value:
+                raise StudioError('test failure')
+            original(schema, key, value)
+
+        with patch.object(studio.settings, 'set', side_effect=fail_once):
+            with self.assertRaisesRegex(StudioError, 'rolled back'):
+                studio.apply(sounds='robotz', login=True)
+        self.assertEqual(sounds.active(studio), previous)
+        self.assertFalse(sounds.login_entry(studio).exists())
+
+    def test_login_is_quiet_when_disabled_and_never_prompts(self):
+        self.studio.apply(sounds='robotz', login=True)
+        self.studio.settings.set(sounds.SCHEMA, 'event-sounds', 'false')
+        with patch.object(sounds, 'play', side_effect=AssertionError):
+            sounds.play_login(self.studio)
+        with patch.object(sounds.requirements, 'system_tool', return_value=None), \
+                patch.object(sounds.requirements, 'require', side_effect=AssertionError):
+            with self.assertRaises(StudioError):
+                sounds.players(repair=False)
 
     def test_modified_login_entry_is_not_overwritten(self):
         entry = sounds.login_entry(self.studio)
