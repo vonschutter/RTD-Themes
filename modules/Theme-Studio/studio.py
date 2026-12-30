@@ -2,7 +2,8 @@
 """Theme Studio Plus! user-local appearance engine and CLI.
 
 Run rtd-theme-studio list os as a desktop user to inspect available looks.
-Use apply-plus jazz --tint-shell to tint GNOME, or install orchis --reinstall to rebuild.
+Use apply-plus jazz --colors-only for window colors, clear-plus-colors to
+remove them or apply-plus jazz --classic-colors --tint-shell for the full look.
 Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
 undo restores them. Only the current account changes; no elevation required.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
@@ -569,13 +570,17 @@ class Studio:
             atomic_json(self.state / 'installed.json', registry)
             return 'Removed managed family.'
 
-    def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None, defaults=None):
+    def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None, defaults=None, plus=None):
         folder = self.safe(self.state / 'history' / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8]))
         folder.mkdir(parents=True)
         settings = [[schema, key, self.settings.get(schema, key)] for schema, key, _ in changes]
         snapshot = {'settings': settings}
         if layout is not None:
             snapshot['layout'] = layout
+        if plus:
+            # Only the delimited block is ours. Undo must leave later edits to
+            # the rest of gtk.css and the separate gtk-dark.css untouched.
+            snapshot['plus'] = plus
         if defaults is not None:
             snapshot['defaults'] = True
             for relative in defaults:
@@ -628,6 +633,12 @@ class Studio:
                 self.settings.set(schema, key, value)
             except StudioError as error:
                 failures.append(str(error))
+        if 'plus' in snapshot:
+            from gtk4_styles import highlight_css
+            for version in ('gtk-3.0', 'gtk-4.0'):
+                if version in snapshot['plus']:
+                    path = self.safe(self.config / version / 'gtk.css')
+                    highlight_css(path, snapshot['plus'][version])
         if snapshot.get('defaults'):
             self.restore_defaults(folder)
         if 'gtk4_exists' in snapshot:
@@ -674,7 +685,7 @@ class Studio:
                 baseline[key] = [item for item in items if item in DASH]
         return baseline
 
-    def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None, compact=None, defaults=False,
+    def transaction(self, changes, gtk4=None, reset_gtk4=False, plus_style=None, compact=None, defaults=False,
                     complete=False, layout=None, controllers=(), required_extensions=(),
                     success='Appearance applied. Restart open applications to pick up the new styles.', owner=None):
         from desktop import ensure_overview, transition
@@ -688,16 +699,31 @@ class Studio:
                 changes, next_layout = transition(self.settings, changes, previous, layout)
             for schema, key, value in changes:
                 self.settings.check(schema, key, value)
-            from gtk4_styles import COMPACT_START, PLUS_START, compact_gtk3, default_overrides, highlight_css
+            from gtk4_styles import (COMPACT_START, PLUS_START, PLUS_END, compact_gtk3,
+                                     default_overrides, highlight_css, split_block)
             overrides = default_overrides(self.config) if defaults else None
             gtk3 = self.config / 'gtk-3.0/gtk.css'
             edit_gtk3 = False
-            if (not defaults and not gtk3.is_symlink() and not gtk3.parent.is_symlink()
-                    and (compact is not None or highlight or complete)):
+            plus = {}
+            if plus_style is not None:
+                for version in ('gtk-3.0', 'gtk-4.0'):
+                    path = self.config / version / 'gtk.css'
+                    if path.is_symlink() or path.parent.is_symlink():
+                        success += f' Kept linked {version} styles unchanged.'
+                        continue
+                    _, previous_style = split_block(self.safe(path), PLUS_START, PLUS_END)
+                    if plus_style or previous_style is not None:
+                        plus[version] = previous_style or ''
+                if not plus and not changes:
+                    if plus_style:
+                        raise StudioError('Both GTK styles are linked. The original files were left untouched.')
+                    return 'No removable Plus! window colors found.'
+            elif (not defaults and not gtk3.is_symlink() and not gtk3.parent.is_symlink()
+                  and (compact is not None or complete)):
                 existing = gtk3.read_bytes() if gtk3.is_file() else b''
-                edit_gtk3 = bool(compact or highlight or COMPACT_START.encode() in existing or PLUS_START.encode() in existing)
-            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or highlight),
-                                   include_gtk3=edit_gtk3, layout=previous, defaults=overrides)
+                edit_gtk3 = bool(compact or COMPACT_START.encode() in existing or PLUS_START.encode() in existing)
+            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4),
+                                   include_gtk3=edit_gtk3, layout=previous, defaults=overrides, plus=plus)
             atomic_json(pending, {'snapshot': folder.name})
             try:
                 if defaults:
@@ -705,8 +731,8 @@ class Studio:
                 if edit_gtk3:
                     if compact is not None:
                         compact_gtk3(gtk3, compact)
-                    if highlight or complete or gtk4:
-                        highlight_css(gtk3, highlight)
+                    if complete or gtk4:
+                        highlight_css(gtk3)
                 if gtk4:
                     from gtk4_styles import stylesheet
                     baseline = self.gtk4_baseline()
@@ -718,10 +744,8 @@ class Studio:
                         css = target / name
                         css.unlink(missing_ok=True)
                         css.write_text(stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')))
-                if highlight:
-                    target = self.safe(self.config / 'gtk-4.0')
-                    target.mkdir(parents=True, exist_ok=True)
-                    highlight_css(target / 'gtk.css', highlight)
+                for version in plus:
+                    highlight_css(self.config / version / 'gtk.css', plus_style)
                 if reset_gtk4:
                     self.clear_gtk4()
                 if controllers:
@@ -823,10 +847,11 @@ class Studio:
                 if original.is_file() or original.is_symlink():
                     shutil.copy2(original, path, follow_symlinks=False)
         # A first OS look can have been applied on top of a Plus! selection.
-        highlight_css(target / 'gtk.css')
+        if not (target / 'gtk.css').is_symlink():
+            highlight_css(target / 'gtk.css')
 
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
-              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, highlight=None, complete=False):
+              wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, plus_style=None, complete=False):
         inventory = self.installed()
         changes = []
         if complete:
@@ -921,11 +946,8 @@ class Studio:
         if icons:
             from shortcut_icons import install_fallbacks
             install_fallbacks(self, icons)
-        if highlight and ((self.config / 'gtk-4.0').is_symlink() or (self.config / 'gtk-4.0/gtk.css').is_symlink()):
-            notice += ' Kept your linked GTK4 stylesheet; no custom selection overlay was added.'
-            highlight = None
         from gtk4_styles import COMPACT
-        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, highlight=highlight,
+        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, plus_style=plus_style,
                                    compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout,
                                    controllers=controllers, required_extensions=requested)
         return message + notice
@@ -1008,6 +1030,9 @@ class Studio:
                            'profiles': {f: registry[f].get('profile', 'default') for f in families}}
             atomic_json(self.assets / 'looks.json', saved)
         return f'Saved {name}.'
+
+    def clear_plus_colors(self):
+        return self.transaction([], plus_style='', success='Plus! window colors removed. Restart open apps.')
 
     def reset(self, ubuntu=False):
         changes = []
@@ -1131,7 +1156,11 @@ def terminal(studio):
             elif choice in ('11', '12'):
                 collection = presets.os_looks() if choice == '11' else presets.plus_themes()
                 print('\n'.join(f"{item['id']}: {item['name']}" for item in collection))
-                print(presets.apply(studio, 'os' if choice == '11' else 'plus', input('Preset ID: ').strip()))
+                key = input('Preset ID: ').strip()
+                colors = 'accent'
+                if choice == '12':
+                    colors = input('Window colors: classic with artwork, only, or accent [accent]: ').strip() or 'accent'
+                print(presets.apply(studio, 'os' if choice == '11' else 'plus', key, colors=colors))
             elif choice in ('13', '14', '15'):
                 import terminal_themes as themes
                 import terminal_assets as assets
@@ -1174,6 +1203,12 @@ def main(argv=None):
             p.add_argument('--reinstall', action='store_true', help='Rebuild a managed family, retaining the old files on failure')
             p.add_argument('--profile', default='default', help='Family build profile; see list catalog for supported profiles')
         if name == 'apply-plus':
+            colors = p.add_mutually_exclusive_group()
+            colors.add_argument('--classic-colors', dest='colors', action='store_const', const='classic',
+                                help='Include the original Plus! 98 window palette with the artwork')
+            colors.add_argument('--colors-only', dest='colors', action='store_const', const='only',
+                                help='Apply only GTK colors, without changing themes, icons or wallpaper')
+            p.set_defaults(colors='accent')
             p.add_argument('--tint-shell', action='store_true', help='Use a matching panel and menu palette via User Themes')
     term = sub.add_parser('apply-terminal', help='Style a default terminal profile and/or interactive prompt')
     term.add_argument('--target', choices=['auto', *themes.TARGETS], default='auto')
@@ -1196,6 +1231,7 @@ def main(argv=None):
     apply.add_argument('--gtk4', action=argparse.BooleanOptionalAction, default=None,
                        help='Require GTK4 CSS, or leave it alone with --no-gtk4 (default: automatic)')
     apply.add_argument('--gtk4-theme', help='Use a different installed theme for GTK4 CSS')
+    sub.add_parser('clear-plus-colors', help='Remove only the Plus! GTK color overlay')
     reset = sub.add_parser('reset', help='Restore desktop defaults and set aside user GTK styles and theme settings (undoable)')
     reset.add_argument('--ubuntu', action='store_true')
     for name in ('undo', 'recover', 'add-launcher'):
@@ -1254,14 +1290,16 @@ def main(argv=None):
             from studio_gtk import launch
             launch(studio)
         elif args.command in ('apply-os', 'apply-plus'):
-            print(presets.apply(studio, args.command.removeprefix('apply-'), args.id, tint_shell=getattr(args, 'tint_shell', False)))
+            print(presets.apply(studio, args.command.removeprefix('apply-'), args.id, tint_shell=getattr(args, 'tint_shell', False),
+                                colors=getattr(args, 'colors', 'accent')))
         elif args.command == 'apply':
             print(studio.apply(**{k: v for k, v in vars(args).items() if k not in ('command', 'terminal')}))
         else:
             actions = {'install': lambda: studio.install(args.id, args.profile, reinstall=args.reinstall), 'uninstall': lambda: studio.uninstall(args.id),
                        'apply-look': lambda: studio.apply_look(args.id), 'save-look': lambda: studio.save_look(args.id),
                        'reset': lambda: studio.reset(args.ubuntu), 'undo': lambda: studio.recover(True),
-                       'recover': studio.recover, 'add-launcher': studio.add_launcher}
+                       'recover': studio.recover, 'add-launcher': studio.add_launcher,
+                       'clear-plus-colors': studio.clear_plus_colors}
             print(actions[args.command]())
         return 0
     except requirements.Cancelled as error:

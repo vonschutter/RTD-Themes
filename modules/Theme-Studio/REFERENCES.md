@@ -12,6 +12,14 @@ RTD Theme Studio is an independent implementation. The references below describe
 - [Extension Manager's implementation](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/exm-manager.c) uses the [Shell extensions D-Bus service](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/org.gnome.Shell.Extensions.xml). The [Shell downloader](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/extensionDownloader.js) prompts, downloads, registers and enables a new extension. [ReloadExtension is deprecated](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/shellDBus.js). Copying files on disk alone does not register them with the current Shell.
 - The [artwork notes](Media_files/plus98/ARTWORK.md) document the Plus! 98 reference material and generation prompts.
 
+### Plus! 98 window colors
+
+The 18 rows in [the palette table](presets.py) are RGB data from the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905), in `PLUS98/PLUS98.CAB`. See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
+
+In gallery order, the source filenames end in `.THE`: ARCHITEC, CATHY, CITYSCAP, CORBIS, DOONBURY, FALLINGL, FASHION, FOXTROT, GARFIELD, GEOMETRY, HORROR, JAZZ, PEANUTS, PHODISC, ROCKROLL, SCIFI, WIN98 and WOTRAVEL. The Garfield inactive title entry uses `255 208.128`; Studio interprets the dot as the missing space.
+
+Each row contains seven background/foreground pairs: ActiveTitle/TitleText, InactiveTitle/InactiveTitleText, ButtonFace/ButtonText, Window/WindowText, Menu/MenuText, Hilight/HilightText and InfoWindow/InfoText. GTK uses the solid title color rather than reproducing Windows decorations or metrics. The renderer retains the supplied foreground when the pair has at least 4.5:1 contrast, otherwise it picks the more legible of black and white.
+
 ## Terminal sources
 
 - [Starship integration](https://starship.rs/guide/) and [release binaries](https://github.com/starship/starship/releases/tag/v1.28.1). Starship reads Studio's own configuration via `STARSHIP_CONFIG`.

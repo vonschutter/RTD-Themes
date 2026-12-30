@@ -1,6 +1,7 @@
 """Apply desktop layouts or Plus! palettes without replacing system theme files.
 
-Use rtd-theme-studio apply-plus jazz [--tint-shell] or apply-os win10-dark.
+Use rtd-theme-studio apply-plus jazz --colors-only for reversible GTK colors,
+--classic-colors with artwork, or apply-os win10-dark for a layout change.
 Requires Python 3, GTK and GNOME; user-local assets persist after Undo.
 Extension installation asks before changes; use --noninteractive for automation.
 """
@@ -36,6 +37,43 @@ PALETTES = {
     'windows-98': ('Windows 98', 'blue', '#1768c4'),
     'world-traveler': ('World Traveler', 'teal', '#157468'),
 }
+
+
+# Original Plus! 98 Control Panel colors, in background/foreground pairs.
+# See REFERENCES.md for source names and the Garfield separator correction.
+WINDOW_ROLES = ('title', 'inactive', 'face', 'view', 'menu', 'selection', 'tooltip')
+WINDOW_COLORS = {
+    'architecture': '683800 ffffff 004800 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 b87000 ffffff ffffe1 000000',
+    'cathy': '800080 ffffff 000000 a0a0a8 c0c0c0 000000 fff8f0 000000 c0c0c0 000000 800080 ffffff ffffe1 000000',
+    'cityscape': '000098 ffffff 100048 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 5878f0 ffffff ffffe1 000000',
+    'corbis': '000000 ffffff 808080 c0c0c0 c0c0c0 000000 ffffff 000000 c0c0c0 000000 000000 ffffff ffffe1 000000',
+    'doonesbury': 'ffff00 800000 800000 ffff00 9098a0 000000 ffffff 800000 9098a0 000000 000000 ffffff 000080 ffffff',
+    'falling-leaves': '982820 ffffff e86800 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 982820 ffffff ffffe1 000000',
+    'fashion': '703030 ffffff 505078 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 c8a898 ffffff ffffe1 000000',
+    'foxtrot': 'ffff00 000080 000000 c8d0d0 9098a0 000000 ffffff 000000 9098a0 000000 000080 ffff00 000080 ffffff',
+    'garfield': 'ff9900 ffffff ffd080 c0c0c0 c0c0c0 000000 ffffff 000000 c0c0c0 000000 a8c8f0 ffffff ffffe1 000000',
+    'geometry': '000068 ffffff 000000 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 d0b818 ffffff ffffe1 000000',
+    'horror': '481070 ffffff 504c38 808080 98a870 000000 ffffff 000000 98a870 000000 505040 ffffff ffffe1 000000',
+    'jazz': '800000 ffffff 303030 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 8088a0 ffffff ffffe1 000000',
+    'peanuts': '008000 00ff00 a0a0a8 c0e0c0 c0c0c0 000080 c0e0c0 000000 ffff00 ff0000 fff8f0 000000 ffffe1 000000',
+    'photodisc': 'c8a77b ffffff 817056 000000 b4a58f 000000 ffffff 000000 b4a58f 000000 c8a77b ffffff ffffe1 000000',
+    'rock-n-roll': '000080 ffffff d00000 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 b01070 ffffff ffffe1 000000',
+    'science-fiction': 'e04800 ffffff 780040 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 f0b828 ffffff ffffe1 000000',
+    'windows-98': '104870 ffffff 004000 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 e08018 ffffff ffffe1 000000',
+    'world-traveler': '480058 ffffff 003870 ffffff c0c0c0 000000 ffffff 000000 c0c0c0 000000 7850e0 ffffff ffffe1 000000',
+}
+
+
+def window_palette(key):
+    """Use one set of contrast-checked pairs for the cards and both GTK versions."""
+    from gtk4_styles import palette_ink
+    colors = WINDOW_COLORS[key].split()
+    if len(colors) != 2 * len(WINDOW_ROLES):
+        raise ValueError(f'Incomplete Plus! color table: {key}')
+    pairs = {}
+    for role, bg, fg in zip(WINDOW_ROLES, colors[::2], colors[1::2]):
+        pairs[role] = ('#' + bg, palette_ink('#' + bg, '#' + fg))
+    return pairs
 
 
 def plus_themes():
@@ -110,22 +148,31 @@ def pointer(studio, dark, mac=False, accent=None):
                  (Path(installed[name]) / 'cursors/left_ptr').is_file()), None)
 
 
-def palette_shell(studio, item):
+def palette_shell(studio, item, palette=None):
     """Layer palette highlights on the stock Shell via User Themes."""
-    name = 'RTD-Plus-' + item['id']
+    name = ('RTD-Plus-98-' if palette else 'RTD-Plus-') + item['id']
     folder = studio.safe(studio.data / 'themes' / name)
     from gtk4_styles import palette_ink
     color = item['color']
     panel = '#' + ''.join(f'{24 + int(color[n:n+2], 16) // 4:02x}' for n in (1, 3, 5))
+    panel_text, ink = 'white', palette_ink(color)
+    if palette:
+        panel, panel_text = palette['title']
+        color, ink = palette['selection']
     css = f"""/* RTD Plus! */
 #panel, .popup-menu-content, .quick-settings {{
-  background-color: {panel}; color: white;
+  background-color: {panel}; color: {panel_text};
   border-bottom: 3px solid {color};
 }}
 #panel .panel-button:hover, #panel .panel-button:active,
 .popup-menu-item:active, .popup-menu-item:checked, .quick-toggle:checked {{
-  background-color: {color}; color: {palette_ink(color)};
+  background-color: {color}; color: {ink};
 }}
+"""
+    if palette:
+        menu, text = palette['menu']
+        css += f"""#panel .panel-button {{ color: {panel_text}; }}
+.popup-menu-content, .quick-settings {{ background-color: {menu}; color: {text}; }}
 """
     if folder.exists() or folder.is_symlink():
         path = folder / 'gnome-shell/gnome-shell.css'
@@ -141,12 +188,19 @@ def palette_shell(studio, item):
     return name
 
 
-def apply(studio, group, key, *, tint_shell=False):
+def apply(studio, group, key, *, tint_shell=False, colors='accent'):
+    from gtk4_styles import plus_css
     from studio import INTERFACE, StudioError
     items = os_looks() if group == 'os' else plus_themes()
     item = next((entry for entry in items if entry['id'] == key), None)
     if not item or group not in ('os', 'plus'):
         raise StudioError(f'Unknown {group} preset: {key}')
+    if colors not in ('accent', 'classic', 'only') or (group != 'plus' and colors != 'accent'):
+        raise StudioError('Choose a supported Plus! color option.')
+    if colors == 'only':
+        if tint_shell:
+            raise StudioError('Colors only leaves the Shell theme unchanged.')
+        return studio.transaction([], plus_style=plus_css(item['color'], window_palette(key)))
     if not Path(item['wallpaper']).is_file():
         raise StudioError('Missing wallpaper. Restore the RTD Themes files and retry.')
     native = studio.settings.has(INTERFACE, 'accent-color')
@@ -160,9 +214,10 @@ def apply(studio, group, key, *, tint_shell=False):
         values['icons'] = palette_icons(studio, item)
         values['cursor'] = pointer(studio, key in ('cityscape', 'corbis', 'jazz', 'horror',
                                                   'photodisc', 'rock-n-roll', 'science-fiction'), accent=item['accent'])
-        values['highlight'] = item['color']
+        palette = window_palette(key) if colors == 'classic' else None
+        values['plus_style'] = plus_css(item['color'], palette)
         if tint_shell:
-            values['shell'] = palette_shell(studio, item)
+            values['shell'] = palette_shell(studio, item, palette)
     result = studio.apply(complete=group == 'os', **values)
     if not native:
         result += ' This GNOME version has no native accent setting.'
