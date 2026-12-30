@@ -170,6 +170,10 @@ A saved look records the appearance components, local wallpaper path, mode, acce
 | The top bar loses its style after unlocking | [Check the saved theme and enable optional recovery](#shell-theme-after-unlock). |
 | You started from a checkout | **Add Theme Studio Plus! to app grid** creates a personal launcher. Keep the checkout in place so the launcher still works. |
 
+**Reset is different from Undo.** Both reset buttons and `rtd-theme-studio reset` set aside personal `gtk.css` and `gtk-dark.css` files for GTK 3 and 4, including styles saved before Studio was installed. They clear theme, icon, cursor, dark-mode and window-button overrides in the GTK settings files without removing bookmarks or unrelated preferences. Older saved styles are archived with the reset snapshot so they cannot return when switching looks. **Undo last appearance change** restores the pre-reset files and settings.
+
+**If Files still shows the previous style**, finish any file transfers, then select **Also quit Files** in the reset dialog. Reopen Files after reset. Closing just a window may leave Nautilus running with the old stylesheet. From a terminal, use `nautilus --quit` after reset. Restart any other affected applications too.
+
 For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop and terminal Undo leave installed assets in place.
 
 ### Shell theme after unlock
@@ -260,7 +264,7 @@ Studio accepts absolute XDG data, config and state paths inside your home. The d
 | `~/.local/share/themes/`, `~/.local/share/icons/` | Installed themes, icons and generated Plus! sets |
 | `~/.local/share/rtd-theme-studio/` | Wallpapers, saved looks, source notices and terminal assets |
 | `~/.local/share/fonts/` | Per-user terminal fonts |
-| `~/.config/gtk-3.0/gtk.css` | Marked compact header rules on classic looks |
+| `~/.config/gtk-3.0/` | Compact headers, Plus! highlights and GTK 3 appearance preferences |
 | `~/.config/gtk-4.0/` | GTK 4 overrides and Plus! highlights |
 | `~/.local/state/rtd-theme-studio/` | Managed-family registry, desktop snapshots and recovery markers |
 | `~/.local/state/rtd-theme-studio/terminal/` | Separate terminal history and recovery markers |

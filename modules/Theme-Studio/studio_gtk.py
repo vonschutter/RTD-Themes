@@ -3,15 +3,44 @@
 Requires GTK 4, Libadwaita, PyGObject and the bundled application artwork.
 Use rtd-theme-studio --terminal for the same backend without this window, or
 rtd-theme-studio --noninteractive list installed for automation. Confirm host
-changes before elevation. Failed actions open a dialog; cancellation does not.
+changes before elevation. Reset confirms before setting aside personal GTK
+styles and offers to quit Files; Undo restores the previous appearance.
+Failed actions open a dialog; cancellation does not.
 """
+from pathlib import Path
+import subprocess
 import threading
+import time
 
 import theme_requirements as requirements
 import presets
 
-from pathlib import Path
 from studio import ACCENTS, StudioError, catalog, looks, read_json
+
+
+def quit_files(executable):
+    """Ask the current Files instance to quit, without starting it or killing it."""
+    from gi.repository import Gio, GLib
+
+    def running():
+        return bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                             'NameHasOwner', GLib.Variant('(s)', ('org.gnome.Nautilus',)), None,
+                             Gio.DBusCallFlags.NONE, 1500, None).unpack()[0]
+
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        if not running():
+            return True
+        # Some Nautilus releases exit 255 even on success. Check that the
+        # process released its application name instead of trusting the CLI.
+        subprocess.run([executable, '--quit'], check=False, timeout=10)
+        for _ in range(20):
+            if not running():
+                return True
+            time.sleep(.1)
+    except (OSError, subprocess.SubprocessError, GLib.Error):
+        pass
+    return False
 
 
 def thumbnail_texture(path, desktop=None):
@@ -455,12 +484,46 @@ def create_application(studio):
             self.button(box, 'Undo last appearance change', lambda: studio.recover(True))
             self.button(box, 'Recover interrupted change', studio.recover)
             self.button(box, 'Enable Shell theme recovery after unlock…', lambda: enable_recovery(studio))
-            self.button(box, 'Reset to Ubuntu defaults (Yaru)', lambda: studio.reset(True))
-            self.button(box, 'Reset to distribution defaults', studio.reset)
+            for label, ubuntu in [('Reset to Ubuntu defaults (Yaru)', True), ('Reset to distribution defaults', False)]:
+                reset = Gtk.Button(label=label)
+                reset.connect('clicked', self.reset_defaults, ubuntu)
+                box.append(reset)
             self.button(box, 'Add Theme Studio Plus! to app grid', studio.add_launcher)
             box.append(Gtk.Label(label='Only assets installed by Theme Studio Plus! can be removed. Active themes are protected. '
-                                       'Reset restores appearance settings and your original GTK4 configuration; it does not remove installed assets.',
+                                       'Reset sets aside GTK 3 and 4 user styles, including personal CSS. Undo restores them. Installed themes stay available.',
                                  wrap=True, xalign=0))
+
+        def reset_defaults(self, _button, ubuntu):
+            from gnome_extensions import desktop_session
+            dialog = Gtk.MessageDialog(
+                transient_for=self, modal=True,
+                text='Reset to Ubuntu defaults?' if ubuntu else 'Reset to distribution defaults?',
+                secondary_text='This sets aside personal GTK 3 and 4 styles and clears theme preferences. '
+                               'Bookmarks and installed themes stay in place. Undo restores the previous look.')
+            dialog.add_buttons('Cancel', Gtk.ResponseType.CANCEL, 'Reset', Gtk.ResponseType.OK)
+            nautilus = requirements.system_tool('nautilus') if desktop_session(studio.data) else None
+            quit_option = Gtk.CheckButton(label='Also quit Files (closes all windows). Finish transfers first.')
+            if nautilus:
+                dialog.get_message_area().append(quit_option)
+
+            def respond(box, response):
+                close_files = nautilus and quit_option.get_active()
+                box.destroy()
+                if response != Gtk.ResponseType.OK:
+                    return
+
+                def reset():
+                    message = studio.reset(ubuntu)
+                    if not close_files:
+                        return message
+                    if not quit_files(nautilus):
+                        return 'Could not confirm that Files quit. ' + message
+                    return 'Desktop defaults restored. Reopen Files and restart other open apps to use the new styles.'
+
+                self.perform(reset)
+
+            dialog.connect('response', respond)
+            dialog.present()
 
         def save_current(self):
             name = self.look_name.get_text().strip()

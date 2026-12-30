@@ -3,7 +3,8 @@
 
 Run rtd-theme-studio list os as a desktop user to inspect available looks.
 Use apply-plus jazz --tint-shell to tint GNOME, or install orchis --reinstall to rebuild.
-Apply and undo affect the current account; installers only render launchers.
+Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
+undo restores them. Only the current account changes; no elevation required.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
 Requires Python 3.10+, the Studio modules and the selected desktop tools.
@@ -568,13 +569,19 @@ class Studio:
             atomic_json(self.state / 'installed.json', registry)
             return 'Removed managed family.'
 
-    def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None):
+    def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None, defaults=None):
         folder = self.safe(self.state / 'history' / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8]))
         folder.mkdir(parents=True)
         settings = [[schema, key, self.settings.get(schema, key)] for schema, key, _ in changes]
         snapshot = {'settings': settings}
         if layout is not None:
             snapshot['layout'] = layout
+        if defaults is not None:
+            snapshot['defaults'] = True
+            for relative in defaults:
+                backup = folder / relative
+                backup.parent.mkdir(exist_ok=True)
+                shutil.copy2(self.config / relative, backup, follow_symlinks=False)
         if include_gtk3:
             path = self.safe(self.config / 'gtk-3.0/gtk.css')
             snapshot['gtk3_exists'] = path.is_file()
@@ -621,6 +628,8 @@ class Studio:
                 self.settings.set(schema, key, value)
             except StudioError as error:
                 failures.append(str(error))
+        if snapshot.get('defaults'):
+            self.restore_defaults(folder)
         if 'gtk4_exists' in snapshot:
             self.restore_files(folder, snapshot)
         if 'gtk3_exists' in snapshot:
@@ -665,7 +674,7 @@ class Studio:
                 baseline[key] = [item for item in items if item in DASH]
         return baseline
 
-    def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None, compact=None,
+    def transaction(self, changes, gtk4=None, reset_gtk4=False, highlight=None, compact=None, defaults=False,
                     complete=False, layout=None, controllers=(), required_extensions=(),
                     success='Appearance applied. Restart open applications to pick up the new styles.', owner=None):
         from desktop import ensure_overview, transition
@@ -679,16 +688,20 @@ class Studio:
                 changes, next_layout = transition(self.settings, changes, previous, layout)
             for schema, key, value in changes:
                 self.settings.check(schema, key, value)
-            from gtk4_styles import COMPACT_START, PLUS_START, compact_gtk3, highlight_css
+            from gtk4_styles import COMPACT_START, PLUS_START, compact_gtk3, default_overrides, highlight_css
+            overrides = default_overrides(self.config) if defaults else None
             gtk3 = self.config / 'gtk-3.0/gtk.css'
             edit_gtk3 = False
-            if not gtk3.is_symlink() and not gtk3.parent.is_symlink() and (compact is not None or highlight or complete):
+            if (not defaults and not gtk3.is_symlink() and not gtk3.parent.is_symlink()
+                    and (compact is not None or highlight or complete)):
                 existing = gtk3.read_bytes() if gtk3.is_file() else b''
                 edit_gtk3 = bool(compact or highlight or COMPACT_START.encode() in existing or PLUS_START.encode() in existing)
             folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or highlight),
-                                   include_gtk3=edit_gtk3, layout=previous)
+                                   include_gtk3=edit_gtk3, layout=previous, defaults=overrides)
             atomic_json(pending, {'snapshot': folder.name})
             try:
+                if defaults:
+                    self.apply_defaults(folder, overrides)
                 if edit_gtk3:
                     if compact is not None:
                         compact_gtk3(gtk3, compact)
@@ -755,13 +768,47 @@ class Studio:
             pending.unlink()
         return success
 
+    def gtk4_baselines(self):
+        # Older releases kept a private original; the successor shared it
+        # with Theme Manager. Both can exist after an upgrade.
+        return (self.state / 'gtk4-original', self.state.parent / 'rtd-themes/gtk4-original')
+
     def gtk4_baseline(self):
-        # Reuse an existing backup so that switching looks never saves a
-        # generated stylesheet as the user's original.
-        previous = self.state.parent / 'rtd-theme-studio/gtk4-original'
-        if previous.exists():
-            return self.safe(previous)
-        return self.safe(self.state.parent / 'rtd-themes/gtk4-original')
+        previous, shared = self.gtk4_baselines()
+        return self.safe(previous if previous.exists() else shared)
+
+    def apply_defaults(self, folder, overrides):
+        # A reset is not a switch to a GTK3-only theme. Restoring an old
+        # baseline here (or on a subsequent switch) can re-pin dark widgets.
+        for baseline in self.gtk4_baselines():
+            if baseline.exists():
+                self.safe(baseline).rename(folder / baseline.parent.name)
+        from gtk4_styles import replace_override
+        for relative, contents in overrides.items():
+            replace_override(self.config / relative, contents)
+
+    def restore_defaults(self, folder):
+        from gtk4_styles import GTK_FILES
+        for relative in GTK_FILES:
+            backup = folder / relative
+            if not backup.is_symlink() and not backup.is_file():
+                continue
+            path = self.config / relative
+            if path.parent.is_symlink():
+                raise StudioError(f'Refusing to restore into a linked GTK directory: {path.parent}')
+            self.safe(path.parent).mkdir(parents=True, exist_ok=True)
+            # Restore through a sibling so interrupted Undo never leaves a
+            # half-written settings file or follows a replacement symlink.
+            with tempfile.TemporaryDirectory(dir=path.parent) as stage:
+                temporary = Path(stage) / path.name
+                shutil.copy2(backup, temporary, follow_symlinks=False)
+                temporary.replace(path)
+        for baseline in self.gtk4_baselines():
+            saved = folder / baseline.parent.name
+            if saved.exists():
+                if baseline.exists() or baseline.is_symlink():
+                    raise StudioError(f'Cannot replace a newer GTK backup: {baseline}')
+                saved.rename(self.safe(baseline))
 
     def clear_gtk4(self):
         # Restore the user's original files when removing our override.
@@ -979,7 +1026,9 @@ class Studio:
                     if key == 'name':
                         value = quote('')
                     changes.append((schema, key, value))
-        return self.transaction(changes, reset_gtk4=True, compact=False, complete=True)
+        return self.transaction(changes, defaults=True, complete=True, success=(
+            'Desktop defaults restored. Fully quit and reopen apps. For Files, finish any transfers, '
+            'run nautilus --quit, then open Files again. Undo restores the previous appearance.'))
 
     def owns_change(self, owner):
         record = read_json(self.state / 'last.json', {})
@@ -1074,6 +1123,8 @@ def terminal(studio):
             elif choice == '5':
                 print(studio.save_look(input('New look ID: ').strip()))
             elif choice in ('6', '7', '8', '9', '10'):
+                if choice in ('7', '8') and input('Set aside personal GTK styles and restore defaults? [y/N]: ').lower() != 'y':
+                    continue
                 action = {'6': lambda: studio.recover(True), '7': lambda: studio.reset(True),
                           '8': studio.reset, '9': studio.recover, '10': studio.add_launcher}[choice]
                 print(action())
@@ -1145,7 +1196,7 @@ def main(argv=None):
     apply.add_argument('--gtk4', action=argparse.BooleanOptionalAction, default=None,
                        help='Require GTK4 CSS, or leave it alone with --no-gtk4 (default: automatic)')
     apply.add_argument('--gtk4-theme', help='Use a different installed theme for GTK4 CSS')
-    reset = sub.add_parser('reset')
+    reset = sub.add_parser('reset', help='Restore desktop defaults and set aside user GTK styles and theme settings (undoable)')
     reset.add_argument('--ubuntu', action='store_true')
     for name in ('undo', 'recover', 'add-launcher'):
         sub.add_parser(name)

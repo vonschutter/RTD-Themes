@@ -2,7 +2,8 @@
 
 Used by rtd-theme-studio apply-plus jazz and reset. Python 3 and PyGObject;
 user styles only, no elevation or additional prompts. Managed markers preserve
-unrelated CSS and let subsequent changes remove just the palette.
+unrelated CSS on normal look changes. Explicit reset suspends user CSS and
+filters theme keys in GTK 3/4 settings; Studio snapshots originals for Undo.
 """
 import hashlib
 from pathlib import Path
@@ -110,6 +111,65 @@ PLUS_START = '\n/* RTD Plus! highlight */\n'
 PLUS_END = '/* End RTD Plus! highlight */\n'
 
 
+# User-priority GTK files override the desktop even in a fresh process.
+# Keep non-appearance settings, comments, line endings and other groups intact.
+THEME_KEYS = {b'gtk-theme-name', b'gtk-icon-theme-name', b'gtk-cursor-theme-name',
+              b'gtk-application-prefer-dark-theme', b'gtk-color-scheme', b'gtk-decoration-layout'}
+GTK_FILES = tuple(Path(version) / name for version in ('gtk-3.0', 'gtk-4.0')
+                  for name in ('gtk.css', 'gtk-dark.css', 'settings.ini'))
+
+
+def without_theme_keys(contents):
+    settings = False
+    kept = []
+    for line in contents.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped.startswith(b'['):
+            settings = stripped == b'[Settings]'
+        key, separator, _ = stripped.partition(b'=')
+        if settings and separator and key.strip() in THEME_KEYS:
+            continue
+        kept.append(line)
+    return b''.join(kept)
+
+
+def default_overrides(config):
+    """Plan a clean reset without following a CSS link or modifying its source."""
+    edits = {}
+    for relative in GTK_FILES:
+        path = config / relative
+        if path.parent.is_symlink():
+            raise ValueError(f'Cannot safely reset a linked GTK directory: {path.parent}')
+        if path.is_symlink():
+            if path.name == 'settings.ini':
+                raise ValueError(f'Cannot safely reset linked GTK preferences: {path}')
+            edits[relative] = None
+        elif path.is_file():
+            if path.name == 'settings.ini':
+                before = path.read_bytes()
+                after = without_theme_keys(before)
+                if after != before:
+                    edits[relative] = after
+            else:
+                edits[relative] = None
+        elif path.exists():
+            raise ValueError(f'Expected a GTK configuration file: {path}')
+    return edits
+
+
+def replace_override(path, contents):
+    """Replace a GTK file atomically, or detach only the named directory entry."""
+    if contents is None:
+        path.unlink()
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as stage:
+        temporary = Path(stage) / path.name
+        temporary.write_bytes(contents)
+        temporary.chmod(0o600)
+        temporary.replace(path)
+
+
 def managed_block(path, start_marker, end_marker, contents):
     """Keep personal styles and edits outside the RTD section intact."""
     if path.is_symlink():
@@ -124,13 +184,7 @@ def managed_block(path, start_marker, end_marker, contents):
     if contents:
         text += (start_marker + contents + end_marker).encode()
     if start or contents:
-        if text:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-                tmp.write(text)
-            Path(tmp.name).replace(path)
-        else:
-            path.unlink()
+        replace_override(path, text or None)
     return True
 
 

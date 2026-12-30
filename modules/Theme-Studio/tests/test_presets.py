@@ -276,6 +276,96 @@ class Presets(unittest.TestCase):
         self.assertIn('min-height: 22px', self.css.read_text())
         self.assertIn('#167e84', self.css.read_text())
 
+    def test_explicit_reset_does_not_restore_stale_css_or_gtk_preferences(self):
+        for version in ('gtk-3.0', 'gtk-4.0'):
+            root = self.studio.config / version
+            root.mkdir(exist_ok=True)
+            (root / 'gtk.css').write_text('headerbar { min-height: 22px; background: #222; }')
+            (root / 'gtk-dark.css').write_text('window { color: white; }')
+            (root / 'bookmarks').write_text('file:///example')
+            (root / 'settings.ini').write_bytes(
+                b'[Settings]\r\n# Keep me\r\ngtk-theme-name = Yaru-dark\r\ngtk-icon-theme-name=RTD-Plus-jazz\r\n'
+                b'gtk-application-prefer-dark-theme=1\r\ngtk-enable-animations=false\r\n[Other]\r\ngtk-theme-name=test\r\n')
+        theme = self.studio.data / 'themes/Windows-95/gtk-4.0/gtk.css'
+        theme.parent.mkdir(parents=True)
+        theme.touch()
+        self.studio.apply(gtk='Windows-95', mode='dark')
+        presets.apply(self.studio, 'plus', 'jazz')
+        before = {p: p.read_bytes() for p in self.studio.config.glob('gtk-*/*')}
+        original = self.studio.gtk4_baseline() / 'gtk-4.0/gtk.css'
+        self.assertIn('headerbar', original.read_text())
+        self.studio.reset()
+        for version in ('gtk-3.0', 'gtk-4.0'):
+            root = self.studio.config / version
+            self.assertFalse((root / 'gtk.css').exists())
+            self.assertFalse((root / 'gtk-dark.css').exists())
+            self.assertEqual((root / 'bookmarks').read_text(), 'file:///example')
+            self.assertEqual((root / 'settings.ini').read_bytes(),
+                             b'[Settings]\r\n# Keep me\r\ngtk-enable-animations=false\r\n[Other]\r\ngtk-theme-name=test\r\n')
+        self.assertFalse(original.exists())
+        Studio(settings=self.settings).recover(True)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.studio.config.glob('gtk-*/*')})
+        self.assertIn('headerbar', original.read_text())
+
+    def test_reset_stays_clean_after_another_look(self):
+        theme = self.studio.data / 'themes/Windows-95/gtk-4.0/gtk.css'
+        theme.parent.mkdir(parents=True)
+        theme.touch()
+        self.studio.apply(gtk='Windows-95')
+        self.studio.reset()
+        self.studio.apply(gtk='Windows-95')
+        self.studio.apply(gtk='Adwaita', complete=True)
+        self.assertFalse(self.css.exists())
+
+    def test_ubuntu_reset_unlinks_css_without_editing_its_target(self):
+        source = self.studio.home / 'my-style.css'
+        source.write_text('window { background: black; }')
+        self.css.unlink()
+        self.css.symlink_to(source)
+        with patch.object(self.studio, 'installed', return_value={'gtk': {'Yaru': ''}, 'icons': {'Yaru': ''}}):
+            self.studio.reset(True)
+        self.assertFalse(self.css.is_symlink())
+        self.assertEqual(source.read_text(), 'window { background: black; }')
+        self.assertEqual(self.settings.get(INTERFACE, 'gtk-theme'), "'Yaru'")
+        self.studio.recover(True)
+        self.assertEqual(self.css.readlink(), source)
+
+    def test_failed_reset_restores_css_settings_and_old_baselines(self):
+        ini = self.css.with_name('settings.ini')
+        ini.write_text('[Settings]\ngtk-application-prefer-dark-theme=1\n')
+        for path in self.studio.gtk4_baselines():
+            path.mkdir(parents=True)
+            (path / 'marker').touch()
+        write = self.settings.set
+
+        def fail_once(schema, key, value):
+            if key == 'icon-theme' and value == "'default'":
+                raise StudioError('Cannot write icons')
+            write(schema, key, value)
+
+        with patch.object(self.settings, 'set', side_effect=fail_once):
+            with self.assertRaisesRegex(StudioError, 'rolled back'):
+                self.studio.reset()
+        self.assertEqual(self.css.read_text(), '/* independent styling */')
+        self.assertIn('prefer-dark-theme=1', ini.read_text())
+        self.assertTrue(all((p / 'marker').exists() for p in self.studio.gtk4_baselines()))
+        self.assertFalse((self.studio.state / 'pending.json').exists())
+
+    def test_files_quit_checks_session_instead_of_exit_status(self):
+        from studio_gtk import quit_files
+        from gi.repository import Gio, GLib
+        with patch.object(Gio, 'bus_get_sync') as connect, patch('studio_gtk.subprocess.run') as run:
+            query = connect.return_value.call_sync
+            query.return_value = GLib.Variant('(b)', (False,))
+            self.assertTrue(quit_files('/test/nautilus'))
+            run.assert_not_called()
+            query.side_effect = [GLib.Variant('(b)', (True,)), GLib.Variant('(b)', (False,))]
+            run.return_value.returncode = 255
+            self.assertTrue(quit_files('/test/nautilus'))
+            run.assert_called_once_with(['/test/nautilus', '--quit'], check=False, timeout=10)
+            query.side_effect = GLib.Error('connection lost')
+            self.assertFalse(quit_files('/test/nautilus'))
+
     def test_partial_selection_skips_layout_and_gtk(self):
         self.settings.values[WM, 'button-layout'] = "'close,minimize,maximize:'"
         self.studio.apply(mode='dark')
