@@ -53,7 +53,7 @@ Studio reuses compatible extensions, repairs missing or damaged user settings sc
 
 Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, **Pointer** and **Shell tint**, then apply a card. Unchecked parts stay as they are. At least one choice is required. **Undo last change** restores the whole selection in one step.
 
-- **Icons** shows the actual folder artwork on each card. **Window tint** shows light and dark swatches. The tint follows the surface underneath it without styling the title bar, buttons, text or selections separately.
+- **Icons** uses the [bundled Win11 pack](../../icon/README.md#win11-and-plus). Each card shows the folder you’ll get. Studio tints the folder faces, the Files launcher and device accents while keeping the badges, shading and application logos. **Window tint** shows light and dark swatches. The tint follows the surface underneath it without styling the title bar, buttons, text or selections separately.
 - **Accent** uses GNOME’s native accent setting when available. **Pointer** uses an installed matching cursor. **Shell tint** is optional: it changes the panel and menu theme through User Themes.
 - Click a screenshot to compare **Light**, **Dark** and **Wallpaper**. The [36 GNOME screenshots](../../doc/GALLERY.md#plus-98-palettes) show complete examples, not a live simulation of your checkboxes. Only the original wallpaper is ever applied as a background.
 
@@ -61,7 +61,7 @@ Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, 
 | --- | --- |
 | [![Light jade desktop with Files](Media_files/plus-previews/world-traveler-light.jpg)](Media_files/plus-previews/world-traveler-light.jpg) | [![Dark jade desktop with Files](Media_files/plus-previews/world-traveler-dark.jpg)](Media_files/plus-previews/world-traveler-dark.jpg) |
 
-**Already using World Traveler?** Select **Icons** and **Window tint** and reapply the card. This adds the missing Desktop folder icon without replacing custom artwork, and switches the window tint to jade. Fully quit and reopen affected apps. No reset is needed.
+**Upgrading an existing Plus! palette?** Check only **Icons** and reapply your card to get tinted Win11 icons without changing the wallpaper, GTK style or window tint. The previous icon set stays available for Undo. Fully quit and reopen Files if icons are cached. No reset is needed.
 
 **Remove Plus! colors** (`rtd-theme-studio clear-plus-colors`) removes the marked GTK layer without changing the rest of your styling. Studio skips linked stylesheets. Apps with custom or sandboxed styles can look different. See the [tint references](REFERENCES.md#plus-98-window-colors).
 

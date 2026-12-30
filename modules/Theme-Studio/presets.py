@@ -2,7 +2,9 @@
 
 Use rtd-theme-studio apply-plus jazz --tint-only for a soft, reversible window tint,
 --tint with artwork, or apply-os win10-dark for a layout change.
-Plus! checkboxes apply only selected parts; reapplying icons fills missing folders.
+Plus! tints bundled Win11 folder and file-manager artwork and inherits app logos.
+Reapply Icons to fill missing folders. A checkout can install its verified
+Win11 archive locally; a missing archive reader may require approval.
 Requires Python 3, GTK and GNOME; user-local assets persist after Undo.
 Extension installation asks before changes; use --noninteractive for automation.
 """
@@ -226,58 +228,118 @@ def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None):
     return ' '.join([result, *notices])
 
 
-# Each Plus! theme supplies a small freedesktop icon theme. The base set
-# supplies application logos and symbolic icons rather than recoloring them.
-BADGES = {
-    'folder': '',
-    'folder-documents': 'M23 27h17v18H23z M27 32h9m-9 5h9m-9 4h6',
-    'folder-download': 'M32 26v14m-6-6 6 6 6-6m-15 10h18',
-    'folder-music': 'M28 42V29l12-3v13m-12-1c-10-2-10 9 0 4m12-7c-10-2-10 9 0 4',
-    'folder-pictures': 'M21 27h22v18H21z M21 41l7-7 6 6 4-4 5 5 M37 31h1',
-    'folder-videos': 'M21 29h14v14H21z M35 34l8-5v14l-8-5',
-    'folder-publicshare': 'M23 31h18v13H23z M27 31v-5h10v5 M23 36h18',
-    'folder-templates': 'M23 27h18v17H23z M29 27v17m0-10h12',
-    'folder-desktop': 'M21 27h22v13H21z M32 40v5m-6 0h12',
-    'user-home': 'M21 35l11-9 11 9m-19-2v12h16V33m-10 12v-7h4v7',
-    'folder-remote': 'M22 35h20m-10-10a10 10 0 1 1 0 20a10 10 0 1 1 0-20m0 0q-10 10 0 20q10-10 0-20',
-    'folder-open': 'M23 36h18m-6-6 6 6-6 6',
+# The Win11 catalog sample is byte-identical to the generic folder in the
+# bundled Windows-11-Icons pack. Previewing a card never extracts the archive.
+WIN11_SAMPLE = MEDIA / 'families/win11_0.svg'
+WIN11_FOLDERS = (
+    'folder', 'user-desktop', 'user-home', 'folder-open', 'folder-documents',
+    'folder-download', 'folder-music', 'folder-pictures', 'folder-video',
+    'folder-publicshare', 'folder-templates', 'folder-network', 'folder-bookmark',
+    'folder-cloud', 'folder-dropbox', 'folder-github', 'folder-image-people',
+    'folder-root', 'folder-saved-search', 'folder-temp', 'network-server',
+)
+WIN11_FILES = {name: f'places/48/{name}.svg' for name in WIN11_FOLDERS}
+WIN11_FILES.update({'computer': 'devices/scalable/computer.svg', 'file-manager': 'apps/scalable/file-manager.svg'})
+
+
+# The bundled Win11 SVGs use different hues for each special folder. Map
+# equivalent paints to the same tonal ramp; never change paths, alpha, embedded
+# artwork, gradient coordinates, neutral highlights or symbolic icons.
+# Positive amounts blend toward white, negative toward black.
+WIN11_SHADES = {
+    .48: '3fe3e7 fce798 37d4e1 b3c4d5 38c494 f09154 27aee9 b87bf7 4ad2e3',
+    .30: 'fddb7a ffd970 ffd96e ffd561',
+    0: '066bbc 72d406 ffc937 086ebd 6986a3 0099a6 9d66af 0669bc 8e4beb 8660c5',
+    -.10: 'fcbc19 0172cd 637e8d 047e5c bf6313 0272cb 825dbf 09759f',
+    -.20: 'f4b61f 056abe 516775 06755d 985433 0768ba 7554b0 1f5e90 e2b24b',
+    -.28: 'de9e00 e4a729 0b5aa5 445865 217576 7f4947 0a5ba8 6d4ea5 29548a eaad25',
+    -.40: 'b78815 104a8d 303f4c 0c575f 4f366f 104a8c 5e4390 463675',
+    -.52: '0f4f68 523b80 5e438f 4d3678 a67100 c68d00 be900d bf910d a57001 a87704',
+    -.68: '03355e 352559 3c2a62 412e69',
 }
+WIN11_PAINT = re.compile(r'((?:stop-color|fill|stroke)(?:="|:)#)([0-9a-fA-F]{6})(?=[";])')
 
 
-# GIO uses user-desktop, while other file managers request folder-desktop.
-BADGES['user-desktop'] = BADGES['folder-desktop']
+def folder_svg(item, source=WIN11_SAMPLE):
+    """Render the palette's Win11 vector for both preview and installation."""
+    color = item['color']
+    if not re.fullmatch('#[0-9a-fA-F]{6}', color):
+        raise ValueError('Invalid Plus! folder color.')
+    rgb = [int(color[n:n+2], 16) for n in (1, 3, 5)]
+    paints = {}
+    for amount, originals in WIN11_SHADES.items():
+        end = 255 if amount > 0 else 0
+        shade = ''.join(f'{round(c + (end - c) * abs(amount)):02x}' for c in rgb)
+        paints.update(dict.fromkeys(originals.split(), shade))
+    svg = source.read_text()
+    if source.name == 'file-manager.svg':
+        # The launcher expresses the two gold folder stops as CSS percentages.
+        # Keep its distinctive blue handle and white highlights.
+        svg = svg.replace('rgb(100%,84.313725%,38.039216%)', '#fce798')
+        svg = svg.replace('rgb(96.470588%,70.980392%,1.568627%)', '#ffc937')
+    return WIN11_PAINT.sub(lambda m: m[1] + paints.get(m[2].lower(), m[2]), svg)
 
 
-def folder_svg(item, icon='folder'):
-    """Render the same folder for the Plus! preview and the installed icon set."""
-    badge = BADGES[icon]
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
-<rect x="4" y="13" width="56" height="42" rx="5" fill="{item['color']}"/>
-<path d="M4 23V13Q4 8 9 8H23L31 16H57V28Z" fill="{item['color']}"/>
-<rect x="8" y="17" width="48" height="30" rx="3" fill="#fff" opacity=".8"/>
-<rect x="4" y="21" width="56" height="34" rx="5" fill="{item['color']}"/>
-<path d="M4 27Q4 21 9 21H55Q60 21 60 27V49H4Z" fill="white" opacity=".11"/>
-<path d="{badge}" fill="none" stroke="#151523" stroke-opacity=".65" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>'''
+def win11_base(studio):
+    """Reuse the shared installer registration, including its collision prefix."""
+    from theme_archives import Library
+    from studio import StudioError
+    inventory = studio.installed()['icons']
+    name = 'Windows-11-Icons'
+    candidates = ('RTD-' + name, name)
+    sample = WIN11_SAMPLE.read_bytes()
+
+    def usable(path):
+        base = Path(path).resolve()
+        for relative in WIN11_FILES.values():
+            svg = base / relative
+            if not svg.is_file() or not svg.resolve().is_relative_to(base):
+                return None
+        if (base / WIN11_FILES['folder']).read_bytes() == sample:
+            return base
+
+    for candidate in candidates:
+        if candidate in inventory and (source := usable(inventory[candidate])):
+            return candidate, source
+    # A standalone checkout may have neither registration. Keep unrelated
+    # sets intact and reuse the archive library's verification and repair.
+    for candidate in reversed(candidates):
+        if candidate not in inventory:
+            Library(studio).prepare({'icons': candidate})
+            path = studio.installed()['icons'].get(candidate)
+            if path and (source := usable(path)):
+                return candidate, source
+    raise StudioError('The Win11 icon pack is incomplete or modified. Repair RTD Themes and try again.')
 
 
-def install_folders(places, item):
-    """Fill gaps in older palettes without overwriting existing icons or links."""
-    for icon in BADGES:
-        path = places / (icon + '.svg')
-        if path.is_symlink() or path.exists():
-            continue
-        try:
-            with path.open('x') as stream:
-                stream.write(folder_svg(item, icon))
-        except FileExistsError:
-            continue
+def install_icons(places, item, source):
+    """Fill gaps only; reuse the bundled pack's file-manager and folder aliases."""
+    for name, relative in WIN11_FILES.items():
+        dest = places / (name + '.svg')
+        if not dest.is_symlink() and not dest.exists():
+            svg = folder_svg(item, source / relative)
+            with dest.open('x') as stream:
+                stream.write(svg)
+    aliases = dict.fromkeys(('org.gnome.Nautilus', 'nautilus', 'system-file-manager'), 'file-manager')
+    folders = source / 'places/48'
+    for alias in folders.glob('*.svg'):
+        if alias.is_symlink():
+            original = alias.resolve()
+            if original.parent == folders and original.stem in WIN11_FOLDERS:
+                aliases[alias.stem] = original.stem
+    for alias, original in aliases.items():
+        dest = places / (alias + '.svg')
+        if not dest.is_symlink() and not dest.exists():
+            dest.symlink_to(original + '.svg')
 
 
 def palette_icons(studio, item):
-    name = 'RTD-Plus-' + item['id']
+    # A new name switches GTK's icon cache and keeps the previous Plus! set
+    # (including personal edits) available for Undo and saved looks.
+    base, source = win11_base(studio)
+    name = ('RTD-Plus-Win11-alt-' if base.startswith('RTD-') else 'RTD-Plus-Win11-') + item['id']
     target = studio.safe(studio.data / 'icons' / name)
-    index = (f'[Icon Theme]\nName={name}\nInherits=Yaru-{item["accent"]},Yaru,Adwaita,hicolor\n'
+    index = (f'[Icon Theme]\nName={name}\nInherits={base},Adwaita,hicolor\n'
              'Directories=places\n\n[places]\nType=Scalable\nSize=64\nMinSize=16\nMaxSize=512\nContext=Places\n')
     if target.exists() or target.is_symlink():
         descriptor = target / 'index.theme'
@@ -285,7 +347,7 @@ def palette_icons(studio, item):
         if (target.is_symlink() or descriptor.is_symlink() or not descriptor.is_file()
                 or descriptor.read_text() != index or places.is_symlink() or not places.is_dir()):
             raise ValueError(f'Cannot update unrecognized icon folder: {target}. Move it aside and retry.')
-        install_folders(places, item)
+        install_icons(places, item, source)
         return name
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
@@ -293,24 +355,10 @@ def palette_icons(studio, item):
         places = stage / 'places'
         places.mkdir(parents=True)
         (stage / 'index.theme').write_text(index)
-        install_folders(places, item)
-        for alias in ('inode-directory', 'system-file-manager', 'org.gnome.Nautilus'):
-            shutil.copyfile(places / 'folder.svg', places / (alias + '.svg'))
-        # Desktop Icons NG, Files and the file chooser also ask for these.
-        trash = '<path d="M13 18H51L46 56H18Z M9 10H55V16H9Z M24 5H40V10H24Z"/>'
-        for icon, shape in {
-            'computer': '<rect x="4" y="7" width="56" height="40" rx="4"/>'
-                        '<path d="M26 46H38V53H49V57H15V53H26Z"/>'
-                        '<rect x="9" y="12" width="46" height="29" fill="#19203a"/>'
-                        '<path d="M10 40L23 22L33 33L38 27L54 40Z"/>',
-            'user-trash': trash + '<path d="M24 25L26 48M32 25V48M40 25L38 48" stroke="white" stroke-width="3"/>',
-            'user-trash-full': trash + '<path d="M23 41L32 26L41 41Z" stroke="white" stroke-width="3" fill="none"/>',
-            'network-workgroup': '<rect x="19" y="4" width="26" height="20" rx="3"/>'
-                                 '<rect x="3" y="39" width="26" height="20" rx="3"/>'
-                                 '<rect x="35" y="39" width="26" height="20" rx="3"/>'
-                                 '<path d="M30 22H34V30H50V41H46V34H18V41H14V30H30Z"/>',
-        }.items():
-            (places / (icon + '.svg')).write_text(
-                f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="{item["color"]}">{shape}</svg>')
+        install_icons(places, item, source)
+        for notice in ('AUTHORS', 'COPYING'):
+            path = source / notice
+            if path.is_file() and not path.is_symlink():
+                shutil.copyfile(path, stage / notice)
         stage.rename(target)
     return name

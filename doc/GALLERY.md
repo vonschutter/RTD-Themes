@@ -36,7 +36,7 @@ To remove just the last change, run `rtd-theme-studio undo` before applying anot
 
 ## Plus! 98 palettes
 
-Each example shows a real GNOME Shell 50.1 desktop at 1600 × 900 with Files, matching folder icons, a light or dark window tint, and the optional Shell tint. Select **Light** or **Dark** to enlarge the desktop, or **Wallpaper** to see just the background. In Studio, check the parts you want and select **Apply selected**. From the command line, try `rtd-theme-studio apply-plus world-traveler --tint --tint-shell`.
+Each example shows a real GNOME Shell 50.1 desktop at 1600 × 900 with Files, palette-tinted Win11 folder icons, a light or dark window tint, and the optional Shell tint. Select **Light** or **Dark** to enlarge the desktop, or **Wallpaper** to see just the background. In Studio, check the parts you want and select **Apply selected**. From the command line, try `rtd-theme-studio apply-plus world-traveler --tint --tint-shell`.
 
 | Palette | Light | Dark |
 | --- | --- | --- |

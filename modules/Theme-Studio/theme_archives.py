@@ -1,4 +1,11 @@
-"""Verify and install bundled assets for Theme Studio and the standalone installer."""
+"""Verify local RTD theme archives for standalone and managed installations.
+
+Run rtd-theme-studio apply-plus jazz --tint or apply-os win10-light as the
+desktop user. Missing packs are staged locally, including RTD-prefixed icon
+names when a third-party set occupies the usual location. Requires Python 3
+and an archive reader; approved dependency repair may need elevation.
+Use --noninteractive before the command to avoid interactive prompts.
+"""
 import hashlib
 import os
 from pathlib import Path
@@ -120,11 +127,15 @@ class Library:
                                       ("icons", "icons", "index.theme")):
             name = values.get(kind)
             catalog = self.catalog["gtk" if kind == "shell" else kind]
-            if not name or name in inventory[kind] or name not in catalog:
+            if not name or name in inventory[kind]:
+                continue
+            # The installer prefixes icon registrations when a name is taken.
+            source_name = name.removeprefix('RTD-') if kind == 'icons' and name not in catalog else name
+            if source_name not in catalog:
                 continue
             if kind == "shell" and name == values.get("gtk"):
                 continue  # Both components are in the same deployed directory.
-            filename, member = catalog[name]
+            filename, member = catalog[source_name]
             self.engine.data.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=self.engine.data) as tmp:
                 source = self.unpack(filename, Path(tmp)) / member

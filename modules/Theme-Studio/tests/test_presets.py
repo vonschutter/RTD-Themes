@@ -1,4 +1,4 @@
-"""Test independent Plus! choices, reversible desktop changes and folder upgrades without elevation or online builds.
+"""Test independent Plus! choices, reversible changes and tinted Win11 folders without elevation or online builds.
 Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
 temporary homes and mock settings keep the host desktop unchanged.
 """
@@ -69,7 +69,7 @@ class Presets(unittest.TestCase):
                     self.assertNotIn((INTERFACE, 'gtk-theme'), self.settings.values)
                     self.assertEqual(self.settings.get(INTERFACE, 'accent-color'), repr(item['accent']))
                     self.assertIn(item['wallpaper'], self.settings.get(BACKGROUND, 'picture-uri'))
-                    folder = self.studio.data / 'icons' / ('RTD-Plus-' + item['id']) / 'places/folder.svg'
+                    folder = self.studio.data / 'icons' / ('RTD-Plus-Win11-' + item['id']) / 'places/folder.svg'
                     self.assertEqual(presets.folder_svg(item), folder.read_text())
                     self.assertIn(item['color'], folder.read_text())
                     self.assertEqual(folder.with_name('user-desktop.svg').read_bytes(),
@@ -84,7 +84,7 @@ class Presets(unittest.TestCase):
         name = presets.palette_icons(self.studio, item)
         places = self.studio.data / 'icons' / name / 'places'
         desktop = places / 'user-desktop.svg'
-        desktop.unlink()  # Pre-upgrade layout only supplied folder-desktop.
+        desktop.unlink()  # Repair the actual GIO name, not just its alias.
         custom = places / 'folder-documents.svg'
         custom.write_text('personal artwork')
         old_shell = self.studio.data / 'themes/RTD-Plus-Tint-world-traveler/gnome-shell/gnome-shell.css'
@@ -93,13 +93,69 @@ class Presets(unittest.TestCase):
         with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
             presets.apply(self.studio, 'plus', item['id'], colors='tint', tint_shell=True)
         self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), repr(name))
-        self.assertEqual(desktop.read_text(), presets.folder_svg(item, 'folder-desktop'))
+        self.assertEqual(desktop.read_bytes(), (places / 'folder-desktop.svg').read_bytes())
         self.assertIn('#157468', desktop.read_text())
         self.assertIn('alpha(#157468, 0.08)', self.css.read_text())
         self.assertIn('alpha(#157468, 0.04)', self.css.read_text())
         self.assertEqual(custom.read_text(), 'personal artwork')
         self.assertEqual(old_shell.read_text(), 'previous shell')
         self.assertIn('262d30', self.settings.get(SHELL, 'name'))
+
+    def test_win11_icons_preserve_old_palette_and_resolve_application_icons(self):
+        import subprocess
+        old = 'RTD-Plus-world-traveler'
+        self.settings.values[INTERFACE, 'icon-theme'] = repr(old)
+        previous = self.studio.data / 'icons' / old / 'places/folder.svg'
+        previous.parent.mkdir(parents=True)
+        previous.write_text('personal artwork')
+        presets.apply(self.studio, 'plus', 'world-traveler', parts={'icons'})
+        theme = 'RTD-Plus-Win11-world-traveler'
+        self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), repr(theme))
+        root = self.studio.data / 'icons' / theme
+        self.assertIn('Windows-11-Icons,Adwaita,hicolor', (root / 'index.theme').read_text())
+        self.assertIn('linearGradient', (root / 'places/folder.svg').read_text())
+        for icon in ('org.gnome.Nautilus', 'computer', 'network-workgroup'):
+            self.assertIn('#157468', (root / 'places' / (icon + '.svg')).read_text())
+        for name in ('user-desktop', 'folder-documents', 'folder-pictures', 'folder-download',
+                     'folder-music', 'folder-videos', 'folder-templates', 'folder-publicshare'):
+            svg = (root / 'places' / (name + '.svg')).read_text()
+            self.assertIn('#157468', svg)
+            self.assertNotEqual(svg, (root / 'places/folder.svg').read_text())
+        code = """
+import gi, sys
+gi.require_version('Gtk', '4.0')
+from gi.repository import Gtk
+theme = Gtk.IconTheme.new()
+theme.set_theme_name(sys.argv[1])
+for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Nautilus', 'computer', 'firefox'):
+    path = theme.lookup_icon(icon, None, 96, 1, Gtk.TextDirection.NONE, Gtk.IconLookupFlags(0)).get_file().get_path()
+    expected = 'Windows-11-Icons' if icon == 'firefox' else sys.argv[1]
+    assert expected in path, (icon, path)
+"""
+        subprocess.run([sys.executable, '-B', '-c', code, theme], check=True)
+        self.studio.recover(True)
+        self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), repr(old))
+        self.assertEqual(previous.read_text(), 'personal artwork')
+
+    def test_win11_checkout_deploys_missing_base_from_verified_pack(self):
+        from theme_archives import Library
+        original = self.studio.installed
+
+        def no_system_icons():
+            inv = original()
+            inv['icons'] = {name: path for name, path in inv['icons'].items()
+                            if Path(path).is_relative_to(self.studio.data)}
+            return inv
+
+        with patch.object(self.studio, 'installed', side_effect=no_system_icons):
+            item = presets.plus_themes()[0]
+            name = presets.palette_icons(self.studio, item)
+            base = self.studio.data / 'icons/Windows-11-Icons'
+            self.assertEqual((base / 'places/48/folder.svg').read_bytes(), presets.WIN11_SAMPLE.read_bytes())
+            with patch.object(Library, 'unpack', side_effect=AssertionError('unexpected second unpack')):
+                self.assertEqual(presets.palette_icons(self.studio, item), name)
+                with patch.object(self.studio, 'installed', return_value={'icons': {'RTD-Windows-11-Icons': str(base)}}):
+                    self.assertEqual(presets.win11_base(self.studio)[0], 'RTD-Windows-11-Icons')
 
     def test_repair_does_not_follow_links(self):
         item = presets.plus_themes()[0]
@@ -147,7 +203,7 @@ class Presets(unittest.TestCase):
         with patch.object(presets, 'plus_themes', return_value=[dict(presets.plus_themes()[0], wallpaper='/absent')]):
             presets.apply(self.studio, 'plus', 'architecture', parts={'icons', 'tint'})
         self.assertIn('#905022', self.css.read_text())
-        self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), "'RTD-Plus-architecture'")
+        self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), "'RTD-Plus-Win11-architecture'")
         self.assertNotIn((BACKGROUND, 'picture-uri'), self.settings.values)
         self.assertNotIn((INTERFACE, 'accent-color'), self.settings.values)
         self.studio.recover(True)

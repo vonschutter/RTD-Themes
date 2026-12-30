@@ -18,3 +18,9 @@ The installer links each theme from `/usr/share/icons` to its artwork under `/op
 at commit `5da19b8b1e2a886ebf6628403023d5fac3acc3ee`. The upstream README lists GPL-3.0+/MIT. The archive includes the upstream README, credits, GPLv3 text and a source note.
 
 The package contains the base icon set, not the full desktop theme. Internal links are materialized so extractors that skip chained links still install the icons. The package adds modern GNOME application aliases (including Settings, Papers and Loupe) and falls back to Yaru, Adwaita and hicolor. No installer, upstream icon cache or build scripts are included. The archive digest is pinned in [packs.json](../modules/Theme-Studio/packs.json).
+
+## Win11 and Plus!
+
+The Win11 pack is the [Win11 icon theme by yeyushengfan258](https://github.com/yeyushengfan258/Win11-icon-theme), based on Yaru. The bundled archive includes its AUTHORS and GPLv3 COPYING files. The [Plus! renderer](../modules/Theme-Studio/presets.py) adapts the folder gradients and file-manager and device colors from those SVGs. It keeps the original geometry and includes the notices in each generated icon set. All other icons come from the base theme and its fallbacks.
+
+A full install shares the existing Win11 pack. Running Studio directly from a checkout can instead deploy the verified archive in the user’s icon directory. The folder preview uses the same generic SVG as the pack and does not require installing anything.

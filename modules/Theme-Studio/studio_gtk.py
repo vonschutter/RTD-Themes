@@ -5,7 +5,7 @@ Use rtd-theme-studio --terminal for the same backend without this window, or
 rtd-theme-studio --noninteractive list installed for automation. Confirm host
 changes before elevation. Reset confirms before setting aside personal GTK
 styles and offers to quit Files; Undo restores the previous appearance.
-Plus! previews full desktops and folder icons without installation. Check
+Plus! previews full desktops and tinted Win11 folders without installation. Check
 only the appearance components you want to apply in one undoable change.
 Failed actions open a dialog; cancellation does not.
 """
@@ -338,7 +338,7 @@ def create_application(studio):
                     samples = Gtk.Box(spacing=12, height_request=38)
                     folder = Gtk.Image.new_from_pixbuf(svg_pixbuf(presets.folder_svg(item), 76, 76))
                     folder.set_pixel_size(38)
-                    folder.set_tooltip_text('Folder icon · ' + item['color'])
+                    folder.set_tooltip_text('Win11 folder · ' + item['color'])
                     samples.append(folder)
                     samples.append(details)
                     card.append(samples)
