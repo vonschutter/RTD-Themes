@@ -7,6 +7,7 @@ changes before elevation. Reset confirms before setting aside personal GTK
 styles and offers to quit Files; Undo restores the previous appearance.
 Plus! previews full desktops and tinted Win11 folders without installation. Check
 only the appearance components you want to apply in one undoable change.
+Search Icons for Win11 to prepare the shared family or its Plus! variants.
 Use Sounds to preview local audio and set events or GNOME login playback.
 Failed actions open a dialog; cancellation does not.
 """
@@ -192,6 +193,7 @@ def create_application(studio):
             self.preset_grid('plus', 'Plus!', presets.plus_themes(),
                              'Only checked items change. Click a preview to compare the full look in light and dark modes.')
             self.family_cards = {}
+            self.bundled_families = set()
             self.family_flows = {}
             for kind, title in [('theme', 'Themes'), ('icons', 'Icons')]:
                 flow = self.grid(kind, title)
@@ -219,6 +221,9 @@ def create_application(studio):
                     box.append(link)
                     keys = list(entry.get('profiles', {'default': []}))
                     labels = ['Standard build' if k == 'default' else k.replace('-', ' ').capitalize() for k in keys]
+                    if entry['method'] == 'bundled':
+                        self.bundled_families.add(entry['id'])
+                        labels = ['Shared icon pack', 'All Plus! folder colors']
                     selector = Gtk.DropDown.new_from_strings(labels)
                     selector.set_tooltip_text('Build options for this family. Choose individual installed variants in Customize.')
                     if len(keys) > 1:
@@ -235,7 +240,7 @@ def create_application(studio):
 
                     def install_clicked(_button, family=entry['id'], options=keys, profiles=selector):
                         profile = options[profiles.get_selected()]
-                        replace = family in self.managed_profiles
+                        replace = family in self.managed_profiles and family not in self.bundled_families
 
                         def build():
                             if replace and not self.confirm_requirement(
@@ -250,7 +255,8 @@ def create_application(studio):
                     box.append(install)
                     self.family_cards[entry['id']] = (status, install, keys, labels, selector)
                     flow.append(box)
-                    self.cards.append((box.get_parent(), (entry['name'] + ' ' + entry['repository']).lower()))
+                    terms = [entry['id'], entry['name'], entry['repository'], *entry.get('aliases', [])]
+                    self.cards.append((box.get_parent(), ' '.join(terms).lower()))
             self.managed_profiles = {}
             import terminal_gtk
             terminal_gtk.build(self, studio)
@@ -765,6 +771,13 @@ def create_application(studio):
                 registry = studio.registry()
                 self.managed.set_model(Gtk.StringList.new(sorted(registry)))
                 for family, (status, button, keys, labels, selector) in self.family_cards.items():
+                    if family == 'win11' and family in self.bundled_families:
+                        installed = presets.installed_win11(inventory['icons'])
+                        detail = (f'Available in Customize · {installed[0]}' if installed else
+                                  'Bundled · install locally without downloading')
+                        status.set_label(detail)
+                        status.set_tooltip_text(detail)
+                        continue
                     record = registry.get(family)
                     button.set_label('Reinstall family' if record else 'Install family')
                     detail = 'Not installed by Studio'

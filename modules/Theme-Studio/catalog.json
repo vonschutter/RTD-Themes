@@ -607,5 +607,20 @@
     "profiles": {
       "default": []
     }
+  },
+  {
+    "id": "win11",
+    "name": "Windows 11 (Win11)",
+    "repository": "yeyushengfan258/Win11-icon-theme",
+    "kind": "icons",
+    "method": "bundled",
+    "aliases": [
+      "Win 11",
+      "Windows-11-Icons"
+    ],
+    "profiles": {
+      "default": [],
+      "all-colors": []
+    }
   }
 ]

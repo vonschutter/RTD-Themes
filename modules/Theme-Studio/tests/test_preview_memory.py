@@ -1,4 +1,4 @@
-"""Check bounded GTK previews, Plus! screenshots and part selection.
+"""Check GTK preview memory, Win11 discovery, Plus! screenshots and part selection.
 
 Run python3 -B -m unittest discover -s tests -p test_preview_memory.py with
 GTK 4, PyGObject and Libadwaita. Temporary homes and in-memory settings avoid
@@ -76,6 +76,15 @@ with tempfile.TemporaryDirectory() as home:
     def measure():
         window = app.get_active_window()
         states = []
+        window.stack.set_visible_child_name('icons')
+        status, button, profiles, _, selector = window.family_cards['win11']
+        for query in ('win', 'win11', 'Windows 11', 'Win 11'):
+            window.search.set_text(query)
+            window.filter_items()
+            states.append(button.get_parent().get_parent().get_visible())
+        states.append(profiles == ['default', 'all-colors'] and button.get_label() == 'Install family')
+        window.search.set_text('')
+        window.filter_items()
         for parts in (set(), {'icons'}, {'tint'}, {'wallpaper'}, {'tint', 'icons'}):
             for name, check in window.plus_checks.items():
                 check.set_active(name in parts)

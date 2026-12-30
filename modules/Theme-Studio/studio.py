@@ -6,6 +6,7 @@ Use apply-plus jazz --tint-only for subtle window tinting, clear-plus-colors to
 remove them or apply-plus jazz --tint --tint-shell for the full look.
 Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
 undo restores them. Only the current account changes; no elevation required.
+Use install win11 --profile all-colors to prepare variants without applying them.
 Use apply-sounds classic --login for login and event sounds; undo reverts both.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
@@ -455,19 +456,23 @@ class Studio:
     def install(self, family_id, profile="default", *, reinstall=False):
         if os.geteuid() == 0:
             raise StudioError('Refusing to install a per-user theme with administrator privileges.')
-        if family_id == 'win11':
-            if profile not in ('default', 'all-colors'):
-                raise StudioError('Choose default or all-colors for Win11.')
-            name, _ = presets.win11_base(self)
-            if profile == 'all-colors':
-                variants = [presets.palette_icons(self, item) for item in presets.plus_themes()]
-                return f'Prepared {len(variants)} folder palettes sharing {name}.'
-            return f'Using the shared {name} pack. Use Plus! to tint folders.'
         entry = next((e for e in catalog() if e['id'] == family_id), None)
-        if not entry or not entry.get('revision'):
-            raise StudioError('Unknown family or missing pinned source revision.')
+        if not entry:
+            raise StudioError('Unknown family.')
         if profile not in entry.get('profiles', {'default': []}):
             raise StudioError('Unsupported build profile for this family.')
+        if entry['method'] == 'bundled' and family_id == 'win11':
+            with self.lock():
+                pack = presets.win11_base(self)
+                name, _ = pack
+                if profile == 'all-colors':
+                    palettes = presets.plus_themes()
+                    for item in palettes:
+                        presets.palette_icons(self, item, pack=pack)
+                    return f'Prepared {len(palettes)} folder palettes sharing {name}. Select one in Customize.'
+                return f'{name} is ready. Select it in Customize or use Plus! to tint folders.'
+        if not entry.get('revision'):
+            raise StudioError('Missing pinned source revision.')
         with self.lock():
             registry = self.registry()
             if family_id in registry and not reinstall:

@@ -149,10 +149,17 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
 
         with patch.object(self.studio, 'installed', side_effect=no_system_icons):
             item = presets.plus_themes()[0]
+            self.assertIsNone(presets.installed_win11(no_system_icons()['icons']))
+            self.assertIn('Windows-11-Icons', self.studio.install('win11'))
             name = presets.palette_icons(self.studio, item)
             base = self.studio.data / 'icons/Windows-11-Icons'
             self.assertEqual((base / 'places/48/folder.svg').read_bytes(), presets.WIN11_SAMPLE.read_bytes())
             with patch.object(Library, 'unpack', side_effect=AssertionError('unexpected second unpack')):
+                with patch.object(presets, 'win11_base', wraps=presets.win11_base) as resolve:
+                    self.studio.install('win11', 'all-colors')
+                    resolve.assert_called_once()
+                for palette in presets.plus_themes():
+                    self.assertTrue((base.parent / ('RTD-Plus-Win11-' + palette['id']) / 'index.theme').is_file())
                 self.assertEqual(presets.palette_icons(self.studio, item), name)
                 with patch.object(self.studio, 'installed', return_value={'icons': {'RTD-Windows-11-Icons': str(base)}}):
                     self.assertEqual(presets.win11_base(self.studio)[0], 'RTD-Windows-11-Icons')

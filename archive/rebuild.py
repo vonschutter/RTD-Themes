@@ -3,6 +3,7 @@
 Run python3 archive/rebuild.py --jobs 2 from a Themes checkout as a normal user.
 Requires Python 3 and curl. Downloads catalog revisions, replaces the matching
 archives and updates the manifest; review those files before publishing.
+Bundled families reuse existing packs and must not create another archive.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -72,5 +73,6 @@ if __name__ == '__main__':
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     with ProcessPoolExecutor(args.jobs) as pool:
-        manifest = dict(pool.map(pack, json.loads(CATALOG.read_text())))
+        sources = (entry for entry in json.loads(CATALOG.read_text()) if entry['method'] != 'bundled')
+        manifest = dict(pool.map(pack, sources))
     (HERE / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')

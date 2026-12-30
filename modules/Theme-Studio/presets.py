@@ -3,7 +3,7 @@
 Use rtd-theme-studio apply-plus jazz --tint-only for a soft, reversible window tint,
 --tint with artwork, or apply-os win10-dark for a layout change.
 Plus! tints bundled Win11 folder and file-manager artwork and inherits app logos.
-Reapply Icons to fill missing folders. A checkout can install its verified
+Use install win11 --profile all-colors to prepare every folder palette. A checkout can install its verified
 Win11 archive locally; a missing archive reader may require approval.
 Requires Python 3, GTK and GNOME; user-local assets persist after Undo.
 Extension installation asks before changes; use --noninteractive for automation.
@@ -283,35 +283,44 @@ def folder_svg(item, source=WIN11_SAMPLE):
     return WIN11_PAINT.sub(lambda m: m[1] + paints.get(m[2].lower(), m[2]), svg)
 
 
+WIN11_NAMES = ('RTD-Windows-11-Icons', 'Windows-11-Icons')
+
+
+def installed_win11(inventory):
+    """Check the existing icon inventory without extracting files while browsing."""
+    for name in WIN11_NAMES:
+        if name not in inventory:
+            continue
+        try:
+            base = Path(inventory[name]).resolve()
+            for relative in WIN11_FILES.values():
+                svg = base / relative
+                if not svg.is_file() or not svg.resolve().is_relative_to(base):
+                    break
+            else:
+                if (base / WIN11_FILES['folder']).read_bytes() == WIN11_SAMPLE.read_bytes():
+                    return name, base
+        except (OSError, RuntimeError):
+            continue
+    return None
+
+
 def win11_base(studio):
     """Reuse the shared installer registration, including its collision prefix."""
     from theme_archives import Library
     from studio import StudioError
     inventory = studio.installed()['icons']
-    name = 'Windows-11-Icons'
-    candidates = ('RTD-' + name, name)
-    sample = WIN11_SAMPLE.read_bytes()
-
-    def usable(path):
-        base = Path(path).resolve()
-        for relative in WIN11_FILES.values():
-            svg = base / relative
-            if not svg.is_file() or not svg.resolve().is_relative_to(base):
-                return None
-        if (base / WIN11_FILES['folder']).read_bytes() == sample:
-            return base
-
-    for candidate in candidates:
-        if candidate in inventory and (source := usable(inventory[candidate])):
-            return candidate, source
+    installed = installed_win11(inventory)
+    if installed:
+        return installed
     # A standalone checkout may have neither registration. Keep unrelated
     # sets intact and reuse the archive library's verification and repair.
-    for candidate in reversed(candidates):
+    for candidate in reversed(WIN11_NAMES):
         if candidate not in inventory:
             Library(studio).prepare({'icons': candidate})
-            path = studio.installed()['icons'].get(candidate)
-            if path and (source := usable(path)):
-                return candidate, source
+            installed = installed_win11(studio.installed()['icons'])
+            if installed:
+                return installed
     raise StudioError('The Win11 icon pack is incomplete or modified. Repair RTD Themes and try again.')
 
 
@@ -336,10 +345,10 @@ def install_icons(places, item, source):
             dest.symlink_to(original + '.svg')
 
 
-def palette_icons(studio, item):
+def palette_icons(studio, item, *, pack=None):
     # A new name switches GTK's icon cache and keeps the previous Plus! set
     # (including personal edits) available for Undo and saved looks.
-    base, source = win11_base(studio)
+    base, source = pack or win11_base(studio)
     name = ('RTD-Plus-Win11-alt-' if base.startswith('RTD-') else 'RTD-Plus-Win11-') + item['id']
     target = studio.safe(studio.data / 'icons' / name)
     index = (f'[Icon Theme]\nName={name}\nInherits={base},Adwaita,hicolor\n'

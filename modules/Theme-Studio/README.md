@@ -95,6 +95,8 @@ Both standalone and managed installations make [40 icon variants](../../icon/REA
 3. Select **Install family**. This adds variants to your account **without applying them**.
 4. Open **Customize** to select the installed variants.
 
+**[Windows 11 icons](Media_files/win11-family.png):** Search **Icons** for `win`, `win11` or `Windows 11`. Choose **Shared icon pack** for the base icons or **All Plus! folder colors** for tinted variants, then select **Install family**. Studio reuses the verified Win11 pack instead of downloading another copy. Select the result under **Customize → Icon pack**. Installing a family does not change your current desktop.
+
 All 16 GTK and 16 buildable icon families have [local, checksum-verified source archives](../../archive/README.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
 
 ## Sounds
