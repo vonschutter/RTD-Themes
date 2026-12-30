@@ -49,23 +49,24 @@ Studio reuses compatible extensions, repairs missing or damaged user settings sc
 
 ### Plus! palettes
 
-![Plus! window color choices with title, button, text and selection previews](Media_files/plus-gallery.png)
+![Plus! palette cards with light and dark tint previews](Media_files/plus-gallery.png)
 
-Choose a mode above the 18 cards, then apply a palette. The swatches preview the active title bar, button, document and selection colors. The [original Plus! 98 color tables](REFERENCES.md#plus-98-window-colors) supply the backgrounds. Studio uses black or white if the original text would be hard to read.
+Choose **Window tint only** and try **Jazz** for a subtle burgundy tint. Each card previews the same hue over light and dark backgrounds. The tint follows the surface underneath it, so switching between light and dark mode does not require choosing the palette again. Plus! does not recolor title bars, buttons, text or selections separately in tint mode.
 
 | Apply | What changes | Command example |
 | --- | --- | --- |
-| **Window colors only** | Adds a removable GTK 3/4 color layer. Keeps your GTK theme, fonts, spacing, button shapes, light/dark preference, desktop accent, wallpaper, icons, pointer and Shell settings. | `rtd-theme-studio apply-plus jazz --colors-only` |
-| **Original colors + artwork** | Adds the same colors plus the wallpaper, matching icons, a native accent when supported and an available pointer. | `rtd-theme-studio apply-plus jazz --classic-colors` |
-| **Artwork + accent only** | Keeps the previous Plus! behavior with simpler accent highlights. This remains the command-line default. | `rtd-theme-studio apply-plus jazz` |
+| **Window tint only** | A faint wash over GTK 3/4 window surfaces, sidebars and views. Keeps your GTK theme, desktop accent, wallpaper, icons, pointer and Shell settings. | `rtd-theme-studio apply-plus jazz --tint-only` |
+| **Soft tint + artwork** | The same tint plus wallpaper, matching icons, a native accent when supported and an available pointer. | `rtd-theme-studio apply-plus jazz --tint` |
+| **Artwork + accent only** | Wallpaper, icons, pointer and accent highlights, without the window tint. This remains the command-line default. | `rtd-theme-studio apply-plus jazz` |
 
-| Jazz | Horror Channel | Peanuts |
-| --- | --- | --- |
-| [![Jazz window colors](../../doc/image/README/plus98/jazz-colors.png)](../../doc/image/README/plus98/jazz-colors.png) | [![Horror Channel window colors](../../doc/image/README/plus98/horror-colors.png)](../../doc/image/README/plus98/horror-colors.png) | [![Peanuts window colors](../../doc/image/README/plus98/peanuts-colors.png)](../../doc/image/README/plus98/peanuts-colors.png) |
+| Files | Jazz | Horror Channel | Peanuts |
+| --- | --- | --- | --- |
+| Light | [![Jazz · Light](../../doc/image/README/plus98/jazz-colors.png)](../../doc/image/README/plus98/jazz-colors.png) | [![Horror · Light](../../doc/image/README/plus98/horror-colors.png)](../../doc/image/README/plus98/horror-colors.png) | [![Peanuts · Light](../../doc/image/README/plus98/peanuts-colors.png)](../../doc/image/README/plus98/peanuts-colors.png) |
+| Dark | [![Jazz · Dark](../../doc/image/README/plus98/jazz-dark.png)](../../doc/image/README/plus98/jazz-dark.png) | [![Horror · Dark](../../doc/image/README/plus98/horror-dark.png)](../../doc/image/README/plus98/horror-dark.png) | [![Peanuts · Dark](../../doc/image/README/plus98/peanuts-dark.png)](../../doc/image/README/plus98/peanuts-dark.png) |
 
-These are Files windows using the same underlying GTK style and icons. Reopen applications to reload colors. Apps with custom or sandboxed styles can look different. Studio does not edit the installed theme or change sandbox permissions. It updates only a marked section in each user `gtk.css` and skips linked stylesheets. On some themes it hides an opaque control gradient so the chosen colors remain visible.
+**Upgrading from solid Plus! colors?** Reapply the palette in a tint mode, then fully quit and reopen affected apps. No reset is needed. The older `--colors-only` and `--classic-colors` switches now mean `--tint-only` and `--tint`. **Remove Plus! colors** (`rtd-theme-studio clear-plus-colors`) removes the marked GTK layer without changing the rest of your styling. **Undo last change** restores the previous layer and any artwork changed together with it.
 
-**Remove Plus! colors** (`rtd-theme-studio clear-plus-colors`) removes the marked layer without a desktop reset. **Undo last change** restores the previous palette and any artwork changed together with it. For artwork modes, **Tint GNOME Shell panel and menus** (`--tint-shell`) also switches the Shell theme via User Themes. Colors-only mode never requires a Shell extension.
+The [Plus! 98 reference colors](REFERENCES.md#plus-98-window-colors) inspire the tints. Studio changes only a marked section of each user `gtk.css` and skips linked stylesheets. Apps with custom or sandboxed styles can look different. For artwork modes, **Tint GNOME Shell panel and menus** (`--tint-shell`) separately switches the Shell theme via User Themes. Window tint alone never requires a Shell extension.
 
 #### Falling Leaves
 

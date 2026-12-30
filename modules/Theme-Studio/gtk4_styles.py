@@ -1,6 +1,6 @@
 """Generate reversible GTK styles and select readable palette foregrounds.
 
-Use rtd-theme-studio apply-plus jazz --colors-only or clear-plus-colors. Python 3 and PyGObject;
+Use rtd-theme-studio apply-plus jazz --tint-only or clear-plus-colors. Python 3 and PyGObject;
 user styles only, no elevation or additional prompts. Managed markers preserve
 unrelated CSS on normal look changes. Explicit reset suspends user CSS and
 filters theme keys in GTK 3/4 settings; Studio snapshots originals for Undo.
@@ -206,51 +206,46 @@ def luminance(color):
                for weight, v in zip((.2126, .7152, .0722), channels))
 
 
-def palette_ink(color, preferred=None):
-    """Keep the original foreground when legible, otherwise use black or white."""
-    background = luminance(color) + .05
-    if preferred is None:
-        # Keep existing accent-only Shell files byte-compatible on upgrade.
-        return '#101010' if background > .23 else '#ffffff'
-    foreground = luminance(preferred) + .05
-    if max(background, foreground) / min(background, foreground) >= 4.5:
-        return preferred
-    return '#000000' if background / .05 >= 1.05 / background else '#ffffff'
+def palette_ink(color):
+    """Legacy accent-only styling; keep existing Shell files byte-compatible."""
+    return '#101010' if luminance(color) > .18 else '#ffffff'
 
 
-def plus_css(color, palette=None):
-    """GTK 3/4 paint only: no theme imports, images, fonts or geometry changes."""
-    if palette:
-        color, ink = palette['selection']
-    else:
-        ink = palette_ink(color)
+TINT_STRENGTH = .06
+
+
+def tint_sample(base, tint):
+    """Preview a translucent wash over an example surface, not a forced GTK color."""
+    def blend(i):
+        start, end = int(base[i:i+2], 16), int(tint[i:i+2], 16)
+        return round(start + (end - start) * TINT_STRENGTH)
+    return '#' + ''.join(f'{blend(i):02x}' for i in (1, 3, 5))
+
+
+def plus_css(color, tint=None):
+    """Let GTK paint each surface, then softly tint it in either light or dark mode."""
+    if tint:
+        if not re.fullmatch('#[0-9a-fA-F]{6}', tint):
+            raise ValueError('Invalid Plus! tint.')
+        # Use the actual background beneath the wash, not a guessed desktop
+        # preference. Applications can independently follow light or dark mode.
+        # Avoid title bars, buttons, selection states, icons and text colors.
+        def wash(strength):
+            stop = f'alpha({tint}, {strength})'
+            return f'background-image: linear-gradient({stop}, {stop});'
+        return f"""window.background, .navigation-sidebar, .sidebar, popover > contents {{
+  {wash(TINT_STRENGTH)}
+}}
+.view, entry, .card, .boxed-list {{
+  {wash(TINT_STRENGTH / 2)}
+}}
+"""
+    ink = palette_ink(color)
     text = f'''@define-color accent_bg_color {color};
 @define-color accent_fg_color {ink};
 @define-color theme_selected_bg_color {color};
 @define-color theme_selected_fg_color {ink};
 '''
-    if palette:
-        # Keep application-specific content (e.g. terminals) and stateful
-        # controls such as destructive buttons out of broad wildcard rules.
-        button = 'button:not(.flat):not(.destructive-action):not(.suggested-action):not(:disabled)'
-        for role, selectors in (
-            ('face', 'window.background, .navigation-sidebar, .sidebar, .toolbar, .statusbar'),
-            ('face', button),
-            ('selection', f'{button}:hover, {button}:active, {button}:checked'),
-            ('view', '.view, textview text, entry, list, listview, gridview, .card, .boxed-list'),
-            ('menu', 'menubar, menu, popover > contents, popover.background'),
-            ('title', 'headerbar, .titlebar, window headerbar'),
-            ('inactive', 'headerbar:backdrop, .titlebar:backdrop, window headerbar:backdrop'),
-            ('tooltip', 'tooltip'),
-            ('selection', 'menuitem:hover, modelbutton:hover, .view:selected, gridview > child:selected'),
-        ):
-            bg, fg = palette[role]
-            # Some GTK themes paint an opaque gradient over the declared
-            # background. Keep foreground/background paired on those controls.
-            paint = 'background-image: none; ' if role in ('title', 'inactive') or selectors.startswith('button') else ''
-            text += f'{selectors} {{ {paint}background-color: {bg}; color: {fg}; }}\n'
-        text += ('headerbar .title, headerbar .subtitle, tooltip label, '
-                 '.navigation-sidebar row:not(:selected), popover modelbutton:not(:hover) { color: inherit; }\n')
     return text + f'''selection, row:selected, listview > row:selected, button.suggested-action,
 switch:checked, progressbar progress, scale highlight {{
   background-color: {color};

@@ -14,11 +14,9 @@ RTD Theme Studio is an independent implementation. The references below describe
 
 ### Plus! 98 window colors
 
-The 18 rows in [the palette table](presets.py) are RGB data from the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905), in `PLUS98/PLUS98.CAB`. See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
+The [18 tints](presets.py) are inspired by the colors in the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905). See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
 
-In gallery order, the source filenames end in `.THE`: ARCHITEC, CATHY, CITYSCAP, CORBIS, DOONBURY, FALLINGL, FASHION, FOXTROT, GARFIELD, GEOMETRY, HORROR, JAZZ, PEANUTS, PHODISC, ROCKROLL, SCIFI, WIN98 and WOTRAVEL. The Garfield inactive title entry uses `255 208.128`; Studio interprets the dot as the missing space.
-
-Each row contains seven background/foreground pairs: ActiveTitle/TitleText, InactiveTitle/InactiveTitleText, ButtonFace/ButtonText, Window/WindowText, Menu/MenuText, Hilight/HilightText and InfoWindow/InfoText. GTK uses the solid title color rather than reproducing Windows decorations or metrics. The renderer retains the supplied foreground when the pair has at least 4.5:1 contrast, otherwise it picks the more legible of black and white.
+Instead of reproducing separate Windows title, button and document colors, each preset uses one related hue. The GTK overlay uses 6% opacity for window and sidebar surfaces and 3% for content and inputs. It does not choose a light or dark background, so the results depend on the application's own style. Card previews use representative light and dark surfaces.
 
 ## Terminal sources
 

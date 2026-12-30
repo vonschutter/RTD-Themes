@@ -5,7 +5,7 @@ Use rtd-theme-studio --terminal for the same backend without this window, or
 rtd-theme-studio --noninteractive list installed for automation. Confirm host
 changes before elevation. Reset confirms before setting aside personal GTK
 styles and offers to quit Files; Undo restores the previous appearance.
-The Plus! colors-only option adds a removable palette, not a new theme.
+Plus! adds a subtle, removable tint over light or dark surfaces without restyling controls.
 Failed actions open a dialog; cancellation does not.
 """
 from pathlib import Path
@@ -171,7 +171,7 @@ def create_application(studio):
                              'Change the desktop layout, window controls, applications, icons and wallpaper. '
                              'GNOME may ask to install extensions.')
             self.preset_grid('plus', 'Plus!', presets.plus_themes(),
-                             'Use original Plus! 98 window colors with your current GTK style. '
+                             'Gently tint light or dark windows without changing your GTK style. '
                              'Artwork includes wallpaper, icons, accent and available pointers.')
             self.family_cards = {}
             self.family_flows = {}
@@ -262,7 +262,7 @@ def create_application(studio):
                 options = Gtk.Box(spacing=12)
                 options.append(Gtk.Label(label='Apply'))
                 self.plus_mode = Gtk.DropDown.new_from_strings([
-                    'Original colors + artwork', 'Window colors only', 'Artwork + accent only'])
+                    'Soft tint + artwork', 'Window tint only', 'Artwork + accent only'])
                 self.plus_mode.set_hexpand(True)
                 options.append(self.plus_mode)
                 self.button(options, 'Remove Plus! colors', studio.clear_plus_colors)
@@ -297,19 +297,18 @@ def create_application(studio):
                     details.set_markup(f'<span foreground="{item["color"]}">●</span>  {caption}')
                 else:
                     caption = item['accent'].title() + ' · Matching icons'
-                    palette = presets.window_palette(item['id'])
-                    samples = []
-                    for role, name in [('title', 'Title'), ('face', 'Button'), ('view', 'Text'), ('selection', 'Selected')]:
-                        bg, fg = palette[role]
-                        samples.append(f'<span background="{bg}" foreground="{fg}">  {name}  </span>')
-                    details.set_tooltip_text('Plus! 98 · Active title, controls, document and selection')
-                    details.set_markup(''.join(samples))
+                    from gtk4_styles import tint_sample
+                    light = tint_sample('#fafafa', item['tint'])
+                    dark = tint_sample('#27272b', item['tint'])
+                    details.set_tooltip_text('Approximate tint over light and dark surfaces')
+                    details.set_markup(f'<span background="{light}" foreground="#222222">   Light   </span>'
+                                       f'<span background="{dark}" foreground="#ffffff">   Dark   </span>')
                 card.append(details)
                 action = Gtk.Button(label='Apply OS Look' if desktop else 'Apply Plus! theme')
                 action.add_css_class('suggested-action')
 
                 def apply_preset(_button, key=item['id']):
-                    mode = ('classic', 'only', 'accent')[self.plus_mode.get_selected()] if group == 'plus' else 'accent'
+                    mode = ('tint', 'only', 'accent')[self.plus_mode.get_selected()] if group == 'plus' else 'accent'
                     tint = group == 'plus' and mode != 'only' and self.tint_shell.get_active()
                     self.perform(lambda: presets.apply(studio, group, key, tint_shell=tint, colors=mode))
 
@@ -325,7 +324,7 @@ def create_application(studio):
             only = selector.get_selected() == 1
             self.tint_shell.set_sensitive(not only)
             for button in self.plus_buttons:
-                button.set_label('Apply window colors' if only else 'Apply Plus! theme')
+                button.set_label('Apply window tint' if only else 'Apply Plus! theme')
 
         def flow(self):
             return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,

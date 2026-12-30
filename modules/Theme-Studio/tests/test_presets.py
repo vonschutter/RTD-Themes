@@ -1,4 +1,4 @@
-"""Test reversible desktop changes and Plus! color overlays without elevation or online builds.
+"""Test reversible desktop changes and light/dark Plus! tints without elevation or online builds.
 Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
 temporary homes and mock settings keep the host desktop unchanged.
 """
@@ -75,11 +75,12 @@ class Presets(unittest.TestCase):
                     self.studio.recover(True)
                     self.assertEqual(self.css.read_text(), '/* independent styling */')
 
-    def test_original_palettes_are_legible_and_change_colors_only(self):
-        from gtk4_styles import luminance, PLUS_START
-        self.assertEqual(set(presets.PALETTES), set(presets.WINDOW_COLORS))
-        self.assertEqual(presets.window_palette('jazz')['title'], ('#800000', '#ffffff'))
-        self.assertEqual(presets.window_palette('peanuts')['view'], ('#c0e0c0', '#000000'))
+    def test_tints_use_translucent_surfaces_only(self):
+        from gtk4_styles import PLUS_START, TINT_STRENGTH, tint_sample
+        self.assertEqual(len(presets.PALETTES), 18)
+        self.assertLessEqual(TINT_STRENGTH, .08)
+        self.assertEqual(tint_sample('#ffffff', '#941639'), '#f9f1f3')
+        self.assertEqual(tint_sample('#27272b', '#941639'), '#2e262c')
         before = self.settings.values.copy()
         css3 = self.studio.config / 'gtk-3.0/gtk.css'
         css3.parent.mkdir()
@@ -87,7 +88,8 @@ class Presets(unittest.TestCase):
         css3.write_bytes(original)
         self.css.write_bytes(original)
         with patch.object(ext, 'ensure', side_effect=AssertionError), patch.object(presets, 'palette_icons', side_effect=AssertionError):
-            for key in presets.PALETTES:
+            for item in presets.plus_themes():
+                key = item['id']
                 with self.subTest(key=key):
                     presets.apply(self.studio, 'plus', key, colors='only')
                     self.assertEqual(self.settings.values, before)
@@ -96,15 +98,25 @@ class Presets(unittest.TestCase):
                     self.assertEqual(self.css.read_text().count(PLUS_START), 1)
                     rules = self.css.read_text().split(PLUS_START)[1]
                     self.assertNotRegex(rules, r'@import|url\(|padding|margin|font|radius|border|width|height|shadow')
-                    for bg, fg in presets.window_palette(key).values():
-                        self.assertIn(bg, rules)
-                        a, b = sorted((luminance(bg) + .05, luminance(fg) + .05))
-                        self.assertGreaterEqual(b / a, 4.5)
+                    self.assertIn(f"alpha({item['tint']}, {TINT_STRENGTH})", rules)
+                    self.assertNotRegex(rules, r'headerbar|titlebar|button|:selected|selection|color:|@define-color')
+                    self.assertIn('window.background', rules)
+                    self.assertIn('.view', rules)
         self.studio.clear_plus_colors()
         self.assertEqual(self.css.read_bytes(), original)
         self.assertEqual(css3.read_bytes(), original)
         self.studio.recover(True)
-        self.assertIn('#480058', self.css.read_text())
+        self.assertIn('#6a418d', self.css.read_text())
+
+    def test_reapplying_replaces_old_solid_colors_without_reset(self):
+        from gtk4_styles import PLUS_START, PLUS_END
+        original = self.css.read_text()
+        self.css.write_text(original + PLUS_START + 'headerbar { background-color: #800000; }' + PLUS_END)
+        presets.apply(self.studio, 'plus', 'jazz', colors='only')
+        self.assertNotIn('headerbar', self.css.read_text())
+        self.assertEqual(self.css.read_text().count(PLUS_START), 1)
+        self.studio.clear_plus_colors()
+        self.assertEqual(self.css.read_text(), original)
 
     def test_palette_preserves_active_style_and_edits_across_undo(self):
         theme = self.studio.data / 'themes/Windows-95/gtk-4.0/gtk.css'
@@ -120,14 +132,14 @@ class Presets(unittest.TestCase):
         extra = b'/* edited after Plus! */'
         self.css.write_bytes(self.css.read_bytes() + extra)
         Studio(settings=self.settings).recover(True)
-        self.assertIn('#800000', self.css.read_text())
-        self.assertNotIn('#481070', self.css.read_text())
+        self.assertIn('#941639', self.css.read_text())
+        self.assertNotIn('#70319a', self.css.read_text())
         self.studio.clear_plus_colors()
         self.assertEqual(self.css.read_bytes(), base + extra)
         self.assertEqual(dark.read_text(), '/* later change */')
         self.assertEqual(settings, self.settings.values)
 
-    def test_classic_artwork_and_linked_styles(self):
+    def test_tinted_artwork_and_linked_styles(self):
         source = self.studio.home / 'custom.css'
         source.write_text('/* linked */')
         self.css.unlink()
@@ -135,7 +147,7 @@ class Presets(unittest.TestCase):
         result = presets.apply(self.studio, 'plus', 'falling-leaves', colors='classic')
         self.assertIn('linked gtk-4.0', result)
         self.assertIn('falling-leaves.jpg', self.settings.get(BACKGROUND, 'picture-uri'))
-        self.assertIn('#982820', (self.studio.config / 'gtk-3.0/gtk.css').read_text())
+        self.assertIn('#b64121', (self.studio.config / 'gtk-3.0/gtk.css').read_text())
         self.studio.recover(True)
         self.assertTrue(self.css.is_symlink())
         self.assertEqual(source.read_text(), '/* linked */')
@@ -151,8 +163,8 @@ from gi.repository import Gtk
 provider = Gtk.CssProvider()
 errors = []
 provider.connect('parsing-error', lambda _, loc, error: errors.append(str(error)))
-for key in presets.PALETTES:
-    provider.load_from_data(gtk4_styles.plus_css(None, presets.window_palette(key)).encode())
+for item in presets.plus_themes():
+    provider.load_from_data(gtk4_styles.plus_css(item['color'], item['tint']).encode())
 assert not errors, errors
 """
         for version in ('3.0', '4.0'):
@@ -173,15 +185,15 @@ assert not errors, errors
             self.assertEqual(self.settings.get(SHELL, 'name'), "'original'")
             self.assertEqual(gtk3.read_text(), '/* personal */')
 
-    def test_classic_shell_uses_separate_palette_and_keeps_old_accent_theme(self):
+    def test_tinted_shell_is_subtle_and_keeps_old_accent_theme(self):
         with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
             presets.apply(self.studio, 'plus', 'jazz', tint_shell=True)
             original = self.studio.data / 'themes/RTD-Plus-jazz/gnome-shell/gnome-shell.css'
             before = original.read_bytes()
-            presets.apply(self.studio, 'plus', 'jazz', colors='classic', tint_shell=True)
-            current = self.studio.data / 'themes/RTD-Plus-98-jazz/gnome-shell/gnome-shell.css'
-            self.assertIn('#800000', current.read_text())
-            self.assertIn('#8088a0', current.read_text())
+            presets.apply(self.studio, 'plus', 'jazz', colors='tint', tint_shell=True)
+            current = self.studio.data / 'themes/RTD-Plus-Tint-jazz/gnome-shell/gnome-shell.css'
+            self.assertIn('#2e262c', current.read_text())
+            self.assertNotIn('border', current.read_text())
             self.assertEqual(original.read_bytes(), before)
             self.studio.recover(True)
             self.assertEqual(self.settings.get(SHELL, 'name'), "'RTD-Plus-jazz'")

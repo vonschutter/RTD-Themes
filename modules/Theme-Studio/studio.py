@@ -2,8 +2,8 @@
 """Theme Studio Plus! user-local appearance engine and CLI.
 
 Run rtd-theme-studio list os as a desktop user to inspect available looks.
-Use apply-plus jazz --colors-only for window colors, clear-plus-colors to
-remove them or apply-plus jazz --classic-colors --tint-shell for the full look.
+Use apply-plus jazz --tint-only for subtle window tinting, clear-plus-colors to
+remove them or apply-plus jazz --tint --tint-shell for the full look.
 Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
 undo restores them. Only the current account changes; no elevation required.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
@@ -1159,7 +1159,7 @@ def terminal(studio):
                 key = input('Preset ID: ').strip()
                 colors = 'accent'
                 if choice == '12':
-                    colors = input('Window colors: classic with artwork, only, or accent [accent]: ').strip() or 'accent'
+                    colors = input('Window tint: tint with artwork, only, or accent [accent]: ').strip() or 'accent'
                 print(presets.apply(studio, 'os' if choice == '11' else 'plus', key, colors=colors))
             elif choice in ('13', '14', '15'):
                 import terminal_themes as themes
@@ -1204,10 +1204,10 @@ def main(argv=None):
             p.add_argument('--profile', default='default', help='Family build profile; see list catalog for supported profiles')
         if name == 'apply-plus':
             colors = p.add_mutually_exclusive_group()
-            colors.add_argument('--classic-colors', dest='colors', action='store_const', const='classic',
-                                help='Include the original Plus! 98 window palette with the artwork')
-            colors.add_argument('--colors-only', dest='colors', action='store_const', const='only',
-                                help='Apply only GTK colors, without changing themes, icons or wallpaper')
+            colors.add_argument('--tint', '--classic-colors', dest='colors', action='store_const', const='tint',
+                                help='Add a subtle Plus! tint to light or dark windows with the artwork')
+            colors.add_argument('--tint-only', '--colors-only', dest='colors', action='store_const', const='only',
+                                help='Tint current windows without changing themes, icons or wallpaper')
             p.set_defaults(colors='accent')
             p.add_argument('--tint-shell', action='store_true', help='Use a matching panel and menu palette via User Themes')
     term = sub.add_parser('apply-terminal', help='Style a default terminal profile and/or interactive prompt')
