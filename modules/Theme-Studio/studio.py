@@ -941,7 +941,7 @@ class Studio:
             if desktop_style:
                 changes += extensions.desktop_settings(self.settings, desktop_style, mode, inventory['icons'][icons])
             changes += extensions.activation(self.settings, requested, controllers=controllers)
-        if not changes and not gtk4_path:
+        if not changes and not gtk4_path and plus_style is None:
             raise StudioError('No appearance changes selected.')
         if icons:
             from shortcut_icons import install_fallbacks

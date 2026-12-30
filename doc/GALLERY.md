@@ -2,9 +2,9 @@
 
 [RTD Themes](../README.md) · [Theme Studio](../modules/Theme-Studio/README.md)
 
-The desktop screenshots show **GNOME Shell 50.1** running on a 1600 × 1000 virtual display. Files and Tilix are open in the same positions so you can compare window controls, folder icons, the panel and the dock. The terminal colors are separate selections. Select a screenshot to see it at full size.
+The OS layout screenshots show **GNOME Shell 50.1** running on a 1600 × 1000 virtual display. Files and Tilix are open in the same positions so you can compare window controls, folder icons, the panel and the dock. The terminal colors are separate selections. Select a screenshot to see it at full size.
 
-[OS layouts](#os-look) · [Before and after](#keep-the-layout-change-the-colors) · [18 Plus! wallpapers](#plus-98-palettes) · [Community look](#a-community-look) · [Titus prompts](#titus-prompts) · [Terminal colors](#terminal-palettes)
+[OS layouts](#os-look) · [Before and after](#keep-the-layout-change-the-colors) · [18 Plus! palettes](#plus-98-palettes) · [Community look](#a-community-look) · [Titus prompts](#titus-prompts) · [Terminal colors](#terminal-palettes)
 
 ## OS Look
 
@@ -36,37 +36,28 @@ To remove just the last change, run `rtd-theme-studio undo` before applying anot
 
 ## Plus! 98 palettes
 
-These thumbnails show the **wallpapers**, not full desktops. Select one to open the full-resolution image. Use the ID below it with `rtd-theme-studio apply-plus`, for example `rtd-theme-studio apply-plus jazz`.
+Each example shows a real GNOME Shell 50.1 desktop at 1600 × 900 with Files, matching folder icons, a light or dark window tint, and the optional Shell tint. Select **Light** or **Dark** to enlarge the desktop, or **Wallpaper** to see just the background. In Studio, check the parts you want and select **Apply selected**. From the command line, try `rtd-theme-studio apply-plus world-traveler --tint --tint-shell`.
 
-| **Architecture** | **Cathy** | **Cityscape** |
+| Palette | Light | Dark |
 | --- | --- | --- |
-| [![Architecture wallpaper](image/README/plus98/architecture.jpg)](../modules/Theme-Studio/Media_files/plus98/architecture.jpg) | [![Cathy wallpaper](image/README/plus98/cathy.jpg)](../modules/Theme-Studio/Media_files/plus98/cathy.jpg) | [![Cityscape wallpaper](image/README/plus98/cityscape.jpg)](../modules/Theme-Studio/Media_files/plus98/cityscape.jpg) |
-| `architecture` · Blue | `cathy` · Pink | `cityscape` · Purple |
-
-| **Corbis Photography** | **Doonesbury** | **Falling Leaves** |
-| --- | --- | --- |
-| [![Corbis Photography wallpaper](image/README/plus98/corbis.jpg)](../modules/Theme-Studio/Media_files/plus98/corbis.jpg) | [![Doonesbury wallpaper](image/README/plus98/doonesbury.jpg)](../modules/Theme-Studio/Media_files/plus98/doonesbury.jpg) | [![Falling Leaves wallpaper](image/README/plus98/falling-leaves.jpg)](../modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg) |
-| `corbis` · Yellow | `doonesbury` · Green | `falling-leaves` · Orange |
-
-| **Fashion** | **FoxTrot** | **Garfield** |
-| --- | --- | --- |
-| [![Fashion wallpaper](image/README/plus98/fashion.jpg)](../modules/Theme-Studio/Media_files/plus98/fashion.jpg) | [![FoxTrot wallpaper](image/README/plus98/foxtrot.jpg)](../modules/Theme-Studio/Media_files/plus98/foxtrot.jpg) | [![Garfield wallpaper](image/README/plus98/garfield.jpg)](../modules/Theme-Studio/Media_files/plus98/garfield.jpg) |
-| `fashion` · Pink | `foxtrot` · Yellow | `garfield` · Orange |
-
-| **Geometry** | **Horror Channel** | **Jazz** |
-| --- | --- | --- |
-| [![Geometry wallpaper](image/README/plus98/geometry.jpg)](../modules/Theme-Studio/Media_files/plus98/geometry.jpg) | [![Horror Channel wallpaper](image/README/plus98/horror.jpg)](../modules/Theme-Studio/Media_files/plus98/horror.jpg) | [![Jazz wallpaper](image/README/plus98/jazz.jpg)](../modules/Theme-Studio/Media_files/plus98/jazz.jpg) |
-| `geometry` · Blue | `horror` · Slate | `jazz` · Teal |
-
-| **Peanuts** | **PhotoDisc** | **Rock ’n’ Roll** |
-| --- | --- | --- |
-| [![Peanuts wallpaper](image/README/plus98/peanuts.jpg)](../modules/Theme-Studio/Media_files/plus98/peanuts.jpg) | [![PhotoDisc wallpaper](image/README/plus98/photodisc.jpg)](../modules/Theme-Studio/Media_files/plus98/photodisc.jpg) | [![Rock ’n’ Roll wallpaper](image/README/plus98/rock-n-roll.jpg)](../modules/Theme-Studio/Media_files/plus98/rock-n-roll.jpg) |
-| `peanuts` · Yellow | `photodisc` · Orange | `rock-n-roll` · Red |
-
-| **Science Fiction** | **Windows 98** | **World Traveler** |
-| --- | --- | --- |
-| [![Science Fiction wallpaper](image/README/plus98/science-fiction.jpg)](../modules/Theme-Studio/Media_files/plus98/science-fiction.jpg) | [![Windows 98 wallpaper](image/README/plus98/windows-98.jpg)](../modules/Theme-Studio/Media_files/plus98/windows-98.jpg) | [![World Traveler wallpaper](image/README/plus98/world-traveler.jpg)](../modules/Theme-Studio/Media_files/plus98/world-traveler.jpg) |
-| `science-fiction` · Purple | `windows-98` · Blue | `world-traveler` · Teal |
+| **Architecture**<br>`architecture`<br>[![Wallpaper](image/README/plus98/architecture.jpg)](../modules/Theme-Studio/Media_files/plus98/architecture.jpg) | [![Architecture · light](../modules/Theme-Studio/Media_files/plus-previews/architecture-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/architecture-light.jpg) | [![Architecture · dark](../modules/Theme-Studio/Media_files/plus-previews/architecture-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/architecture-dark.jpg) |
+| **Cathy**<br>`cathy`<br>[![Wallpaper](image/README/plus98/cathy.jpg)](../modules/Theme-Studio/Media_files/plus98/cathy.jpg) | [![Cathy · light](../modules/Theme-Studio/Media_files/plus-previews/cathy-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/cathy-light.jpg) | [![Cathy · dark](../modules/Theme-Studio/Media_files/plus-previews/cathy-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/cathy-dark.jpg) |
+| **Cityscape**<br>`cityscape`<br>[![Wallpaper](image/README/plus98/cityscape.jpg)](../modules/Theme-Studio/Media_files/plus98/cityscape.jpg) | [![Cityscape · light](../modules/Theme-Studio/Media_files/plus-previews/cityscape-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/cityscape-light.jpg) | [![Cityscape · dark](../modules/Theme-Studio/Media_files/plus-previews/cityscape-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/cityscape-dark.jpg) |
+| **Corbis Photography**<br>`corbis`<br>[![Wallpaper](image/README/plus98/corbis.jpg)](../modules/Theme-Studio/Media_files/plus98/corbis.jpg) | [![Corbis Photography · light](../modules/Theme-Studio/Media_files/plus-previews/corbis-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/corbis-light.jpg) | [![Corbis Photography · dark](../modules/Theme-Studio/Media_files/plus-previews/corbis-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/corbis-dark.jpg) |
+| **Doonesbury**<br>`doonesbury`<br>[![Wallpaper](image/README/plus98/doonesbury.jpg)](../modules/Theme-Studio/Media_files/plus98/doonesbury.jpg) | [![Doonesbury · light](../modules/Theme-Studio/Media_files/plus-previews/doonesbury-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/doonesbury-light.jpg) | [![Doonesbury · dark](../modules/Theme-Studio/Media_files/plus-previews/doonesbury-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/doonesbury-dark.jpg) |
+| **Falling Leaves**<br>`falling-leaves`<br>[![Wallpaper](image/README/plus98/falling-leaves.jpg)](../modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg) | [![Falling Leaves · light](../modules/Theme-Studio/Media_files/plus-previews/falling-leaves-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/falling-leaves-light.jpg) | [![Falling Leaves · dark](../modules/Theme-Studio/Media_files/plus-previews/falling-leaves-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/falling-leaves-dark.jpg) |
+| **Fashion**<br>`fashion`<br>[![Wallpaper](image/README/plus98/fashion.jpg)](../modules/Theme-Studio/Media_files/plus98/fashion.jpg) | [![Fashion · light](../modules/Theme-Studio/Media_files/plus-previews/fashion-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/fashion-light.jpg) | [![Fashion · dark](../modules/Theme-Studio/Media_files/plus-previews/fashion-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/fashion-dark.jpg) |
+| **FoxTrot**<br>`foxtrot`<br>[![Wallpaper](image/README/plus98/foxtrot.jpg)](../modules/Theme-Studio/Media_files/plus98/foxtrot.jpg) | [![FoxTrot · light](../modules/Theme-Studio/Media_files/plus-previews/foxtrot-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/foxtrot-light.jpg) | [![FoxTrot · dark](../modules/Theme-Studio/Media_files/plus-previews/foxtrot-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/foxtrot-dark.jpg) |
+| **Garfield**<br>`garfield`<br>[![Wallpaper](image/README/plus98/garfield.jpg)](../modules/Theme-Studio/Media_files/plus98/garfield.jpg) | [![Garfield · light](../modules/Theme-Studio/Media_files/plus-previews/garfield-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/garfield-light.jpg) | [![Garfield · dark](../modules/Theme-Studio/Media_files/plus-previews/garfield-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/garfield-dark.jpg) |
+| **Geometry**<br>`geometry`<br>[![Wallpaper](image/README/plus98/geometry.jpg)](../modules/Theme-Studio/Media_files/plus98/geometry.jpg) | [![Geometry · light](../modules/Theme-Studio/Media_files/plus-previews/geometry-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/geometry-light.jpg) | [![Geometry · dark](../modules/Theme-Studio/Media_files/plus-previews/geometry-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/geometry-dark.jpg) |
+| **Horror Channel**<br>`horror`<br>[![Wallpaper](image/README/plus98/horror.jpg)](../modules/Theme-Studio/Media_files/plus98/horror.jpg) | [![Horror Channel · light](../modules/Theme-Studio/Media_files/plus-previews/horror-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/horror-light.jpg) | [![Horror Channel · dark](../modules/Theme-Studio/Media_files/plus-previews/horror-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/horror-dark.jpg) |
+| **Jazz**<br>`jazz`<br>[![Wallpaper](image/README/plus98/jazz.jpg)](../modules/Theme-Studio/Media_files/plus98/jazz.jpg) | [![Jazz · light](../modules/Theme-Studio/Media_files/plus-previews/jazz-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/jazz-light.jpg) | [![Jazz · dark](../modules/Theme-Studio/Media_files/plus-previews/jazz-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/jazz-dark.jpg) |
+| **Peanuts**<br>`peanuts`<br>[![Wallpaper](image/README/plus98/peanuts.jpg)](../modules/Theme-Studio/Media_files/plus98/peanuts.jpg) | [![Peanuts · light](../modules/Theme-Studio/Media_files/plus-previews/peanuts-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/peanuts-light.jpg) | [![Peanuts · dark](../modules/Theme-Studio/Media_files/plus-previews/peanuts-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/peanuts-dark.jpg) |
+| **PhotoDisc**<br>`photodisc`<br>[![Wallpaper](image/README/plus98/photodisc.jpg)](../modules/Theme-Studio/Media_files/plus98/photodisc.jpg) | [![PhotoDisc · light](../modules/Theme-Studio/Media_files/plus-previews/photodisc-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/photodisc-light.jpg) | [![PhotoDisc · dark](../modules/Theme-Studio/Media_files/plus-previews/photodisc-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/photodisc-dark.jpg) |
+| **Rock ’n’ Roll**<br>`rock-n-roll`<br>[![Wallpaper](image/README/plus98/rock-n-roll.jpg)](../modules/Theme-Studio/Media_files/plus98/rock-n-roll.jpg) | [![Rock ’n’ Roll · light](../modules/Theme-Studio/Media_files/plus-previews/rock-n-roll-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/rock-n-roll-light.jpg) | [![Rock ’n’ Roll · dark](../modules/Theme-Studio/Media_files/plus-previews/rock-n-roll-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/rock-n-roll-dark.jpg) |
+| **Science Fiction**<br>`science-fiction`<br>[![Wallpaper](image/README/plus98/science-fiction.jpg)](../modules/Theme-Studio/Media_files/plus98/science-fiction.jpg) | [![Science Fiction · light](../modules/Theme-Studio/Media_files/plus-previews/science-fiction-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/science-fiction-light.jpg) | [![Science Fiction · dark](../modules/Theme-Studio/Media_files/plus-previews/science-fiction-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/science-fiction-dark.jpg) |
+| **Windows 98**<br>`windows-98`<br>[![Wallpaper](image/README/plus98/windows-98.jpg)](../modules/Theme-Studio/Media_files/plus98/windows-98.jpg) | [![Windows 98 · light](../modules/Theme-Studio/Media_files/plus-previews/windows-98-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/windows-98-light.jpg) | [![Windows 98 · dark](../modules/Theme-Studio/Media_files/plus-previews/windows-98-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/windows-98-dark.jpg) |
+| **World Traveler**<br>`world-traveler`<br>[![Wallpaper](image/README/plus98/world-traveler.jpg)](../modules/Theme-Studio/Media_files/plus98/world-traveler.jpg) | [![World Traveler · light](../modules/Theme-Studio/Media_files/plus-previews/world-traveler-light.jpg)](../modules/Theme-Studio/Media_files/plus-previews/world-traveler-light.jpg) | [![World Traveler · dark](../modules/Theme-Studio/Media_files/plus-previews/world-traveler-dark.jpg)](../modules/Theme-Studio/Media_files/plus-previews/world-traveler-dark.jpg) |
 
 [Artwork sources and prompts](../modules/Theme-Studio/Media_files/plus98/ARTWORK.md)
 

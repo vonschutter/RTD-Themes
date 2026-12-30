@@ -2,6 +2,7 @@
 
 Use rtd-theme-studio apply-plus jazz --tint-only for a soft, reversible window tint,
 --tint with artwork, or apply-os win10-dark for a layout change.
+Plus! checkboxes apply only selected parts; reapplying icons fills missing folders.
 Requires Python 3, GTK and GNOME; user-local assets persist after Undo.
 Extension installation asks before changes; use --noninteractive for automation.
 """
@@ -36,7 +37,7 @@ PALETTES = {
     'rock-n-roll': ('Rock ’n’ Roll', 'red', '#ce192e', '#a3315b'),
     'science-fiction': ('Science Fiction', 'purple', '#8248a7', '#c2541b'),
     'windows-98': ('Windows 98', 'blue', '#1768c4', '#196ca5'),
-    'world-traveler': ('World Traveler', 'teal', '#157468', '#6a418d'),
+    'world-traveler': ('World Traveler', 'teal', '#157468', '#157468'),
 }
 
 
@@ -116,10 +117,11 @@ def palette_shell(studio, item, tinted=False):
     """Optional Shell styling remains separate from GTK tint-only mode."""
     from gtk4_styles import palette_ink, tint_sample
     name = ('RTD-Plus-Tint-' if tinted else 'RTD-Plus-') + item['id']
-    folder = studio.safe(studio.data / 'themes' / name)
     color = item['color']
     if tinted:
         panel = tint_sample('#27272b', item['tint'])
+        # Keep older generated copies valid for Undo after a tint change.
+        name += '-' + panel[1:]
         css = f"""/* RTD Plus! tint */
 #panel, .popup-menu-content, .quick-settings {{
   background-color: {panel}; color: white;
@@ -138,6 +140,7 @@ def palette_shell(studio, item, tinted=False):
   background-color: {color}; color: {palette_ink(color)};
 }}
 """
+    folder = studio.safe(studio.data / 'themes' / name)
     if folder.exists() or folder.is_symlink():
         path = folder / 'gnome-shell/gnome-shell.css'
         if folder.is_symlink() or not path.is_file() or path.read_text() != css:
@@ -152,7 +155,14 @@ def palette_shell(studio, item, tinted=False):
     return name
 
 
-def apply(studio, group, key, *, tint_shell=False, colors='accent'):
+PLUS_PARTS = {
+    'icons': 'Icons', 'tint': 'Window tint', 'wallpaper': 'Wallpaper',
+    'accent': 'Accent', 'cursor': 'Pointer', 'shell': 'Shell tint',
+}
+
+
+def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None):
+    """Translate legacy Plus! combinations and independent controls to one write set."""
     from gtk4_styles import plus_css
     from studio import INTERFACE, StudioError
     items = os_looks() if group == 'os' else plus_themes()
@@ -161,34 +171,59 @@ def apply(studio, group, key, *, tint_shell=False, colors='accent'):
         raise StudioError(f'Unknown {group} preset: {key}')
     if colors not in ('accent', 'tint', 'only', 'classic') or (group != 'plus' and colors != 'accent'):
         raise StudioError('Choose a supported Plus! color option.')
-    if colors == 'only':
-        if tint_shell:
+    if parts is not None and (group != 'plus' or not parts or not set(parts) <= PLUS_PARTS.keys()):
+        raise StudioError('Choose at least one supported Plus! option.')
+    legacy = group == 'plus' and parts is None
+    if legacy:
+        if colors == 'only' and tint_shell:
             raise StudioError('Window tint only leaves the Shell theme unchanged.')
+        parts = {'tint'} if colors == 'only' else {'wallpaper', 'icons', 'accent', 'cursor'}
+        if colors in ('classic', 'tint'):
+            parts.add('tint')
+        if tint_shell:
+            parts.add('shell')
+    if parts == {'tint'}:
         return studio.transaction([], plus_style=plus_css(item['color'], item['tint']),
                                   success='Window tint applied. Reopen apps to see it; your GTK theme is unchanged.')
-    if not Path(item['wallpaper']).is_file():
-        raise StudioError('Missing wallpaper. Restore the RTD Themes files and retry.')
-    native = studio.settings.has(INTERFACE, 'accent-color')
-    values = dict(wallpaper=item['wallpaper'], accent=item['accent'] if native else None)
+
+    values = {}
+    notices = []
+    if group == 'os' or 'wallpaper' in parts:
+        if not Path(item['wallpaper']).is_file():
+            raise StudioError('Missing wallpaper. Restore the RTD Themes files and retry.')
+        values['wallpaper'] = item['wallpaper']
+    if group == 'os' or 'accent' in parts:
+        if studio.settings.has(INTERFACE, 'accent-color'):
+            values['accent'] = item['accent']
+        else:
+            notices.append('This GNOME version has no native accent setting.')
     if group == 'os':
         prepare_os(studio, item)
         values.update({k: item[k] for k in ('gtk', 'shell', 'icons', 'mode', 'layout')})
         values['cursor'] = pointer(studio, item['mode'] == 'dark', item['layout'] == 'dock')
         values['desktop_style'] = key.split('-')[0]
+        if not values['cursor']:
+            notices.append('Using the default pointer.')
     else:
-        values['icons'] = palette_icons(studio, item)
-        values['cursor'] = pointer(studio, key in ('cityscape', 'corbis', 'jazz', 'horror',
-                                                  'photodisc', 'rock-n-roll', 'science-fiction'), accent=item['accent'])
-        tinted = colors in ('classic', 'tint')
-        values['plus_style'] = plus_css(item['color'], item['tint'] if tinted else None)
-        if tint_shell:
-            values['shell'] = palette_shell(studio, item, tinted)
+        if 'icons' in parts:
+            values['icons'] = palette_icons(studio, item)
+        if 'cursor' in parts:
+            cursor = pointer(studio, key in ('cityscape', 'corbis', 'jazz', 'horror',
+                                            'photodisc', 'rock-n-roll', 'science-fiction'), accent=item['accent'])
+            if cursor:
+                values['cursor'] = cursor
+            else:
+                notices.append('No matching cursor installed; kept your pointer.')
+        if 'tint' in parts:
+            values['plus_style'] = plus_css(item['color'], item['tint'])
+        elif legacy:
+            values['plus_style'] = plus_css(item['color'])
+        if 'shell' in parts:
+            values['shell'] = palette_shell(studio, item, not legacy or 'tint' in parts)
+    if not values:
+        raise StudioError(' '.join(notices))
     result = studio.apply(complete=group == 'os', **values)
-    if not native:
-        result += ' This GNOME version has no native accent setting.'
-    if not values['cursor']:
-        result += (' Using the default pointer.' if group == 'os' else ' No matching cursor installed; kept your pointer.')
-    return result
+    return ' '.join([result, *notices])
 
 
 # Each Plus! theme supplies a small freedesktop icon theme. The base set
@@ -209,30 +244,56 @@ BADGES = {
 }
 
 
-def palette_icons(studio, item):
-    name = 'RTD-Plus-' + item['id']
-    target = studio.safe(studio.data / 'icons' / name)
-    if (target / 'index.theme').is_file() and (target / 'places/folder.svg').is_file():
-        return name
-    if target.exists() or target.is_symlink():
-        raise ValueError(f'Cannot replace existing icon folder: {target}. Move it aside and retry.')
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
-        stage = Path(tmp) / name
-        places = stage / 'places'
-        places.mkdir(parents=True)
-        (stage / 'index.theme').write_text(
-            f'[Icon Theme]\nName={name}\nInherits=Yaru-{item["accent"]},Yaru,Adwaita,hicolor\n'
-            'Directories=places\n\n[places]\nType=Scalable\nSize=64\nMinSize=16\nMaxSize=512\nContext=Places\n')
-        for icon, badge in BADGES.items():
-            (places / (icon + '.svg')).write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
+# GIO uses user-desktop, while other file managers request folder-desktop.
+BADGES['user-desktop'] = BADGES['folder-desktop']
+
+
+def folder_svg(item, icon='folder'):
+    """Render the same folder for the Plus! preview and the installed icon set."""
+    badge = BADGES[icon]
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
 <rect x="4" y="13" width="56" height="42" rx="5" fill="{item['color']}"/>
 <path d="M4 23V13Q4 8 9 8H23L31 16H57V28Z" fill="{item['color']}"/>
 <rect x="8" y="17" width="48" height="30" rx="3" fill="#fff" opacity=".8"/>
 <rect x="4" y="21" width="56" height="34" rx="5" fill="{item['color']}"/>
 <path d="M4 27Q4 21 9 21H55Q60 21 60 27V49H4Z" fill="white" opacity=".11"/>
 <path d="{badge}" fill="none" stroke="#151523" stroke-opacity=".65" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>''')
+</svg>'''
+
+
+def install_folders(places, item):
+    """Fill gaps in older palettes without overwriting existing icons or links."""
+    for icon in BADGES:
+        path = places / (icon + '.svg')
+        if path.is_symlink() or path.exists():
+            continue
+        try:
+            with path.open('x') as stream:
+                stream.write(folder_svg(item, icon))
+        except FileExistsError:
+            continue
+
+
+def palette_icons(studio, item):
+    name = 'RTD-Plus-' + item['id']
+    target = studio.safe(studio.data / 'icons' / name)
+    index = (f'[Icon Theme]\nName={name}\nInherits=Yaru-{item["accent"]},Yaru,Adwaita,hicolor\n'
+             'Directories=places\n\n[places]\nType=Scalable\nSize=64\nMinSize=16\nMaxSize=512\nContext=Places\n')
+    if target.exists() or target.is_symlink():
+        descriptor = target / 'index.theme'
+        places = target / 'places'
+        if (target.is_symlink() or descriptor.is_symlink() or not descriptor.is_file()
+                or descriptor.read_text() != index or places.is_symlink() or not places.is_dir()):
+            raise ValueError(f'Cannot update unrecognized icon folder: {target}. Move it aside and retry.')
+        install_folders(places, item)
+        return name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        stage = Path(tmp) / name
+        places = stage / 'places'
+        places.mkdir(parents=True)
+        (stage / 'index.theme').write_text(index)
+        install_folders(places, item)
         for alias in ('inode-directory', 'system-file-manager', 'org.gnome.Nautilus'):
             shutil.copyfile(places / 'folder.svg', places / (alias + '.svg'))
         # Desktop Icons NG, Files and the file chooser also ask for these.

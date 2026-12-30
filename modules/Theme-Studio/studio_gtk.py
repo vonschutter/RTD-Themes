@@ -5,7 +5,8 @@ Use rtd-theme-studio --terminal for the same backend without this window, or
 rtd-theme-studio --noninteractive list installed for automation. Confirm host
 changes before elevation. Reset confirms before setting aside personal GTK
 styles and offers to quit Files; Undo restores the previous appearance.
-Plus! adds a subtle, removable tint over light or dark surfaces without restyling controls.
+Plus! previews full desktops and folder icons without installation. Check
+only the appearance components you want to apply in one undoable change.
 Failed actions open a dialog; cancellation does not.
 """
 from pathlib import Path
@@ -16,7 +17,15 @@ import time
 import theme_requirements as requirements
 import presets
 
-from studio import ACCENTS, StudioError, catalog, looks, read_json
+from studio import ACCENTS, INTERFACE, StudioError, catalog, looks, read_json
+from gtk4_styles import tint_sample
+
+
+def plus_preview(item, dark):
+    """Desktop screenshots are previews only; never install them as wallpaper."""
+    variant = 'dark' if dark else 'light'
+    path = presets.MEDIA / 'plus-previews' / f"{item['id']}-{variant}.jpg"
+    return path if path.is_file() else Path(item['wallpaper'])
 
 
 def quit_files(executable):
@@ -44,6 +53,18 @@ def quit_files(executable):
     return False
 
 
+def svg_pixbuf(svg, width, height):
+    """Decode in-memory preview artwork at its display resolution."""
+    import gi
+    gi.require_version('GdkPixbuf', '2.0')
+    from gi.repository import GdkPixbuf
+    loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
+    loader.set_size(width, height)
+    loader.write(svg.encode())
+    loader.close()
+    return loader.get_pixbuf()
+
+
 def thumbnail_texture(path, desktop=None):
     """Rasterize at card resolution before allocating a GTK texture.
 
@@ -59,11 +80,7 @@ def thumbnail_texture(path, desktop=None):
     if desktop:
         # Composite a small schematic at preview resolution only. The actual
         # wallpaper is never stamped with the window or the taskbar.
-        loader = GdkPixbuf.PixbufLoader.new_with_type('svg')
-        loader.set_size(pixbuf.get_width(), pixbuf.get_height())
-        loader.write(desktop_preview(desktop).encode())
-        loader.close()
-        layer = loader.get_pixbuf()
+        layer = svg_pixbuf(desktop_preview(desktop), pixbuf.get_width(), pixbuf.get_height())
         layer.composite(pixbuf, 0, 0, pixbuf.get_width(), pixbuf.get_height(),
                         0, 0, 1, 1, GdkPixbuf.InterpType.BILINEAR, 255)
     return Gdk.Texture.new_for_pixbuf(pixbuf)
@@ -123,7 +140,7 @@ def create_application(studio):
             self.set_icon_name('rtd-theme-studio')
             self.busy = False
             provider = Gtk.CssProvider()
-            provider.load_from_data(b'.studio-card { padding: 14px; } .studio-tabs button { padding: 5px 10px; }')
+            provider.load_from_data(b'.studio-card { padding: 14px; } .plus-preview { padding: 0; } .studio-tabs button { padding: 5px 10px; }')
             Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             self.connect('close-request', lambda *_: self.busy)
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -171,8 +188,7 @@ def create_application(studio):
                              'Change the desktop layout, window controls, applications, icons and wallpaper. '
                              'GNOME may ask to install extensions.')
             self.preset_grid('plus', 'Plus!', presets.plus_themes(),
-                             'Gently tint light or dark windows without changing your GTK style. '
-                             'Artwork includes wallpaper, icons, accent and available pointers.')
+                             'Only checked items change. Click a preview to compare the full look in light and dark modes.')
             self.family_cards = {}
             self.family_flows = {}
             for kind, title in [('theme', 'Themes'), ('icons', 'Icons')]:
@@ -256,21 +272,28 @@ def create_application(studio):
             page = self.page(group, title)
             header = Gtk.Box(spacing=12)
             header.append(Gtk.Label(label=description, wrap=True, xalign=0, hexpand=True))
+            if group == 'plus':
+                self.button(header, 'Remove Plus! colors', studio.clear_plus_colors)
             self.button(header, 'Undo last change', lambda: studio.recover(True))
             page.append(header)
             if group == 'plus':
-                options = Gtk.Box(spacing=12)
-                options.append(Gtk.Label(label='Apply'))
-                self.plus_mode = Gtk.DropDown.new_from_strings([
-                    'Soft tint + artwork', 'Window tint only', 'Artwork + accent only'])
-                self.plus_mode.set_hexpand(True)
-                options.append(self.plus_mode)
-                self.button(options, 'Remove Plus! colors', studio.clear_plus_colors)
+                options = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False,
+                                      min_children_per_line=1, max_children_per_line=len(presets.PLUS_PARTS),
+                                      column_spacing=10, halign=Gtk.Align.START)
+                self.plus_cards = []
+                self.plus_checks = {}
+                for part, label in presets.PLUS_PARTS.items():
+                    check = Gtk.CheckButton(label=label, active=part != 'shell')
+                    if part == 'shell':
+                        check.set_tooltip_text('Replace the current GNOME Shell theme via User Themes')
+                    if part == 'accent' and not studio.settings.has(INTERFACE, 'accent-color'):
+                        check.set_active(False)
+                        check.set_sensitive(False)
+                        check.set_tooltip_text('Native accent colors require GNOME 47 or newer')
+                    self.plus_checks[part] = check
+                    check.connect('toggled', self.plus_selection_changed)
+                    options.append(check)
                 page.append(options)
-                self.tint_shell = Gtk.CheckButton(label='Tint GNOME Shell panel and menus (replaces the Shell theme via User Themes)')
-                page.append(self.tint_shell)
-                self.plus_mode.connect('notify::selected', self.plus_mode_changed)
-                self.plus_buttons = []
             flow = self.flow()
             page.append(flow)
             for item in items:
@@ -280,13 +303,21 @@ def create_application(studio):
                 card.add_css_class('studio-card')
                 desktop = item if group == 'os' else None
                 try:
-                    preview = Thumbnail(paintable=thumbnail_texture(item['wallpaper'], desktop))
+                    path = item['wallpaper'] if desktop else plus_preview(item, Adw.StyleManager.get_default().get_dark())
+                    preview = Thumbnail(paintable=thumbnail_texture(path, desktop))
                     preview.set_can_shrink(True)
                 except GLib.Error:
                     # An incomplete media installation must not block recovery
                     # or the other look galleries.
                     preview = Gtk.Image.new_from_icon_name('image-missing-symbolic')
-                card.append(preview)
+                if desktop:
+                    card.append(preview)
+                else:
+                    zoom = Gtk.Button(child=preview, tooltip_text='View light, dark and wallpaper previews')
+                    zoom.add_css_class('flat')
+                    zoom.add_css_class('plus-preview')
+                    zoom.connect('clicked', self.show_plus_preview, item)
+                    card.append(zoom)
                 heading = Gtk.Label(label=item['name'], xalign=0)
                 heading.add_css_class('title-3')
                 card.append(heading)
@@ -295,36 +326,73 @@ def create_application(studio):
                     caption = item['icons'] + (' · Panel + Apps Menu' if item['layout'] == 'panel' else ' · Dash to Dock')
                     preview.set_tooltip_text('Layout illustration · ' + item['gtk'] + ' · User Themes')
                     details.set_markup(f'<span foreground="{item["color"]}">●</span>  {caption}')
+                    card.append(details)
                 else:
                     caption = item['accent'].title() + ' · Matching icons'
-                    from gtk4_styles import tint_sample
                     light = tint_sample('#fafafa', item['tint'])
                     dark = tint_sample('#27272b', item['tint'])
+                    details.set_wrap(False)
                     details.set_tooltip_text('Approximate tint over light and dark surfaces')
                     details.set_markup(f'<span background="{light}" foreground="#222222">   Light   </span>'
                                        f'<span background="{dark}" foreground="#ffffff">   Dark   </span>')
-                card.append(details)
+                    samples = Gtk.Box(spacing=12, height_request=38)
+                    folder = Gtk.Image.new_from_pixbuf(svg_pixbuf(presets.folder_svg(item), 76, 76))
+                    folder.set_pixel_size(38)
+                    folder.set_tooltip_text('Folder icon · ' + item['color'])
+                    samples.append(folder)
+                    samples.append(details)
+                    card.append(samples)
                 action = Gtk.Button(label='Apply OS Look' if desktop else 'Apply Plus! theme')
                 action.add_css_class('suggested-action')
 
                 def apply_preset(_button, key=item['id']):
-                    mode = ('tint', 'only', 'accent')[self.plus_mode.get_selected()] if group == 'plus' else 'accent'
-                    tint = group == 'plus' and mode != 'only' and self.tint_shell.get_active()
-                    self.perform(lambda: presets.apply(studio, group, key, tint_shell=tint, colors=mode))
+                    parts = self.plus_selection() if group == 'plus' else None
+                    self.perform(lambda: presets.apply(studio, group, key, parts=parts))
 
                 if not desktop:
-                    self.plus_buttons.append(action)
+                    self.plus_cards.append((action, folder, details, samples))
                 action.connect('clicked', apply_preset)
                 card.append(action)
                 flow.append(card)
                 terms = ' '.join([title, caption, *item.values()]).lower()
                 self.cards.append((card.get_parent(), terms))
+            if group == 'plus':
+                self.plus_selection_changed()
 
-        def plus_mode_changed(self, selector, _spec):
-            only = selector.get_selected() == 1
-            self.tint_shell.set_sensitive(not only)
-            for button in self.plus_buttons:
-                button.set_label('Apply window tint' if only else 'Apply Plus! theme')
+        def plus_selection(self):
+            return {key for key, check in self.plus_checks.items() if check.get_active()}
+
+        def plus_selection_changed(self, *_):
+            selected = self.plus_selection()
+            label = 'Apply selected' if selected else 'Choose an option above'
+            if len(selected) == 1:
+                label = 'Apply ' + presets.PLUS_PARTS[next(iter(selected))].lower()
+            for button, folder, swatches, samples in self.plus_cards:
+                folder.set_visible('icons' in selected)
+                swatches.set_visible('tint' in selected)
+                samples.set_visible(bool(selected & {'icons', 'tint'}))
+                button.set_sensitive(bool(selected))
+                button.set_label(label)
+
+        def show_plus_preview(self, _button, item):
+            window = Gtk.Window(title=item['name'] + ' · Full look preview', transient_for=self,
+                                modal=True, default_width=1024, default_height=650)
+            choices = Gtk.DropDown.new_from_strings(['Light', 'Dark', 'Wallpaper'])
+            choices.set_selected(int(Adw.StyleManager.get_default().get_dark()))
+            header = Gtk.HeaderBar()
+            header.set_title_widget(choices)
+            window.set_titlebar(header)
+            picture = Gtk.Picture(can_shrink=True)
+            window.set_child(picture)
+
+            def display(*_):
+                index = choices.get_selected()
+                path = item['wallpaper'] if index == 2 else plus_preview(item, index == 1)
+                picture.set_filename(str(path))
+
+            choices.connect('notify::selected', display)
+            display()
+            window.present()
 
         def flow(self):
             return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,

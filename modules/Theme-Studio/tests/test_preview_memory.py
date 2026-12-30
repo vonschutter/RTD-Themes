@@ -1,4 +1,9 @@
-"""Native GTK preview checks using disposable assets and in-memory settings."""
+"""Check bounded GTK previews, Plus! screenshots and part selection.
+
+Run python3 -B -m unittest discover -s tests -p test_preview_memory.py with
+GTK 4, PyGObject and Libadwaita. Temporary homes and in-memory settings avoid
+desktop changes. A display enables the window test; no elevation is needed.
+"""
 import json
 import os
 from pathlib import Path
@@ -41,6 +46,20 @@ class PreviewMemoryTests(unittest.TestCase):
                     self.assertEqual(source.read_bytes(), before)
                     self.assertIn(b'width="3840" height="2160"', before)
 
+    def test_every_plus_card_has_two_desktop_screenshots_and_a_folder(self):
+        import presets
+        from studio_gtk import plus_preview, svg_pixbuf, thumbnail_texture
+        for item in presets.plus_themes():
+            with self.subTest(palette=item['id']):
+                icon = svg_pixbuf(presets.folder_svg(item), 76, 76)
+                self.assertEqual((icon.get_width(), icon.get_height()), (76, 76))
+                for dark, mode in ((False, 'light'), (True, 'dark')):
+                    path = plus_preview(item, dark)
+                    self.assertEqual(path.name, f"{item['id']}-{mode}.jpg")
+                    self.assertNotEqual(path, Path(item['wallpaper']))
+                    texture = thumbnail_texture(path)
+                    self.assertEqual((texture.get_width(), texture.get_height()), (560, 315))
+
     def test_open_gallery_stays_below_memory_budget(self):
         if not Gtk.init_check():
             self.skipTest('No graphical display')
@@ -55,7 +74,18 @@ with tempfile.TemporaryDirectory() as home:
         os.environ.pop(name, None)
     app = create_application(Studio(home=home))
     def measure():
-        print(json.dumps({'peak_kib': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}))
+        window = app.get_active_window()
+        states = []
+        for parts in (set(), {'icons'}, {'tint'}, {'wallpaper'}, {'tint', 'icons'}):
+            for name, check in window.plus_checks.items():
+                check.set_active(name in parts)
+            states.append(len(window.plus_cards) == 18 and all(
+                button.get_sensitive() == bool(parts) and
+                folder.get_visible() == ('icons' in parts) and
+                swatches.get_visible() == ('tint' in parts)
+                for button, folder, swatches, _ in window.plus_cards))
+        print(json.dumps({'peak_kib': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                          'controls': all(states)}))
         app.quit()
         return False
     GLib.timeout_add_seconds(3, measure)
@@ -68,7 +98,9 @@ with tempfile.TemporaryDirectory() as home:
                  'PYTHONDONTWRITEBYTECODE': '1'},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        peak = json.loads(result.stdout.strip().splitlines()[-1])['peak_kib']
+        report = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertTrue(report['controls'])
+        peak = report['peak_kib']
         # A 2 GiB guest must also accommodate GNOME and the rest of the system.
         # Full-resolution gallery decoding exceeds this deliberately loose budget.
         self.assertLess(peak, 768 * 1024, f'Gallery peak was {peak / 1024:.0f} MiB')

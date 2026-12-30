@@ -49,30 +49,29 @@ Studio reuses compatible extensions, repairs missing or damaged user settings sc
 
 ### Plus! palettes
 
-![Plus! palette cards with light and dark tint previews](Media_files/plus-gallery.png)
+![Plus! with independent checkboxes, desktop previews, folder icons and light/dark swatches](Media_files/plus-gallery.png)
 
-Choose **Window tint only** and try **Jazz** for a subtle burgundy tint. Each card previews the same hue over light and dark backgrounds. The tint follows the surface underneath it, so switching between light and dark mode does not require choosing the palette again. Plus! does not recolor title bars, buttons, text or selections separately in tint mode.
+Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, **Pointer** and **Shell tint**, then apply a card. Unchecked parts stay as they are. At least one choice is required. **Undo last change** restores the whole selection in one step.
 
-| Apply | What changes | Command example |
-| --- | --- | --- |
-| **Window tint only** | A faint wash over GTK 3/4 window surfaces, sidebars and views. Keeps your GTK theme, desktop accent, wallpaper, icons, pointer and Shell settings. | `rtd-theme-studio apply-plus jazz --tint-only` |
-| **Soft tint + artwork** | The same tint plus wallpaper, matching icons, a native accent when supported and an available pointer. | `rtd-theme-studio apply-plus jazz --tint` |
-| **Artwork + accent only** | Wallpaper, icons, pointer and accent highlights, without the window tint. This remains the command-line default. | `rtd-theme-studio apply-plus jazz` |
+- **Icons** shows the actual folder artwork on each card. **Window tint** shows light and dark swatches. The tint follows the surface underneath it without styling the title bar, buttons, text or selections separately.
+- **Accent** uses GNOME’s native accent setting when available. **Pointer** uses an installed matching cursor. **Shell tint** is optional: it changes the panel and menu theme through User Themes.
+- Click a screenshot to compare **Light**, **Dark** and **Wallpaper**. The [36 GNOME screenshots](../../doc/GALLERY.md#plus-98-palettes) show complete examples, not a live simulation of your checkboxes. Only the original wallpaper is ever applied as a background.
 
-| Files | Jazz | Horror Channel | Peanuts |
-| --- | --- | --- | --- |
-| Light | [![Jazz · Light](../../doc/image/README/plus98/jazz-colors.png)](../../doc/image/README/plus98/jazz-colors.png) | [![Horror · Light](../../doc/image/README/plus98/horror-colors.png)](../../doc/image/README/plus98/horror-colors.png) | [![Peanuts · Light](../../doc/image/README/plus98/peanuts-colors.png)](../../doc/image/README/plus98/peanuts-colors.png) |
-| Dark | [![Jazz · Dark](../../doc/image/README/plus98/jazz-dark.png)](../../doc/image/README/plus98/jazz-dark.png) | [![Horror · Dark](../../doc/image/README/plus98/horror-dark.png)](../../doc/image/README/plus98/horror-dark.png) | [![Peanuts · Dark](../../doc/image/README/plus98/peanuts-dark.png)](../../doc/image/README/plus98/peanuts-dark.png) |
+| World Traveler · Light | World Traveler · Dark |
+| --- | --- |
+| [![Light jade desktop with Files](Media_files/plus-previews/world-traveler-light.jpg)](Media_files/plus-previews/world-traveler-light.jpg) | [![Dark jade desktop with Files](Media_files/plus-previews/world-traveler-dark.jpg)](Media_files/plus-previews/world-traveler-dark.jpg) |
 
-**Upgrading from solid Plus! colors?** Reapply the palette in a tint mode, then fully quit and reopen affected apps. No reset is needed. The older `--colors-only` and `--classic-colors` switches now mean `--tint-only` and `--tint`. **Remove Plus! colors** (`rtd-theme-studio clear-plus-colors`) removes the marked GTK layer without changing the rest of your styling. **Undo last change** restores the previous layer and any artwork changed together with it.
+**Already using World Traveler?** Select **Icons** and **Window tint** and reapply the card. This adds the missing Desktop folder icon without replacing custom artwork, and switches the window tint to jade. Fully quit and reopen affected apps. No reset is needed.
 
-The [Plus! 98 reference colors](REFERENCES.md#plus-98-window-colors) inspire the tints. Studio changes only a marked section of each user `gtk.css` and skips linked stylesheets. Apps with custom or sandboxed styles can look different. For artwork modes, **Tint GNOME Shell panel and menus** (`--tint-shell`) separately switches the Shell theme via User Themes. Window tint alone never requires a Shell extension.
+**Remove Plus! colors** (`rtd-theme-studio clear-plus-colors`) removes the marked GTK layer without changing the rest of your styling. Studio skips linked stylesheets. Apps with custom or sandboxed styles can look different. See the [tint references](REFERENCES.md#plus-98-window-colors).
+
+For the command line, use `rtd-theme-studio apply-plus jazz --tint-only` for burgundy windows, `--tint` for tint and artwork, or no flag for artwork and accent highlights. Add `--tint-shell` to an artwork command for Shell styling. The older `--colors-only` and `--classic-colors` flags still work.
 
 #### Falling Leaves
 
 ![Falling Leaves wallpaper with red, orange and gold autumn leaves](Media_files/plus98/falling-leaves.jpg)
 
-Apply **Mac · Dark**, then **Falling Leaves**. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers and IDs](../../doc/GALLERY.md#plus-98-palettes).
+Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and Window tint checked. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 18 wallpapers and IDs](../../doc/GALLERY.md#plus-98-palettes).
 
 ### Switching full looks
 

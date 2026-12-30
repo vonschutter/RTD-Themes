@@ -1,7 +1,7 @@
 """Generate reversible GTK styles and select readable palette foregrounds.
 
 Use rtd-theme-studio apply-plus jazz --tint-only or clear-plus-colors. Python 3 and PyGObject;
-user styles only, no elevation or additional prompts. Managed markers preserve
+8% tint on windows, 4% on content; no elevation or additional prompts. Managed markers preserve
 unrelated CSS on normal look changes. Explicit reset suspends user CSS and
 filters theme keys in GTK 3/4 settings; Studio snapshots originals for Undo.
 """
@@ -211,7 +211,7 @@ def palette_ink(color):
     return '#101010' if luminance(color) > .18 else '#ffffff'
 
 
-TINT_STRENGTH = .06
+TINT_STRENGTH = .08
 
 
 def tint_sample(base, tint):

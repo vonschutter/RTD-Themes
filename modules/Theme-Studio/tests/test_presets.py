@@ -1,4 +1,4 @@
-"""Test reversible desktop changes and light/dark Plus! tints without elevation or online builds.
+"""Test independent Plus! choices, reversible desktop changes and folder upgrades without elevation or online builds.
 Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
 temporary homes and mock settings keep the host desktop unchanged.
 """
@@ -70,17 +70,99 @@ class Presets(unittest.TestCase):
                     self.assertEqual(self.settings.get(INTERFACE, 'accent-color'), repr(item['accent']))
                     self.assertIn(item['wallpaper'], self.settings.get(BACKGROUND, 'picture-uri'))
                     folder = self.studio.data / 'icons' / ('RTD-Plus-' + item['id']) / 'places/folder.svg'
+                    self.assertEqual(presets.folder_svg(item), folder.read_text())
                     self.assertIn(item['color'], folder.read_text())
+                    self.assertEqual(folder.with_name('user-desktop.svg').read_bytes(),
+                                     folder.with_name('folder-desktop.svg').read_bytes())
                     self.assertIn(item['color'], self.css.read_text())
                     self.studio.recover(True)
                     self.assertEqual(self.css.read_text(), '/* independent styling */')
 
+    def test_reapply_world_traveler_repairs_desktop_and_keeps_custom_icons(self):
+        item = next(i for i in presets.plus_themes() if i['id'] == 'world-traveler')
+        self.assertEqual(item['tint'], item['color'])
+        name = presets.palette_icons(self.studio, item)
+        places = self.studio.data / 'icons' / name / 'places'
+        desktop = places / 'user-desktop.svg'
+        desktop.unlink()  # Pre-upgrade layout only supplied folder-desktop.
+        custom = places / 'folder-documents.svg'
+        custom.write_text('personal artwork')
+        old_shell = self.studio.data / 'themes/RTD-Plus-Tint-world-traveler/gnome-shell/gnome-shell.css'
+        old_shell.parent.mkdir(parents=True)
+        old_shell.write_text('previous shell')
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
+            presets.apply(self.studio, 'plus', item['id'], colors='tint', tint_shell=True)
+        self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), repr(name))
+        self.assertEqual(desktop.read_text(), presets.folder_svg(item, 'folder-desktop'))
+        self.assertIn('#157468', desktop.read_text())
+        self.assertIn('alpha(#157468, 0.08)', self.css.read_text())
+        self.assertIn('alpha(#157468, 0.04)', self.css.read_text())
+        self.assertEqual(custom.read_text(), 'personal artwork')
+        self.assertEqual(old_shell.read_text(), 'previous shell')
+        self.assertIn('262d30', self.settings.get(SHELL, 'name'))
+
+    def test_repair_does_not_follow_links(self):
+        item = presets.plus_themes()[0]
+        name = presets.palette_icons(self.studio, item)
+        places = self.studio.data / 'icons' / name / 'places'
+        desktop = places / 'user-desktop.svg'
+        desktop.unlink()
+        desktop.symlink_to(self.studio.home / 'absent')
+        presets.palette_icons(self.studio, item)
+        self.assertTrue(desktop.is_symlink())
+        self.assertFalse(desktop.exists())
+        places.rename(places.parent / 'old')
+        places.symlink_to('old')
+        with self.assertRaises(ValueError):
+            presets.palette_icons(self.studio, item)
+
+    def test_each_plus_choice_is_independent(self):
+        for part, expected in {
+            'icons': {(INTERFACE, 'icon-theme')},
+            'wallpaper': {(BACKGROUND, k) for k in ('picture-uri', 'picture-uri-dark', 'picture-options')},
+            'accent': {(INTERFACE, 'accent-color')},
+            'cursor': {(INTERFACE, 'cursor-theme')},
+            'tint': set(),
+            'shell': {(SHELL, 'name'), (ext.SHELL, 'enabled-extensions')},
+        }.items():
+            with self.subTest(part=part), patch.object(ext, 'ensure') as ensure, \
+                    patch.object(ext, 'status', return_value=''), patch.object(presets, 'pointer', return_value='Test') as pointer, \
+                    patch.object(presets, 'palette_icons', wraps=presets.palette_icons) as icons:
+                original_inventory = self.studio.installed
+                inventory = original_inventory()
+                inventory['cursor']['Test'] = ''
+                before = self.settings.values.copy()
+                with patch.object(self.studio, 'installed', side_effect=lambda: inventory if part == 'cursor' else original_inventory()):
+                    presets.apply(self.studio, 'plus', 'world-traveler', parts={part})
+                changed = {k for k, v in self.settings.values.items() if before.get(k, "'original'") != v}
+                self.assertEqual(changed, expected)
+                self.assertEqual(ensure.called, part == 'shell')
+                self.assertEqual(icons.called, part == 'icons')
+                self.assertEqual(pointer.called, part == 'cursor')
+                self.assertEqual('#157468' in self.css.read_text(), part == 'tint')
+                self.studio.recover(True)
+                self.assertEqual(self.css.read_text(), '/* independent styling */')
+
+    def test_plus_selection_uses_one_undo_and_skips_unselected_wallpaper(self):
+        with patch.object(presets, 'plus_themes', return_value=[dict(presets.plus_themes()[0], wallpaper='/absent')]):
+            presets.apply(self.studio, 'plus', 'architecture', parts={'icons', 'tint'})
+        self.assertIn('#905022', self.css.read_text())
+        self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), "'RTD-Plus-architecture'")
+        self.assertNotIn((BACKGROUND, 'picture-uri'), self.settings.values)
+        self.assertNotIn((INTERFACE, 'accent-color'), self.settings.values)
+        self.studio.recover(True)
+        self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), "'original'")
+        self.assertEqual(self.css.read_text(), '/* independent styling */')
+        for parts in (set(), {'unknown'}):
+            with self.assertRaises(StudioError):
+                presets.apply(self.studio, 'plus', 'architecture', parts=parts)
+
     def test_tints_use_translucent_surfaces_only(self):
         from gtk4_styles import PLUS_START, TINT_STRENGTH, tint_sample
         self.assertEqual(len(presets.PALETTES), 18)
-        self.assertLessEqual(TINT_STRENGTH, .08)
-        self.assertEqual(tint_sample('#ffffff', '#941639'), '#f9f1f3')
-        self.assertEqual(tint_sample('#27272b', '#941639'), '#2e262c')
+        self.assertEqual(TINT_STRENGTH, .08)
+        self.assertEqual(tint_sample('#ffffff', '#941639'), '#f6ecef')
+        self.assertEqual(tint_sample('#27272b', '#941639'), '#30262c')
         before = self.settings.values.copy()
         css3 = self.studio.config / 'gtk-3.0/gtk.css'
         css3.parent.mkdir()
@@ -106,7 +188,7 @@ class Presets(unittest.TestCase):
         self.assertEqual(self.css.read_bytes(), original)
         self.assertEqual(css3.read_bytes(), original)
         self.studio.recover(True)
-        self.assertIn('#6a418d', self.css.read_text())
+        self.assertIn('#157468', self.css.read_text())
 
     def test_reapplying_replaces_old_solid_colors_without_reset(self):
         from gtk4_styles import PLUS_START, PLUS_END
@@ -191,8 +273,8 @@ assert not errors, errors
             original = self.studio.data / 'themes/RTD-Plus-jazz/gnome-shell/gnome-shell.css'
             before = original.read_bytes()
             presets.apply(self.studio, 'plus', 'jazz', colors='tint', tint_shell=True)
-            current = self.studio.data / 'themes/RTD-Plus-Tint-jazz/gnome-shell/gnome-shell.css'
-            self.assertIn('#2e262c', current.read_text())
+            current = self.studio.data / 'themes/RTD-Plus-Tint-jazz-30262c/gnome-shell/gnome-shell.css'
+            self.assertIn('#30262c', current.read_text())
             self.assertNotIn('border', current.read_text())
             self.assertEqual(original.read_bytes(), before)
             self.studio.recover(True)

@@ -16,7 +16,7 @@ RTD Theme Studio is an independent implementation. The references below describe
 
 The [18 tints](presets.py) are inspired by the colors in the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905). See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
 
-Instead of reproducing separate Windows title, button and document colors, each preset uses one related hue. The GTK overlay uses 6% opacity for window and sidebar surfaces and 3% for content and inputs. It does not choose a light or dark background, so the results depend on the application's own style. Card previews use representative light and dark surfaces.
+Instead of reproducing separate Windows title, button and document colors, each preset uses one related hue. The GTK overlay uses 8% opacity for window and sidebar surfaces and 4% for content and inputs. It does not choose a light or dark background, so the results depend on the application's own style. Card previews use representative light and dark surfaces.
 
 ## Terminal sources
 
