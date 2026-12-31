@@ -1,8 +1,8 @@
 """Rebuild verified family archives in gtk/ and icon/ for offline installation.
 
-Run python3 archive/rebuild.py --jobs 2 from a Themes checkout as a normal user.
-Requires Python 3 and curl. Downloads catalog revisions, replaces the matching
-archives and updates the manifest; review those files before publishing.
+Run python3 modules/Theme-Studio/dev/rebuild_sources.py --jobs 2 from a Themes checkout as a normal user.
+Requires Python 3 and curl. Without prompting, downloads catalog revisions, replaces the matching
+archives and updates sources.json; review those files before publishing.
 Bundled families reuse existing packs and must not create another archive.
 """
 import argparse
@@ -15,8 +15,9 @@ import subprocess
 import tarfile
 import tempfile
 
-HERE = Path(__file__).resolve().parent
-CATALOG = HERE.parent / 'modules/Theme-Studio/catalog.json'
+STUDIO = Path(__file__).resolve().parents[1]
+ROOT = STUDIO.parents[1]
+CATALOG = STUDIO / 'catalog.json'
 
 
 def keep(path, entry):
@@ -39,7 +40,7 @@ def keep(path, entry):
 def pack(entry):
     name = entry['id']
     repo, revision = entry['repository'], entry['revision']
-    with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         download = Path(tmp) / 'source.tar.gz'
         subprocess.run(['curl', '-fsSL', '--retry', '3', '--max-filesize', str(250 * 1024**2),
                         '-o', download, f'https://codeload.github.com/{repo}/tar.gz/{revision}'], check=True)
@@ -63,7 +64,7 @@ def pack(entry):
                 out.addfile(member, src.extractfile(member) if member.isfile() else None)
         checksum = hashlib.sha256(target.read_bytes()).hexdigest()
         directory = 'gtk' if entry['kind'] == 'theme' else 'icon'
-        target.replace(HERE.parent / directory / target.name)
+        target.replace(ROOT / directory / target.name)
         print(name, checksum, flush=True)
         return name, {'repository': repo, 'revision': revision, 'sha256': checksum}
 
@@ -75,4 +76,4 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(args.jobs) as pool:
         sources = (entry for entry in json.loads(CATALOG.read_text()) if entry['method'] != 'bundled')
         manifest = dict(pool.map(pack, sources))
-    (HERE / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    (STUDIO / 'sources.json').write_text(json.dumps(manifest, indent=2) + '\n')

@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-import install_themes as installer
+from modules.installer import install as installer
 
 
 class StandaloneTests(unittest.TestCase):

@@ -99,7 +99,7 @@ Both standalone and managed installations make [40 icon variants](../../icon/REA
 
 **[Windows 11 icons](Media_files/win11-family.png):** Search **Icons** for `win`, `win11` or `Windows 11`. Choose **Shared icon pack** for the base icons or **All Plus! folder colors** for tinted variants, then select **Install family**. Studio reuses the verified Win11 pack instead of downloading another copy. Select the result under **Customize → Icon pack**. Installing a family does not change your current desktop.
 
-All 16 GTK and 16 buildable icon families have [local, checksum-verified source archives](../../archive/README.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
+All 16 GTK and 16 buildable icon families have [local, checksum-verified source archives](../../doc/SOURCES.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
 
 ## Sounds
 
@@ -280,7 +280,7 @@ The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks onc
 
 ## Install-time preparation
 
-The [Themes installer](../../install_themes.py) prepares Studio's software and the three supported GNOME layout extensions before first use. The standalone terminal asks before adding missing prerequisites. A live GNOME install checks User Themes, Dash to Panel and Dash to Dock against the local Shell version and settings schemas. Missing extensions use native packages first, then matching GNOME Extensions releases. RTD's fallback copies live under `/usr/local/share/gnome-shell/extensions`. They are not enabled automatically. Current layout, wallpaper and personal extension directories are untouched.
+The [Themes installer](../../modules/installer/install.py) prepares Studio's software and the three supported GNOME layout extensions before first use. The standalone terminal asks before adding missing prerequisites. A live GNOME install checks User Themes, Dash to Panel and Dash to Dock against the local Shell version and settings schemas. Missing extensions use native packages first, then matching GNOME Extensions releases. RTD's fallback copies live under `/usr/local/share/gnome-shell/extensions`. They are not enabled automatically. Current layout, wallpaper and personal extension directories are untouched.
 
 1. Reopen **Settings → Appearance**. The bundled backgrounds are registered in the GNOME gallery. You can also browse `/usr/share/backgrounds/RTD`.
 2. Sign out and back in if newly installed extensions are not yet listed. Do not enable both layout extensions at once.

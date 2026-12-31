@@ -1,6 +1,6 @@
 # Bundled icon themes
 
-The [shared installer](../install_themes.py) used by standalone Themes and RTD Setup checks the SHA-256 digest of every archive against [packs.json](../modules/Theme-Studio/packs.json). It extracts the artwork without running any install scripts from the archives.
+The [shared installer](../modules/installer/install.py) used by standalone Themes and RTD Setup checks the SHA-256 digest of every archive against [packs.json](../modules/Theme-Studio/packs.json). It extracts the artwork without running any install scripts from the archives.
 
 | Family | Variants in **Customize** |
 | --- | --- |
@@ -10,7 +10,7 @@ The [shared installer](../install_themes.py) used by standalone Themes and RTD S
 | Vimix | Default, Amethyst, Beryl, Black, Doder, Ruby and White, each in light and dark |
 | Windows | `Windows-10-Icons`, `Windows-11-Icons` |
 
-The installer links each theme from `/usr/share/icons` to its artwork under `/opt/rtd/theme-assets/icons`. If the name is already in use, look for the variant prefixed with `RTD-`. The [separate Studio source catalog](../archive/README.md) is available for per-user builds.
+The installer links each theme from `/usr/share/icons` to its artwork under `/opt/rtd/theme-assets/icons`. If the name is already in use, look for the variant prefixed with `RTD-`. The [separate Studio source catalog](../doc/SOURCES.md) is available for per-user builds.
 
 ## Classic 95 icon source
 

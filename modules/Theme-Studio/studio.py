@@ -37,6 +37,7 @@ import theme_requirements as requirements
 import presets
 
 HERE = Path(__file__).resolve().parent
+SOURCE_INDEX = HERE / 'sources.json'
 INTERFACE = 'org.gnome.desktop.interface'
 BACKGROUND = 'org.gnome.desktop.background'
 SHELL = 'org.gnome.shell.extensions.user-theme'
@@ -118,13 +119,9 @@ def cache_copy(source, target):
 
 def family_source(entry, stage):
     """Use only the exact pinned revision. Never extract a corrupt local mirror."""
-    mirror = presets.ROOT / 'archive'
     directory = 'gtk' if entry['kind'] == 'theme' else 'icon'
     local = presets.ROOT / directory / (entry['id'] + '.tar.xz')
-    if not local.exists():
-        # A previous installation can still supply the exact verified revision.
-        local = mirror / local.name
-    index = read_json(mirror / 'manifest.json', {})
+    index = read_json(SOURCE_INDEX, {})
     record = index.get(entry['id'], {})
     digest = hashlib.sha256()
     if local.is_file() and all(record.get(k) == entry[k] for k in ('repository', 'revision')):
@@ -547,8 +544,10 @@ class Studio:
                     for item in root.iterdir():
                         if item.is_file() and re.match(r'(licen[sc]e|copying|notice|readme|authors|credits)', item.name, re.I):
                             shutil.copy2(item, notice_dir / item.name)
-                    if family_id == 'tela-circle' and (presets.ROOT / 'archive/GPL-3.txt').is_file():
-                        shutil.copy2(presets.ROOT / 'archive/GPL-3.txt', notice_dir / 'GPL-3.txt')
+                    if family_id == 'tela-circle':
+                        # Supply only the GPLv3 text, not the following LGPL supplement.
+                        license_text = (presets.ROOT / 'LICENSE').read_bytes()
+                        (notice_dir / 'GPL-3.txt').write_bytes(license_text.partition(b'\n---\n')[0])
                     registry[family_id] = dict(paths=[str(p) for p in targets], repository=entry['repository'],
                                                revision=entry['revision'], sha256=digest, profile=profile)
                     atomic_json(self.state / 'installed.json', registry)

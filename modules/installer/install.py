@@ -20,7 +20,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-SOURCE = Path(__file__).resolve().parent
+SOURCE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
 import sound_themes

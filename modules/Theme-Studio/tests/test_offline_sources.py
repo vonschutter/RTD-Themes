@@ -16,8 +16,7 @@ import studio
 
 class OfflineSources(unittest.TestCase):
     def test_all_catalog_revisions_resolve_locally(self):
-        mirror = studio.presets.ROOT / 'archive'
-        manifest = json.loads((mirror / 'manifest.json').read_text())
+        manifest = json.loads(studio.SOURCE_INDEX.read_text())
         sources = [entry for entry in studio.catalog() if entry['method'] != 'bundled']
         self.assertEqual(set(manifest), {entry['id'] for entry in sources})
         with tempfile.TemporaryDirectory() as work, patch('urllib.request.urlopen', side_effect=AssertionError):
@@ -25,7 +24,7 @@ class OfflineSources(unittest.TestCase):
                 with self.subTest(family=entry['id']):
                     path, digest = studio.family_source(entry, Path(work))
                     kind = 'gtk' if entry['kind'] == 'theme' else 'icon'
-                    self.assertEqual(path, mirror.parent / kind / (entry['id'] + '.tar.xz'))
+                    self.assertEqual(path, studio.presets.ROOT / kind / (entry['id'] + '.tar.xz'))
                     self.assertEqual(digest, manifest[entry['id']]['sha256'])
 
     def test_win11_reuses_the_pack_without_a_second_source_archive(self):
@@ -39,10 +38,10 @@ class OfflineSources(unittest.TestCase):
     def test_corrupt_mirror_is_never_used(self):
         with tempfile.TemporaryDirectory() as work, patch.object(studio.presets, 'ROOT', Path(work)), \
                 patch('urllib.request.urlopen', side_effect=AssertionError):
-            mirror = Path(work) / 'archive'
+            mirror = Path(work) / 'gtk'
             mirror.mkdir()
-            entry = studio.catalog()[0]
-            (mirror / 'manifest.json').write_text(json.dumps({entry['id']: dict(entry, sha256='wrong')}))
+            entry = next(item for item in studio.catalog()
+                         if item['kind'] == 'theme' and item['method'] != 'bundled')
             (mirror / (entry['id'] + '.tar.xz')).write_bytes(b'invalid')
             with self.assertRaisesRegex(studio.StudioError, 'Checksum mismatch'):
                 studio.family_source(entry, Path(work))

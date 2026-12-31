@@ -1,6 +1,6 @@
 # RTD Themes validation
 
-[Theme Studio guide](README.md) · [Screenshot gallery](../../doc/GALLERY.md) · [Source mirror](../../archive/README.md)
+[Theme Studio guide](README.md) · [Screenshot gallery](../../doc/GALLERY.md) · [Source mirror](../../doc/SOURCES.md)
 
 ## Reproduce the checks
 

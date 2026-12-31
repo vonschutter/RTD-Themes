@@ -24,7 +24,7 @@ less plus-themes.sh
 bash plus-themes.sh --install
 ```
 
-The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](install_themes.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow about **1.2 GiB** for the checkout and icons, plus prerequisites and temporary space during updates.
+The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](modules/installer/install.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow about **1.2 GiB** for the checkout and icons, plus prerequisites and temporary space during updates.
 
 - **Menu:** Search for **Theme Studio Plus!** to open Theme Studio Plus!, or run `rtd-theme-studio` without sudo.
 - **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Choose one in **Customize → Icon pack**, then click **Apply selected elements**.
@@ -64,7 +64,7 @@ Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Wind
 
 To go back from Falling Leaves to Mac Dark, click **Undo last change**. The terminal has its own Undo. Switching full looks restores the layout settings the previous look changed. RTD keeps the categorized GNOME overview and your personal folders.
 
-Use **Themes** and **Icons** to install individual families, **Customize** to mix them and **Library** to save or restore a look. The [local source archive](archive/README.md) covers all 16 GTK and 16 buildable icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
+Use **Themes** and **Icons** to install individual families, **Customize** to mix them and **Library** to save or restore a look. The [local source archive](doc/SOURCES.md) covers all 16 GTK and 16 buildable icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
 
 ## Terminal themes
 
@@ -91,7 +91,7 @@ From a checkout, run `./plus-themes.sh --install-plasma`. Choose RTD Crisp, RTD 
 ```mermaid
 flowchart TD
     Solo["Standalone bootstrap: fetch main"] --> Prepare["Themes installer: one preparation path"]
-    Managed["Core: verified checkout and install.json"] --> Prepare
+    Managed["Core: verified checkout and modules/installer/install.json"] --> Prepare
     Prepare --> Dependencies["Live only: check and resolve requirements"]
     Prepare -->|Test root| Assets["Verify archives and build icons"]
     Dependencies --> Assets
@@ -100,7 +100,7 @@ flowchart TD
     Plan -->|Managed| Core["Core journals, activates and verifies the plan"]
 ```
 
-[install.json](install.json) declares the managed layout and required files. Both modes use [install_themes.py](install_themes.py) and the [same launcher definition](modules/Theme-Studio/tools.json). Standalone Studio lives under `/opt/rtd/themes/modules`; managed Studio lives under `/opt/rtd/modules`. Neither installation applies personal settings. Managed updates and rollback belong to [RTD Setup](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md).
+[install.json](modules/installer/install.json) declares the managed layout and required files. Both modes use [install.py](modules/installer/install.py) and the [same launcher definition](modules/Theme-Studio/tools.json). Standalone Studio lives under `/opt/rtd/themes/modules`; managed Studio lives under `/opt/rtd/modules`. Neither installation applies personal settings. Managed updates and rollback belong to [RTD Setup](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md).
 
 ## Installation and recovery
 
@@ -111,4 +111,4 @@ flowchart TD
 
 ## Development
 
-See [validation and test commands](modules/Theme-Studio/VALIDATION.md), [theme sources and licenses](modules/Theme-Studio/REFERENCES.md), the [archive maintenance guide](archive/README.md) and the [local pack catalog](modules/Theme-Studio/packs.json).
+See [validation and test commands](modules/Theme-Studio/VALIDATION.md), [theme sources and licenses](modules/Theme-Studio/REFERENCES.md), the [archive maintenance guide](doc/SOURCES.md) and the [local pack catalog](modules/Theme-Studio/packs.json).

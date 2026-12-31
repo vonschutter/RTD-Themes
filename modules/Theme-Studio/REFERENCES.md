@@ -60,7 +60,7 @@ Instead of reproducing separate Windows title, button and document colors, each 
 
 ## Asset provenance and source adaptations
 
-The [source mirror](../../archive/README.md) packages the catalog’s pinned GitHub sources for offline use. Studio checks the manifest revision and SHA-256 before extracting a mirrored source. Installed copies retain available upstream notices. Checksums verify local integrity; they are not upstream signatures.
+The [source mirror](../../doc/SOURCES.md) packages the catalog’s pinned GitHub sources for offline use. Studio checks the manifest revision and SHA-256 before extracting a mirrored source. Installed copies retain available upstream notices. Checksums verify local integrity; they are not upstream signatures.
 
 The built-in wallpaper generator and UI are original repository code. No paid LinuxTex assets or third-party application source were copied.
 

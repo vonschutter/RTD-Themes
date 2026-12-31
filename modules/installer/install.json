@@ -4,6 +4,7 @@
   "mounts": {"modules": "modules"},
   "required": [
     "plus-themes.sh",
+    "LICENSE",
     "sound/Plus!-Sound-Themes.zip",
     "modules/Theme-Studio/sound_themes.py",
     "modules/Theme-Studio/tools.json",
@@ -14,10 +15,11 @@
     "modules/Theme-Studio/packs.json",
     "modules/Theme-Studio/terminal_fonts.json",
     "modules/Theme-Studio/catalog.json",
+    "modules/Theme-Studio/sources.json",
     "modules/Theme-Studio/Media_files/rtd-theme-studio.svg"
   ],
   "commands": ["rtd-theme-studio"],
-  "installer": "install_themes.py",
+  "installer": "modules/installer/install.py",
   "assets": "theme-assets",
-  "exclude": ["archive/rebuild.py"]
+  "exclude": ["modules/Theme-Studio/dev/rebuild_sources.py"]
 }
