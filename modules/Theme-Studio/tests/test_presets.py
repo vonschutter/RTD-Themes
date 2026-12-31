@@ -2,6 +2,7 @@
 Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
 temporary homes and mock settings keep the host desktop unchanged.
 """
+import json
 import os
 from pathlib import Path
 import sys
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gnome_extensions as ext
 import presets
 import sound_themes as audio
-from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND, SHELL
+from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND, SHELL, PANEL_ICON, quote
 
 
 class Settings:
@@ -59,6 +60,43 @@ class Presets(unittest.TestCase):
         mock = patch('shortcut_icons.install_fallbacks')
         mock.start()
         self.addCleanup(mock.stop)
+
+    def test_moved_artwork_repairs_active_undo_and_saved_look_without_touching_custom_paths(self):
+        root = self.studio.home / 'opt/rtd/themes'
+        old = root.parent / 'modules/Theme-Studio/Media_files'
+        media = root / 'modules/Theme-Studio/Media_files'
+        (media / 'plus98').mkdir(parents=True)
+        for name in ('classic-light.svg', 'plus98/avengers.jpg', 'start-light.svg'):
+            (media / name).touch()
+        light, dark = (BACKGROUND, 'picture-uri'), (BACKGROUND, 'picture-uri-dark')
+        old_icon = quote(str(old / 'start-light.svg'))
+        new_icon = quote(str(media / 'start-light.svg'))
+        with patch.object(presets, 'ROOT', root), patch.object(presets, 'MEDIA', media):
+            self.settings.values.update({light: quote((old / 'classic-light.svg').as_uri()),
+                                         dark: quote((old / 'plus98/avengers.jpg').as_uri()),
+                                         PANEL_ICON: old_icon})
+            folder = self.studio.snapshot([(*key, '') for key in (light, dark, PANEL_ICON)], include_gtk4=False)
+            original = (folder / 'snapshot.json').read_bytes()
+            pointer = self.studio.state / 'last.json'
+            pointer.write_text(json.dumps({'snapshot': folder.name}))
+            self.studio.migrate_media()
+            self.assertEqual(self.settings.get(*light), quote((media / 'classic-light.svg').as_uri()))
+            self.assertEqual(self.settings.get(*dark), quote((media / 'plus98/avengers.jpg').as_uri()))
+            self.assertEqual(self.settings.get(*PANEL_ICON), new_icon)
+            expected = self.settings.values.copy()
+            self.settings.values.update({light: "'file:///home/user/custom.jpg'",
+                                         dark: quote((old / 'plus98/jazz.jpg').as_uri())})
+            with patch.object(self.settings, 'set', side_effect=AssertionError):
+                self.studio.migrate_media()
+            self.studio.recover(undo=True)
+            self.assertEqual(self.settings.values, expected)
+            self.assertEqual((folder / 'snapshot.json').read_bytes(), original)
+            self.studio.assets.mkdir(parents=True)
+            saved = {'settings': {'wallpaper': str(old / 'plus98/avengers.jpg')}}
+            (self.studio.assets / 'looks.json').write_text(json.dumps({'mine': saved}))
+            with patch.object(self.studio, 'apply') as apply:
+                self.studio.apply_look('mine')
+                apply.assert_called_once_with(complete=True, wallpaper=str(media / 'plus98/avengers.jpg'))
 
     def test_all_plus_themes_are_layout_neutral_and_reversible(self):
         items = presets.plus_themes()

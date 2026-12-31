@@ -66,6 +66,8 @@ Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, 
 | --- | --- |
 | [![Light jade desktop with Files](Media_files/plus-previews/world-traveler-light.jpg)](Media_files/plus-previews/world-traveler-light.jpg) | [![Dark jade desktop with Files](Media_files/plus-previews/world-traveler-dark.jpg)](Media_files/plus-previews/world-traveler-dark.jpg) |
 
+**Black wallpaper after a managed update?** At login or desktop refresh, Studio repairs old RTD wallpaper and Start icon paths without reapplying your look. To run that check immediately, use `rtd-theme-studio migrate-launchers` as your desktop user. It also checks personal RTD shortcuts. Saved looks and Undo resolve the moved files when used; the originals stay intact.
+
 **Upgrading an existing Plus! palette?** Check only **Icons** and reapply your card to get tinted Win11 icons without changing the wallpaper, GTK style or window tint. The previous icon set stays available for Undo. Fully quit and reopen Files if icons are cached. No reset is needed.
 
 **Remove Plus! colors** (`rtd-theme-studio clear-plus-colors`) removes the marked GTK layer without changing the rest of your styling. Studio skips linked stylesheets. Apps with custom or sandboxed styles can look different. See the [tint references](REFERENCES.md#plus-98-window-colors).

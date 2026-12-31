@@ -12,8 +12,9 @@ Use apply-sounds nature --login, preview-sound nature, or reset-sounds.
 Undo covers both appearance and audio. Login playback never installs software.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
-At GNOME login, migrate-launchers updates only exact pre-move Studio shortcuts
-for this user. It never prompts, installs software or changes settings.
+At GNOME login, rtd-theme-studio migrate-launchers repairs this user's old
+Studio shortcuts, wallpaper URIs and panel artwork without installing software
+or replacing Undo history. Saved looks and snapshots resolve moved media on read.
 Requires Python 3.10+, the Studio modules and the selected desktop tools.
 """
 from __future__ import annotations
@@ -42,10 +43,29 @@ HERE = Path(__file__).resolve().parent
 SOURCE_INDEX = HERE / 'sources.json'
 INTERFACE = 'org.gnome.desktop.interface'
 BACKGROUND = 'org.gnome.desktop.background'
+PANEL_ICON = ('org.gnome.shell.extensions.dash-to-panel', 'show-apps-icon-file')
+WALLPAPERS = ((BACKGROUND, 'picture-uri'), (BACKGROUND, 'picture-uri-dark'))
 SHELL = 'org.gnome.shell.extensions.user-theme'
 WM = 'org.gnome.desktop.wm.preferences'
 ACCENTS = ('blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'slate')
 COLORS = ('#3584e4', '#2190a4', '#3a944a', '#c88800', '#ed5b00', '#e62d42', '#d56199', '#9141ac', '#6f8396')
+
+
+def moved_media():
+    """Map only packaged, still-present artwork from the previous managed layout."""
+    wallpapers, icons = {}, {}
+    if presets.ROOT.name == 'themes':
+        old = presets.ROOT.parent / 'modules/Theme-Studio/Media_files'
+        for item in presets.plus_themes() + presets.os_looks():
+            path = Path(item['wallpaper'])
+            if path.is_relative_to(presets.MEDIA) and path.is_file():
+                wallpapers[old / path.relative_to(presets.MEDIA)] = path
+        for mode in ('light', 'dark'):
+            path = presets.MEDIA / f'start-{mode}.svg'
+            if path.is_file():
+                icons[quote(str(old / path.name))] = quote(str(path))
+    uris = {quote(before.as_uri()): quote(after.as_uri()) for before, after in wallpapers.items()}
+    return wallpapers, {**dict.fromkeys(WALLPAPERS, uris), PANEL_ICON: icons}
 
 
 class StudioError(Exception):
@@ -692,9 +712,10 @@ class Studio:
         if not snapshot:
             raise StudioError('Snapshot is missing.')
         failures = []
+        _, moves = moved_media()
         for schema, key, value in reversed(snapshot['settings']):
             try:
-                self.settings.set(schema, key, value)
+                self.settings.set(schema, key, moves.get((schema, key), {}).get(value, value))
             except StudioError as error:
                 failures.append(str(error))
         if 'sound_login' in snapshot:
@@ -730,6 +751,10 @@ class Studio:
     def prior_layout(self):
         previous = read_json(self.layout_file(), None)
         if previous is not None:
+            icons = moved_media()[1][PANEL_ICON]
+            for pref in previous.get('preferences', []):
+                if tuple(pref[:2]) == PANEL_ICON:
+                    pref[2:] = [icons.get(value, value) for value in pref[2:]]
             return previous
         # The previous release captured layout settings for Undo, but did not
         # keep a separate baseline. Reuse that snapshot on the first upgrade.
@@ -741,7 +766,8 @@ class Studio:
             return {}
         folder = self.safe(self.state / 'history' / name)
         saved = read_json(folder / 'snapshot.json', {}).get('settings', [])
-        prefs = [[schema, key, value, self.settings.get(schema, key)]
+        _, moves = moved_media()
+        prefs = [[schema, key, moves.get((schema, key), {}).get(value, value), self.settings.get(schema, key)]
                  for schema, key, value in saved if schema in DASH_SCHEMAS and self.settings.has(schema, key)]
         if not prefs:
             return {}
@@ -1061,7 +1087,11 @@ class Studio:
                 raise StudioError('Invalid saved-look dependencies.')
             for family in look.get('families', []):
                 self.install(family, look.get('profiles', {}).get(family, 'default'))
-            return self.apply(complete=True, **look['settings'])
+            values = look['settings']
+            if values.get('wallpaper'):
+                wallpapers, _ = moved_media()
+                values['wallpaper'] = str(wallpapers.get(Path(values['wallpaper']), values['wallpaper']))
+            return self.apply(complete=True, **values)
         for family in (look['theme_family'], look['icon_family']):
             self.install(family)
         registry = self.registry()
@@ -1173,6 +1203,22 @@ class Studio:
             self.rollback(folder)
             pointer.unlink()
         return 'Previous appearance restored.'
+
+    def migrate_media(self):
+        """Repair only stale RTD settings; never apply a look or replace the Undo pointer."""
+        _, moves = moved_media()
+        pending = []
+        for (schema, key), replacements in moves.items():
+            if replacements and self.settings.has(schema, key):
+                current = self.settings.get(schema, key)
+                if current in replacements:
+                    pending.append((schema, key, current, replacements[current]))
+        if not pending:
+            return
+        with self.lock():
+            for schema, key, before, after in pending:
+                if self.settings.get(schema, key) == before:
+                    self.settings.set(schema, key, after)
 
     def migrate_launchers(self):
         """Refresh generated personal entries that would shadow the moved system launcher."""
@@ -1336,7 +1382,7 @@ def main(argv=None):
             audio.add_argument('--no-sounds', dest='sounds', action='store_const', const=False,
                                help='Keep existing sound and login settings')
     sub.add_parser('reset-sounds', help='Clear Studio sound associations and login playback')
-    sub.add_parser('migrate-launchers', help='Refresh unedited shortcuts from older managed installations')
+    sub.add_parser('migrate-launchers', help='Repair moved Studio shortcuts, wallpapers and panel icons')
     sub.add_parser('play-login', help='Play the active Studio login clip without prompts')
     for command in ('apply-sounds', 'preview-sound'):
         p = sub.add_parser(command)
@@ -1407,6 +1453,7 @@ def main(argv=None):
             return 0
         if args.command == 'migrate-launchers':
             studio.migrate_launchers()
+            studio.migrate_media()
             return 0
         if args.command == 'play-login':
             sound_themes.play_login(studio)
