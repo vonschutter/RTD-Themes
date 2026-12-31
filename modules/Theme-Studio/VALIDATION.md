@@ -48,7 +48,7 @@ On 2026-12-29 the commands above passed: **103 Theme Studio tests**, no skipped 
 
 ### Compare standalone and managed installations
 
-Use two separate private roots. For managed mode, run `bash tests/test-rtd --local --root "$managed_root"` from the sibling Setup checkout. For standalone mode use the procedure below. Compare the icon and wallpaper lists in each `opt/rtd/theme-assets/receipt.json`, resolve the links under `usr/share/icons` and `usr/share/wallpapers`, and compare the launcher after accounting for the different module prefixes. The managed installation must not have a second Themes Git checkout. Run Core's `test_split_install.py` via unittest discovery for update, removal, conflict, repair and rollback coverage.
+Use two separate private roots. For managed mode, run `bash tests/test-rtd --local --root "$managed_root"` from the sibling Setup checkout. For standalone mode use the procedure below. Compare the icon and wallpaper lists in each `opt/rtd/themes/assets/receipt.json`, resolve the links under `usr/share/icons` and `usr/share/wallpapers`, and compare the launchers after substituting only the test root. Both commands must resolve to `opt/rtd/themes/modules/Theme-Studio/rtd-theme-studio`. The managed installation must not have a second Themes Git checkout. Run Core's `test_split_install.py` via unittest discovery for update, removal, conflict, repair and rollback coverage.
 
 The migration test starts with an older Themes asset receipt and a GNOME wallpaper catalog not recorded by Core. When the OEM catalog already lists every image, the original RTD file contains an empty wallpaper list. The upgrade must register that file without duplicating OEM entries, reject local edits, and restore the old file and receipt on rollback.
 
@@ -61,7 +61,7 @@ mkdir -p "$HOME/.cache/rtd-themes"
 test_root=$(mktemp -d "$HOME/.cache/rtd-themes/test.XXXXXXXX") || exit 1
 bash -s -- --install --root "$test_root" < plus-themes.sh
 "$test_root/usr/local/bin/rtd-theme-studio" list plus --search leaves
-cat "$test_root/opt/rtd/theme-assets/receipt.json"
+cat "$test_root/opt/rtd/themes/assets/receipt.json"
 ```
 
 Check that the receipt lists 40 icon variants and 87 wallpapers. After inspection remove only the temporary directory created above.

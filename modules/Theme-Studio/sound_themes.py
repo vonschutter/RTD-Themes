@@ -4,7 +4,7 @@ Use rtd-theme-studio apply-plus jazz, apply-sounds nature --login, or
 preview-sound robotz --event window-new. Custom clips stay in the account.
 Requires Python 3, Gio and a local player. Interactive repairs ask first;
 login playback never installs packages. The shared installer calls extract()
-in its private asset tree. No account is modified during system installation.
+in staging for themes/assets/sounds. No account is modified during system installation.
 """
 import hashlib
 import os
@@ -146,9 +146,9 @@ def extract(source, destination):
 
 
 def collection():
-    # Both installation modes publish the same theme-assets tree. Running a
+    # Both installation modes publish the same themes/assets tree. Running a
     # source checkout directly needs no privileged extraction or second download.
-    installed = ROOT.parent / 'theme-assets/sounds'
+    installed = ROOT / 'assets/sounds'
     if ROOT.name == 'themes' and installed.is_dir():
         return installed
     cache = asset_cache('sound') / ARCHIVE_SHA256
@@ -371,18 +371,21 @@ X-RTD-Managed=true
 '''
 
 
-def login_text():
+def login_text(folder=None):
     # Use Studio's own code directly: a missing runtime must not launch its
     # package installer while the desktop is starting.
     from studio import desktop_argument
-    script = desktop_argument(HERE / 'studio.py')
+    script = desktop_argument((folder or HERE) / 'studio.py')
     return OLD_LOGIN.replace('canberra-gtk-play --id=desktop-login',
                              f'/usr/bin/python3 -E -s -B {script} play-login')
 
 
 def login_entry(studio):
     path = studio.safe(studio.config / 'autostart/rtd-studio-sound.desktop')
-    if path.is_symlink() or (path.exists() and (not path.is_file() or path.read_text() not in (OLD_LOGIN, login_text()))):
+    known = [OLD_LOGIN, login_text()]
+    if ROOT.name == 'themes':
+        known.append(login_text(ROOT.parent / 'modules/Theme-Studio'))
+    if path.is_symlink() or (path.exists() and (not path.is_file() or path.read_text() not in known)):
         raise StudioError('Preserving your modified RTD login entry. Check it before retrying.')
     return path
 

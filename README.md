@@ -100,11 +100,15 @@ flowchart TD
     Plan -->|Managed| Core["Core journals, activates and verifies the plan"]
 ```
 
-[install.json](modules/installer/install.json) declares the managed layout and required files. Both modes use [install.py](modules/installer/install.py) and the [same launcher definition](modules/Theme-Studio/tools.json). Standalone Studio lives under `/opt/rtd/themes/modules`; managed Studio lives under `/opt/rtd/modules`. Neither installation applies personal settings. Managed updates and rollback belong to [RTD Setup](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md).
+[install.json](modules/installer/install.json) declares the managed layout and required files. Both modes use [install.py](modules/installer/install.py) and the [same launcher definition](modules/Theme-Studio/tools.json). Both install Studio in `/opt/rtd/themes/modules/Theme-Studio/`. The menu entry and `/usr/local/bin/rtd-theme-studio` point there. Neither installation applies personal settings. Managed updates and rollback belong to [RTD Setup](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md).
+
+The [GTK](gtk/), [icon](icon/), [sound](sound/) and [wallpaper](wallpaper/) collections stay under `/opt/rtd/themes/`. The installer unpacks shared icons and sounds into `assets/icons/` and `assets/sounds/` inside that same directory. These are generated files, not a second checkout.
 
 ## Installation and recovery
 
-- The standalone installer stages and verifies the checkout and icon packs before replacing an installation. If registration fails, it restores the previous files. The receipt at `/opt/rtd/theme-assets/receipt.json` records the downloaded commit, icon variants and wallpapers. If the installer reports a conflict, back up your changes before moving the conflicting files and retrying.
+- **Upgrading from the split layout:** Use your usual update command. It moves Studio and the generated assets together and updates the system links. You do not need to move or delete anything by hand. At GNOME login, Studio updates unedited RTD personal launchers and login-sound entries that still point to the old location.
+
+- The standalone installer stages and verifies the checkout and icon packs before replacing an installation. If registration fails, it restores the previous files. The receipt at `/opt/rtd/themes/assets/receipt.json` records the downloaded commit, icon variants, sounds and wallpapers. The installer checks generated assets separately from Git before updating. If the installer reports a conflict, back up your changes before moving the conflicting files and retrying.
 - Themes are applied to the current account. Review any package or extension prompt. Restart open apps after changing GTK styles. A newly installed or updated extension may occasionally require signing out and back in.
 - Use [Library & Recovery](modules/Theme-Studio/README.md#library-and-recovery) for desktop changes. Use **Undo terminal change** on the Terminal tab for shell and terminal changes.
 - The [legacy installer](plus-themes.sh) also provides administrator options such as `--all`, `--gtk`, `--kde`, `--icons`, `--fonts`, `--wallpaper` and `--bash`. These can install software and run archive scripts. They are not required to use the galleries.

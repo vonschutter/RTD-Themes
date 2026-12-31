@@ -165,7 +165,7 @@ On **Plus!** and **OS Look**, `--sounds ID` overrides the pairing and `--no-soun
 
 ### Where sounds are stored
 
-Both standalone installation and RTD Setup verify and unpack the [296-clip archive](../../sound/Plus!-Sound-Themes.zip) to `/opt/rtd/theme-assets/sounds` during staging. A direct source checkout uses its private XDG cache. No extra download is needed. The account’s named freedesktop sound themes live under `~/.local/share/sounds`; only one is selected at a time. Previous sets remain available for Undo. The per-user login action lives at `~/.config/autostart/rtd-studio-sound.desktop`. Custom XDG locations are honored.
+Both standalone installation and RTD Setup verify and unpack the [296-clip archive](../../sound/Plus!-Sound-Themes.zip) to `/opt/rtd/themes/assets/sounds` during staging. A direct source checkout uses its private XDG cache. No extra download is needed. The account’s named freedesktop sound themes live under `~/.local/share/sounds`; only one is selected at a time. Previous sets remain available for Undo. The per-user login action lives at `~/.config/autostart/rtd-studio-sound.desktop`. Custom XDG locations are honored.
 
 ## Terminal
 

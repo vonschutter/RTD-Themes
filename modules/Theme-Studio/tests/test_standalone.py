@@ -81,12 +81,12 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(photo.name, 'Red & gold.jpg')
         self.assertTrue(photo.samefile(self.share / 'wallpapers' / photo.name))
         self.assertTrue(photo.samefile(self.share / 'backgrounds/RTD' / photo.name))
-        self.assertEqual(json.loads((self.base / 'theme-assets/receipt.json').read_text())['revision'],
+        self.assertEqual(json.loads((self.base / 'themes/assets/receipt.json').read_text())['revision'],
                          'test-revision')
 
     def test_managed_and_standalone_use_one_asset_and_launcher_plan(self):
         plan = self.root / 'opt/.rtd-build-test'
-        dest = plan / 'tree/theme-assets'
+        dest = plan / 'tree/themes/assets'
         dest.parent.mkdir(parents=True)
         with patch.object(installer, 'extract_icons', self.icons):
             installer.stage_managed(self.base, dest, plan / 'entries', 'test-revision')
@@ -95,22 +95,79 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(json.loads((dest / 'receipt.json').read_text())['sounds']['sets'], 18)
         entries = json.loads((plan / 'entries').read_text())
         self.deploy()
-        installed = self.base / 'theme-assets/sounds'
+        installed = self.base / 'themes/assets/sounds'
         self.assertEqual({p.relative_to(installed): p.read_bytes() for p in installed.rglob('*.ogg')},
                          {p.relative_to(dest / 'sounds'): p.read_bytes() for p in (dest / 'sounds').rglob('*.ogg')})
         for rel, (kind, content) in entries.items():
             path = self.root / rel
             if kind == 'file':
-                self.assertEqual(content, path.read_text().replace('/themes/modules/', '/modules/'))
+                self.assertEqual(content, path.read_text())
             else:
                 self.assertEqual(content, str(path.readlink()))
+
+    def stage_upgrade(self, legacy=False):
+        live = self.base / 'themes'
+        def git(*args):
+            return subprocess.check_output(['git', '-C', self.source, *args], text=True).strip()
+        git('init', '-q', '-b', 'main')
+        (self.source / '.gitignore').write_text('/assets/\n')
+        git('add', '.')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture')
+        shutil.copytree(self.source, live)
+        with patch.object(installer, 'extract_icons', self.icons):
+            files, links = installer.prepare(self.root, live / 'assets', git('rev-parse', 'HEAD'), False)
+        if legacy:
+            (live / 'assets').rename(self.base / 'theme-assets')
+        for path, content in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        for path, target in links.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if legacy and target.parent == live / 'assets/icons':
+                target = self.base / 'theme-assets/icons' / target.name
+            path.symlink_to(target)
+        return live
+
+    def test_standalone_migrates_existing_links_and_leaves_checkout_clean(self):
+        live = self.stage_upgrade(legacy=True)
+        self.deploy()
+        self.assertFalse((self.base / 'theme-assets').exists())
+        self.assertEqual((self.share / 'icons/Sample').readlink(), live / 'assets/icons/Sample')
+        self.assertFalse((self.share / 'icons/RTD-Sample').is_symlink())
+        self.assertFalse(subprocess.check_output(['git', '-C', live, 'status', '--porcelain']))
+
+    def test_standalone_checks_local_and_generated_files_independently(self):
+        live = self.stage_upgrade()
+        for path in (live / 'personal', live / 'assets/icons/Sample/custom'):
+            path.write_text('keep')
+            with self.assertRaisesRegex(ValueError, 'Local changes'):
+                self.deploy()
+            self.assertEqual(path.read_text(), 'keep')
+            path.unlink()
+        self.deploy()
+        self.assertTrue((live / 'assets/receipt.json').is_file())
+
+    def test_legacy_registration_failure_restores_old_tree_and_icon(self):
+        self.stage_upgrade(legacy=True)
+        link = self.share / 'icons/Sample'
+        old = link.readlink()
+        original = Path.symlink_to
+        def fail_new_icon(path, target):
+            if path == link and target != old:
+                raise OSError('injected')
+            original(path, target)
+        with patch.object(Path, 'symlink_to', fail_new_icon), self.assertRaisesRegex(OSError, 'injected'):
+            self.deploy()
+        self.assertEqual(link.readlink(), old)
+        self.assertTrue((link / 'index.theme').is_file())
+        self.assertFalse((self.base / 'themes/assets').exists())
 
     def test_sound_archive_damage_stops_publication(self):
         (self.source / 'sound' / installer.sound_themes.ARCHIVE).write_bytes(b'broken')
         with self.assertRaisesRegex(installer.sound_themes.StudioError, 'Checksum mismatch'):
             self.deploy()
         self.assertFalse(self.desktop.exists())
-        self.assertFalse((self.base / 'theme-assets').exists())
+        self.assertFalse((self.base / 'themes/assets').exists())
 
     def test_managed_install_cannot_be_modified_by_standalone_writer(self):
         self.base.mkdir()

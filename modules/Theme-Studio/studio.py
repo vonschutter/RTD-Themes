@@ -12,6 +12,8 @@ Use apply-sounds nature --login, preview-sound nature, or reset-sounds.
 Undo covers both appearance and audio. Login playback never installs software.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
+At GNOME login, migrate-launchers updates only exact pre-move Studio shortcuts
+for this user. It never prompts, installs software or changes settings.
 Requires Python 3.10+, the Studio modules and the selected desktop tools.
 """
 from __future__ import annotations
@@ -1172,6 +1174,22 @@ class Studio:
             pointer.unlink()
         return 'Previous appearance restored.'
 
+    def migrate_launchers(self):
+        """Refresh generated personal entries that would shadow the moved system launcher."""
+        import sound_themes
+        if presets.ROOT.name != 'themes':
+            return
+        old = presets.ROOT.parent / 'modules/Theme-Studio'
+        entries = ((self.data / 'applications/rtd-theme-studio.desktop', launcher),
+                   (self.config / 'autostart/rtd-studio-sound.desktop', sound_themes.login_text))
+        for path, render in entries:
+            if path.is_symlink() or not path.is_file() or self.safe(path).read_bytes() != render(old).encode():
+                continue
+            with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+                candidate = Path(tmp) / path.name
+                candidate.write_text(render(HERE))
+                candidate.replace(path)
+
     def add_launcher(self):
         path = self.safe(self.data / 'applications/rtd-theme-studio.desktop')
         if path.is_symlink():
@@ -1318,6 +1336,7 @@ def main(argv=None):
             audio.add_argument('--no-sounds', dest='sounds', action='store_const', const=False,
                                help='Keep existing sound and login settings')
     sub.add_parser('reset-sounds', help='Clear Studio sound associations and login playback')
+    sub.add_parser('migrate-launchers', help='Refresh unedited shortcuts from older managed installations')
     sub.add_parser('play-login', help='Play the active Studio login clip without prompts')
     for command in ('apply-sounds', 'preview-sound'):
         p = sub.add_parser(command)
@@ -1385,6 +1404,9 @@ def main(argv=None):
                 else:
                     data = {k: v for k, v in data.items() if args.search.lower() in (k + json.dumps(v)).lower()}
             print(json.dumps(data, indent=2))
+            return 0
+        if args.command == 'migrate-launchers':
+            studio.migrate_launchers()
             return 0
         if args.command == 'play-login':
             sound_themes.play_login(studio)

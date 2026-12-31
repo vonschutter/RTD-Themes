@@ -1,9 +1,9 @@
 #!/bin/bash
 #::                         RTD THEMES // Linux
 #:: Author(s):    SLS and the RTD team
-#:: Version:      1.02
+#:: Version:      1.03
 #:: Purpose:      Bootstrap Theme Studio Plus! or dispatch appearance and legacy asset tasks.
-#:: Value:        Standalone and managed installs prepare the same launchers and assets.
+#:: Value:        Both modes install Studio and generated assets together in /opt/rtd/themes.
 #:: Usage:        Install system-wide with consent. Open Studio without sudo.
 #:: Examples:     bash plus-themes.sh --install
 #::               bash plus-themes.sh --install --root /absolute/test-root (unattended, no sudo)
@@ -13,7 +13,7 @@
 #:: Dependencies: Bash, Git, Python 3.10+ and modules/installer/install.py from main.
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 PUBLICATION=$(basename "$0" .sh | cut -c 1-3 | tr '[:lower:]' '[:upper:]'); PUBLICATION="${PUBLICATION} Simple Global Theme Install"
-VERSION="1.02"
+VERSION="1.03"
 
 # This part must work without a checkout or RTD Core. With curl | bash, $0 is
 # bash and stdin contains the script, not a terminal or a file we can reopen.
@@ -144,7 +144,6 @@ HELP
     --studio)
         here=$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")
         modules="$here/modules"
-        [[ -x "$modules/Theme-Studio/rtd-theme-studio" ]] || modules="$here/../modules"
         if (( EUID == 0 )); then
             echo "Run Theme Studio Plus! as your desktop user, without sudo." >&2
             exit 1
@@ -277,14 +276,13 @@ theme::add_global ()
 {
 	# An installed Studio already owns the system icon packs and backgrounds.
 	# Legacy OEM extras may add GTK/KDE and terminal themes, not replace those assets.
-	if [[ -f ${_my_scriptdir%/themes}/theme-assets/receipt.json && ( $1 == --icon || $1 == --wallpaper ) ]]; then
+	if [[ -f $_my_scriptdir/assets/receipt.json && ( $1 == --icon || $1 == --wallpaper ) ]]; then
 		write_status "Using the registered Theme Studio Plus! assets."
 		return 0
 	fi
 	case "${1}" in
 			--gtk)
 				local module="$_my_scriptdir/modules/Theme-Studio"
-				[[ -f $module/theme_archives.py ]] || module="$_my_scriptdir/../modules/Theme-Studio"
 				python3 -E -s -B "$module/theme_archives.py" --gtk
 			;;
 			--bash | --font | --icon | --kde )

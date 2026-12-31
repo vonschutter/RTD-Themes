@@ -1,3 +1,5 @@
+# Only standalone installations generate assets in the checkout.
+/assets/
 __pycache__/
 *.pyc
 .pytest_cache/

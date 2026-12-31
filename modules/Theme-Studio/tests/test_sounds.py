@@ -15,7 +15,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import presets
 import sound_themes as sounds
-from studio import Studio, StudioError
+from studio import Studio, StudioError, launcher, HERE
 from test_presets import Settings
 
 
@@ -196,6 +196,26 @@ class SoundTests(unittest.TestCase):
                 patch.object(sounds.requirements, 'require', side_effect=AssertionError):
             with self.assertRaises(StudioError):
                 sounds.players(repair=False)
+
+    def test_moved_studio_updates_only_exact_personal_entries(self):
+        root = self.home / 'opt/rtd/themes'
+        old = root.parent / 'modules/Theme-Studio'
+        entry = sounds.login_entry(self.studio)
+        shortcut = self.studio.data / 'applications/rtd-theme-studio.desktop'
+        for path in (entry, shortcut):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        with patch.object(presets, 'ROOT', root), patch.object(sounds, 'ROOT', root):
+            entry.write_text(sounds.login_text(old))
+            shortcut.write_text(launcher(old))
+            self.assertTrue(sounds.login_state(self.studio)['enabled'])
+            self.studio.migrate_launchers()
+            self.assertEqual(entry.read_text(), sounds.login_text())
+            self.assertEqual(shortcut.read_text(), launcher(HERE))
+            entry.write_text(sounds.login_text(old) + '# Custom')
+            shortcut.write_text(launcher(old) + '# Custom')
+            self.studio.migrate_launchers()
+            self.assertEqual(entry.read_text(), sounds.login_text(old) + '# Custom')
+            self.assertEqual(shortcut.read_text(), launcher(old) + '# Custom')
 
     def test_modified_login_entry_is_not_overwritten(self):
         entry = sounds.login_entry(self.studio)

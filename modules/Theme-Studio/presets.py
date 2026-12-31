@@ -15,8 +15,7 @@ import shutil
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-BASE = HERE.parents[1]
-ROOT = BASE if (BASE / 'plus-themes.sh').is_file() else BASE / 'themes'
+ROOT = HERE.parents[1]
 MEDIA = HERE / 'Media_files'
 CLASSIC_DARK = 'RTD-Classic-Dark'
 

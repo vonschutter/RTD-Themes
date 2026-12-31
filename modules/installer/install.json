@@ -1,7 +1,6 @@
 {
   "version": 1,
   "prefix": "themes",
-  "mounts": {"modules": "modules"},
   "required": [
     "plus-themes.sh",
     "LICENSE",
@@ -20,6 +19,6 @@
   ],
   "commands": ["rtd-theme-studio"],
   "installer": "modules/installer/install.py",
-  "assets": "theme-assets",
+  "assets": "themes/assets",
   "exclude": ["modules/Theme-Studio/dev/rebuild_sources.py"]
 }

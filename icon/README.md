@@ -10,7 +10,7 @@ The [shared installer](../modules/installer/install.py) used by standalone Theme
 | Vimix | Default, Amethyst, Beryl, Black, Doder, Ruby and White, each in light and dark |
 | Windows | `Windows-10-Icons`, `Windows-11-Icons` |
 
-The installer links each theme from `/usr/share/icons` to its artwork under `/opt/rtd/theme-assets/icons`. If the name is already in use, look for the variant prefixed with `RTD-`. The [separate Studio source catalog](../doc/SOURCES.md) is available for per-user builds.
+The installer links each theme from `/usr/share/icons` to its artwork under `/opt/rtd/themes/assets/icons`. If the name is already in use, look for the variant prefixed with `RTD-`. The [separate Studio source catalog](../doc/SOURCES.md) is available for per-user builds.
 
 ## Classic 95 icon source
 

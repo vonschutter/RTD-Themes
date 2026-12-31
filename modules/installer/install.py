@@ -2,6 +2,8 @@
 
 Use bash plus-themes.sh --install for a standalone installation, or add
 --root /path/to/test-root for an unprivileged test without host provisioning.
+Both modes publish modules and assets under /opt/rtd/themes. Updates migrate
+verified legacy assets and retarget their links without touching other data.
 Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
 to stage icons and verified Plus! audio and return registrations, never to publish live files. Include
 the digest of a verified older catalog so upgrades preserve local edits.
@@ -11,6 +13,7 @@ Setup's selection and runs without a second installer prompt.
 """
 from contextlib import ExitStack
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,7 +27,7 @@ SOURCE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
 import sound_themes
-from studio import launcher
+from studio import file_digest, launcher
 from wallpaper_catalog import legacy_catalog_digest, wallpaper_xml
 
 CATALOG = Path('usr/share/gnome-background-properties/rtd-themes.xml')
@@ -141,15 +144,17 @@ def check_checkout(live, previous):
     require(git('rev-parse', 'HEAD') == previous.get('revision') and
             git('branch', '--show-current') == 'main' and
             git('branch', '--format=%(refname:short)') == 'main' and not git('stash', 'list') and
-            not git('status', '--porcelain', '--untracked-files=all', '--ignored'),
+            not git('ls-files', '--', 'assets') and
+            not git('status', '--porcelain', '--untracked-files=all', '--ignored', '--', '.', ':(exclude)assets'),
             f'Local changes in {live}. Back them up and restore the clean checkout before retrying.')
 
 
 def prepare(root, new, revision, managed):
     """Build the complete asset tree privately and describe final destinations."""
     base = root / 'opt/rtd'
-    live, assets = base / 'themes', base / 'theme-assets'
-    studio = (base if managed else live) / 'modules/Theme-Studio'
+    live = base / 'themes'
+    assets = live / 'assets'
+    studio = live / 'modules/Theme-Studio'
     check = SOURCE / 'modules/Theme-Studio'
     require(os.access(check / 'rtd-theme-studio', os.X_OK) and (check / 'studio.py').is_file()
             and (check / 'Media_files/rtd-theme-studio.svg').is_file(), 'Missing Theme Studio Plus!')
@@ -186,73 +191,119 @@ def prepare(root, new, revision, managed):
     for name in names:
         destination = share / 'icons' / name
         target = assets / 'icons' / name
-        if os.path.lexists(destination) and not (destination.is_symlink() and destination.readlink() == target):
+        known = (target, base / 'theme-assets/icons' / name)
+        if os.path.lexists(destination) and not (destination.is_symlink() and destination.readlink() in known):
             destination = destination.with_name('RTD-' + name)
         links[destination] = target
-    (new / 'receipt.json').write_text(json.dumps(dict(installer='rtd-themes', revision=revision,
-        managed=managed, icons=names, sounds={'archive': sound_themes.ARCHIVE_SHA256,
-                                             'sets': len(sound_themes.FOLDERS), 'clips': clip_count},
-        wallpapers=[p.name for p in pictures]), indent=2) + '\n')
+    receipt = dict(installer='rtd-themes', revision=revision, managed=managed, icons=names,
+                   sounds={'archive': sound_themes.ARCHIVE_SHA256,
+                           'sets': len(sound_themes.FOLDERS), 'clips': clip_count},
+                   wallpapers=[p.name for p in pictures])
+    if not managed:  # Core records its own tree hash for managed installations.
+        receipt['asset_sha256'] = asset_digest(new)
+    (new / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     return files, links
+
+
+def asset_digest(assets):
+    """Cover generated standalone data omitted from Git, including symlink targets."""
+    result = hashlib.sha256()
+
+    def fail(error):
+        raise error
+
+    for folder, dirs, files in os.walk(assets, onerror=fail):
+        dirs.sort()
+        for name in sorted(dirs + files):
+            path = Path(folder) / name
+            if path == assets / 'receipt.json':
+                continue
+            if path.is_symlink():
+                value = 'link:' + os.readlink(path)
+            elif path.is_dir():
+                value = 'directory'
+            else:
+                require(path.is_file(), f'Unexpected asset: {path}')
+                value = file_digest(path)
+            result.update(json.dumps([str(path.relative_to(assets)), value]).encode())
+    return result.hexdigest()
+
+
+def read_assets(assets, managed):
+    marker = assets / 'receipt.json'
+    require(assets.is_dir() and not assets.is_symlink() and not marker.is_symlink() and marker.is_file(),
+            f'Unrecognized assets at {assets}. Back them up before retrying.')
+    old = json.loads(marker.read_text())
+    require(old.get('installer') == 'rtd-themes' and old.get('managed') is managed,
+            f'Unrelated installation at {assets}. Back it up before retrying.')
+    return old
+
+
+def verify_legacy(assets, old, new):
+    """Old receipts lack a tree hash. Only migrate exact outputs, including icon aliases."""
+    folders = ['icons']
+    if 'sounds' in old:
+        require(isinstance(old['sounds'], dict) and old['sounds'].get('archive') == sound_themes.ARCHIVE_SHA256,
+                'Unrecognized sound collection. Back up theme-assets first.')
+        folders.append('sounds')
+    require({p.name for p in assets.iterdir()} == {'receipt.json', *folders},
+            'Unrecognized theme-assets directory; back it up first.')
+    for name in folders:
+        previous = assets / name
+        require(previous.is_dir() and not previous.is_symlink() and
+                subprocess.run(['diff', '-qr', '--no-dereference', previous, new / name]).returncode == 0,
+                f'Existing {name} differ. Back up theme-assets and move it aside before retrying.')
 
 
 def stage_managed(live, assets, plan, revision):
     root = live.parent.parent
-    require(live == root / 'opt/rtd' and assets.name == 'theme-assets'
-            and assets.parent.name == 'tree' and assets.parent.parent == plan.parent
-            and plan.parent.parent == root / 'opt' and plan.parent.name.startswith('.rtd-build-'),
-            'Run the managed installer through RTD Setup.')
-    new = plan.parent / assets.name
-    files, links = prepare(root, new, revision, True)
+    tree = plan.parent / 'tree'
+    require(live == root / 'opt/rtd' and assets == tree / 'themes/assets'
+            and plan.parent.parent == root / 'opt' and plan.parent.name.startswith('.rtd-build-')
+            and assets.parent.resolve() == assets.parent and not os.path.lexists(assets),
+            'Use RTD Setup and move unrelated themes/assets aside before retrying.')
+    assets.parent.mkdir(exist_ok=True)
+    files, links = prepare(root, assets, revision, True)
     entries = {str(path.relative_to(root)): ['file', value] for path, value in files.items()}
-    if assets.exists():
-        # Older standalone installers could add assets to a managed tree.
-        # Adopt only a matching, unmodified overlay in the disposable candidate.
-        marker = assets / 'receipt.json'
-        require(not assets.is_symlink() and not marker.is_symlink() and marker.is_file(),
-                'Unrecognized theme-assets directory; back it up first.')
-        old = json.loads(marker.read_text())
-        require(old.get('installer') == 'rtd-themes' and old.get('managed') is True,
-                'Standalone or unrelated themes already installed; back up the existing installation first.')
-        # Older overlays had only icons. Never adopt unexpected or edited audio.
-        folders = ['icons']
-        if 'sounds' in old:
-            require(isinstance(old['sounds'], dict) and old['sounds'].get('archive') == sound_themes.ARCHIVE_SHA256,
-                    'Unrecognized sound collection. Back up theme-assets first.')
-            folders.append('sounds')
-        require({p.name for p in assets.iterdir()} == {'receipt.json', *folders},
-                'Unrecognized theme-assets directory; back it up first.')
-        for name in folders:
-            previous = assets / name
-            require(previous.is_dir() and not previous.is_symlink() and
-                    subprocess.run(['diff', '-qr', '--no-dereference', previous, new / name]).returncode == 0,
-                    f'Existing {name} differ. Back up theme-assets and move it aside before retrying.')
-        # Older overlays registered this file outside Core's receipt. Supply a
-        # one-time precondition, not permission to overwrite arbitrary XML.
+    entries.update({str(path.relative_to(root)): ['link', str(value)] for path, value in links.items()})
+    # Core has already verified and retired any receipted asset tree. Only
+    # pre-receipt overlays can still be present in this disposable candidate.
+    legacy = tree / 'theme-assets'
+    if os.path.lexists(legacy):
+        old = read_assets(legacy, True)
+        verify_legacy(legacy, old, assets)
         prior = legacy_catalog_digest(root / CATALOG, live / 'themes/wallpaper', old.get('wallpapers'))
         if prior:
             entries[str(CATALOG)].append(prior)
-        shutil.rmtree(assets)
-    new.rename(assets)
-    entries.update({str(path.relative_to(root)): ['link', str(value)] for path, value in links.items()})
+        for path, target in links.items():
+            if target.parent == live / 'themes/assets/icons':
+                entries[str(path.relative_to(root))].append('link:' + str(live / 'theme-assets/icons' / target.name))
+        shutil.rmtree(legacy)
     plan.write_text(json.dumps(entries))
 
 
 def install(root, revision):
     base = root / 'opt/rtd'
-    live, assets = base / 'themes', base / 'theme-assets'
-    for path in (base, live, assets):
+    live, legacy = base / 'themes', base / 'theme-assets'
+    assets = live / 'assets'
+    for path in (base, live, assets, legacy):
         require(not path.is_symlink(), f'Refusing redirected path: {path}')
     base.mkdir(exist_ok=True)
-    receipt = assets / 'receipt.json'
-    previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
-    require(not assets.exists() or previous.get('installer') == 'rtd-themes',
-            f'Unrelated files at {assets}. Move them aside and retry.')
     require(not (base / '.rtd-install.json').exists(), 'Use RTD Setup for a managed installation.')
+    require(not (assets.exists() and legacy.exists()), 'Both asset directories exist; back them up before retrying.')
+    current = legacy if legacy.exists() else assets
+    previous = read_assets(current, False) if current.exists() else {}
+    if previous:
+        require(live.exists(), f'Missing standalone checkout for {current}. Back up the assets before retrying.')
     check_checkout(live, previous)
+    if assets.exists():
+        require(previous.get('asset_sha256') == asset_digest(assets),
+                f'Local changes in {assets}. Back them up and restore the original assets before retrying.')
     stage = SOURCE.parent
-    new = stage / 'assets'
+    new = SOURCE / 'assets'
     files, links = prepare(root, new, revision, False)
+    if legacy.exists():
+        verify_legacy(legacy, previous, new)
     desktop = root / 'usr/share/applications/rtd-theme-studio.desktop'
     for path in files:
         require(not path.is_symlink() and (not path.exists() or
@@ -260,20 +311,23 @@ def install(root, revision):
                 f'Refusing to overwrite {path}. Back it up and move it aside first.')
 
     for path, target in links.items():
-        require(not os.path.lexists(path) or (path.is_symlink() and path.readlink() == target),
+        allowed = [target]
+        if legacy.exists() and target.parent == assets / 'icons':
+            allowed.append(legacy / 'icons' / target.name)
+        require(not os.path.lexists(path) or (path.is_symlink() and path.readlink() in allowed),
                 f'Local entry conflicts with RTD: {path}. Move it aside and retry.')
     for path in (*files, *links):
         require(path.parent.resolve() == path.parent, f'Redirected system directory: {path.parent}')
 
     # Prepare everything first. Keep replaced trees until registration succeeds.
     with ExitStack() as undo:
-        for src, dst in [(SOURCE, live), (new, assets)]:
+        for dst in (live, legacy):
             if dst.exists():
                 old = stage / ('previous-' + dst.name)
                 dst.rename(old)
                 undo.callback(old.rename, dst)
-            src.rename(dst)
-            undo.callback(dst.rename, src)
+        SOURCE.rename(live)
+        undo.callback(live.rename, SOURCE)
         for path, value in files.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             if path.exists():
@@ -286,6 +340,10 @@ def install(root, revision):
                 candidate.chmod(0o644)
                 candidate.replace(path)
         for path, target in links.items():
+            if path.is_symlink() and path.readlink() != target:
+                old_target = path.readlink()
+                path.unlink()
+                undo.callback(path.symlink_to, old_target)
             if not path.is_symlink():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.symlink_to(target)
