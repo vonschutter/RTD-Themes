@@ -110,7 +110,7 @@ class ArchiveTests(unittest.TestCase):
         dark = css.with_name("gtk-dark.css")
         dark.symlink_to(css.name)
         engine.apply(gtk="Example Theme")
-        self.assertEqual(self.settings.values["theme"], "'Example Theme'")
+        self.assertNotIn("theme", self.settings.values)
         self.assertIn(theme.as_uri(), css.read_text())
         self.assertEqual(dark.read_text(), css.read_text())
         untouched = css.with_name("settings.ini")
@@ -119,7 +119,8 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(css.read_text(), "before")
         self.assertEqual(dark.readlink(), Path("gtk.css"))
         self.assertEqual(untouched.read_text(), "new preferences")
-        self.assertEqual(self.settings.values["theme"], "'original'")
+        self.assertEqual(self.settings.values["gtk-theme"], "'original'")
+        self.assertNotIn("theme", self.settings.values)
 
     @unittest.skipUnless(shutil.which("glib-compile-resources"), "requires GLib resource compiler")
     def test_gresource_based_styles_work_without_gtk_registering_the_theme(self):

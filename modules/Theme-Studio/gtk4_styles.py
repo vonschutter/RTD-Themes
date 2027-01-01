@@ -5,8 +5,8 @@ Use rtd-theme-studio apply-plus jazz --tint-only or clear-plus-colors. Python 3 
 unrelated CSS on partial changes. A full Look or reset suspends user CSS and
 filters theme keys in GTK 3/4 settings; Studio snapshots originals for Undo.
 Full Looks such as apply-look slate-dark use a translucent tint, not a
-fixed GTK4 palette. OS presets add only layout-specific decoration rules.
-Use Themes or Customize to explicitly import a complete GTK4 stylesheet.
+fixed GTK4 palette. OS presets add scoped controls, Files navigation and selection styles.
+Use Widget Themes or Customize to explicitly import a complete GTK4 stylesheet.
 """
 import hashlib
 from pathlib import Path
@@ -296,18 +296,6 @@ def look_surfaces(dark):
             ('#ffffff', '#28282d', '#eff0f3', '#fafafa'))
 
 
-def os_surfaces(style, dark):
-    """Match the OS previews without replacing each family's window controls."""
-    if style == 'classic':
-        return (('#232529', '#f5f5f5', '#373b40', '#183a92') if dark else
-                ('#ffffff', '#111111', '#c0c0c0', '#000080'))
-    if style == 'win10':
-        return (('#202020', '#ffffff', '#292929', '#191919') if dark else
-                ('#ffffff', '#171717', '#f3f3f3', '#ffffff'))
-    return (('#242424', '#dedede', '#333333', '#333333') if dark else
-            ('#ffffff', '#252525', '#f2f2f2', '#fafafa'))
-
-
 def full_look_overrides(config, look, gtk4, compact, cache):
     """Plan removals and replacements together, before writing the Undo snapshot."""
     overrides = default_overrides(config)
@@ -349,22 +337,30 @@ def look_css(look):
 }}
 {scope} headerbar windowcontrols button.{action}:hover > image {{ color: #242424; }}
 """
-        return css
-
-    classic = look['id'].startswith('classic-')
-    if classic:
-        compact = (HERE / 'compact.css').read_text() + (HERE / 'compact-controls.css').read_text()
-        css += re.sub(r'\bwindow\b', scope, compact)
-        css += f"""
-{scope}.nautilus-window headerbar {{
-  background: {look['color']}; color: white;
+        return css + f"""
+{scope} headerbar windowcontrols.start > button {{
+  background: none; padding: 0; min-width: 20px; margin: 0 1px;
 }}
-{scope} headerbar windowcontrols button > image {{ border: 2px outset @theme_bg_color; }}
-{scope} headerbar windowcontrols button:active > image {{ border-style: inset; }}
+{scope} headerbar windowcontrols.start > button > image {{
+  min-width: 16px; padding: 2px; margin: 0;
+}}
+{scope}.nautilus-window .navigation-sidebar > row:selected,
+{scope}.nautilus-window .sidebar-pane row:selected {{
+  border-radius: 6px; background: alpha(#3488ef, .24);
+}}
 """
+
+    # Do not import a legacy GTK 3 port into all libadwaita widgets.
+    # The templates contain only window-rooted selectors; preserve names
+    # such as .nautilus-window when adding the live Files guard.
+    classic = look['id'].startswith('classic-')
+    sheets = ['compact.css', 'compact-controls.css', 'classic.css'] if classic else ['windows10.css']
+    rules = ''.join((HERE / sheet).read_text() for sheet in sheets)
+    if classic:
+        rules = rules.replace('#000080', look['color'])
+    css += re.sub(r'(?<![\w-])window\b', scope, rules)
     return css + f"""
-{scope}.csd, {scope} headerbar, {scope} headerbar windowcontrols button,
+{scope}.csd, {scope}.csd > decoration, {scope}.csd > contents,
+{scope} headerbar, {scope} headerbar windowcontrols button,
 {scope} headerbar windowcontrols button > image {{ border-radius: 0; }}
-{scope} headerbar windowcontrols button > image {{ background: none; }}
-{scope} headerbar windowcontrols button.close:hover > image {{ background: #c42b1c; color: white; }}
 """

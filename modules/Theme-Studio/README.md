@@ -12,7 +12,7 @@ Use the left sidebar to switch sections. The top-left button hides the sidebar f
 | Use a Windows taskbar or a Mac-style dock | [OS Look](#os-look-and-plus) |
 | Change colors and wallpaper without rearranging my desktop | [Plus!](#plus-palettes) |
 | Set or rotate backgrounds and mix in personal pictures | [Wallpapers](#wallpapers) |
-| Apply installed styles or manage GTK and icon families | [Themes or Icons](#themes-and-icons) |
+| Apply one component or manage shared families | [Widget Themes, GNOME Shell Themes and Icons](#widget-themes-gnome-shell-themes-and-icons) |
 | Change terminal colors, the prompt or fonts | [Terminal](#terminal) |
 | Set up a segmented Starship prompt | [Titus Rounded and Titus Sharp](#titus-prompts) |
 | Mix installed components or use my own wallpaper | [Customize](#customize) |
@@ -43,11 +43,11 @@ The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent o
 
 | OS Look | Applications and icons | What changes |
 | --- | --- | --- |
-| Windows 95 Classic | B00merang Windows 95 and [Chicago95](../../doc/ICONS.md) | Compact title bars, controls on the right, bottom taskbar with separate windows. RTD supplies the dark variant. |
-| Windows 10 | B00merang Windows 10 and We10X | Controls on the right and a bottom taskbar with grouped windows. |
+| Windows 95 Classic | B00merang Windows 95 and [Chicago95](../../doc/ICONS.md) | Compact navy title bars, raised controls, square Files navigation, a matching Apps menu and a bottom taskbar with separate windows. RTD supplies the dark variant. |
+| Windows 10 | B00merang Windows 10 and We10X | Flat caption buttons on the right, an outlined address bar in Files and a bottom taskbar with grouped windows. |
 | Mac | WhiteSur GTK and icons | Controls on the left, a centered bottom dock and Mojave wallpaper. |
 
-Select **Apply OS Look** on a light or dark card. Studio checks the extensions for your selection every time you apply it. [Compare all six applied desktops](../../doc/GALLERY.md#os-look).
+The OS cards show real GNOME desktops, not the wallpaper alone. Select **Apply OS Look** on a light or dark card. Studio checks the extensions for your selection every time you apply it. [Compare all six applied desktops](../../doc/GALLERY.md#os-look).
 
 | Selection | Required GNOME extensions |
 | --- | --- |
@@ -56,6 +56,10 @@ Select **Apply OS Look** on a light or dark card. Studio checks the extensions f
 | A custom GNOME Shell theme without a layout change | User Themes only |
 
 Studio reuses compatible extensions, repairs missing or damaged user settings schemas when possible, and requests approval to install missing extensions. It enables the required extensions and verifies activation. Switching layouts turns off the competing dock or panel, not unrelated extensions. Standard **Plus!**, wallpaper-only and terminal changes do not require a Shell extension.
+
+Windows looks use a Studio-generated Shell stylesheet alongside the original GTK and icon themes. The Apps button opens GNOME’s categorized menu. Files keeps its GNOME commands and layout; the Classic look styles the toolbar, sidebar, address field and window controls rather than replacing the file manager.
+
+![Classic Light with the Apps menu and taskbar on Debian GNOME](Media_files/classic-menu.png)
 
 ### Plus! palettes
 
@@ -91,7 +95,7 @@ Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and W
 
 Applying a full Look, OS Look or saved look backs up active GTK 3 and GTK 4 user styles and removes previous overrides before applying the selection. This includes both `gtk.css` and `gtk-dark.css`, along with appearance keys in `settings.ini`. Other preferences, linked source files and bookmarks are left alone. **Library → Undo** restores the previous settings and files in one step.
 
-Community Looks use a translucent tint, not a global GTK 4 theme import. OS Looks add only the decoration rules they need. The selected theme family still supplies legacy application styling and the Shell theme when available. Plus! and individual controls remain selective.
+Community Looks use a translucent tint, not a global GTK 4 theme import. OS Looks add scoped GTK 4 rules for window controls and Files. GTK 3 applications use the selected theme family. Switching to another full look replaces the previous styling and restores any layout preferences no longer needed. Plus! and individual controls remain selective.
 
 **Upgrading from an older version?** Reapply the Look once. Finish transfers and restart Files and any other applications that loaded the old stylesheet at startup. Future GNOME light/dark switches should take effect in running applications that follow the system setting.
 
@@ -122,15 +126,23 @@ rtd-theme-studio slideshow --category 'Ships of the Line' --minutes 30 --fade 5
 rtd-theme-studio slideshow --appearance dark --shuffle ~/Pictures/*.jpg
 ```
 
-## Themes and Icons
+## Widget Themes, GNOME Shell Themes and Icons
 
-Both pages open on installed variants. Choose **Apply** on a card. Themes identify whether they affect applications, GNOME Shell or both. The GNOME window is an illustration, using installed GTK palette declarations when available. Icon cards sample actual artwork where available. To mix components individually, open **Customize**.
+Choose **Apply** on an installed card. A family can supply several components with the same name. Applying one never automatically selects the others.
 
-| [Themes](Media_files/themes.png) | [Icons](Media_files/icons.png) |
+| Page | What changes |
 | --- | --- |
-| [![Installed window styles](Media_files/themes.png)](Media_files/themes.png) | [![Installed icon themes](Media_files/icons.png)](Media_files/icons.png) |
+| [Widget Themes](Media_files/themes.png) | GTK 3 application styling and GTK 4 CSS where supplied. A GTK 3-only theme clears the previous Studio GTK 4 override. Your GNOME light/dark preference, accent, icons, Shell and layout stay as they are. |
+| [GNOME Shell Themes](Media_files/shell-themes.png) | The panel, menus and Quick Settings. Select **GNOME default** to clear a custom Shell theme. The taskbar or dock stays in place. Studio releases its own fixed taskbar colors so the new theme can paint the panel. |
+| [Icons](Media_files/icons.png) | The desktop icon theme, without changing application or Shell styling. |
 
-1. Select **Add or Remove Themes** or **Add or Remove Icons**, then search for a family. The repository link opens upstream documentation.
+| Widget Themes | GNOME Shell Themes |
+| --- | --- |
+| [![Installed GTK styles](Media_files/themes.png)](Media_files/themes.png) | [![Panel and Quick Settings previews](Media_files/shell-themes.png)](Media_files/shell-themes.png) |
+
+Widget and Shell previews illustrate the installed stylesheet’s colors when available. They do not execute theme code. Extensions, transparency and system accents can affect the result. Icon cards sample actual artwork where available. To mix several components in one step, use **Customize**.
+
+1. Select **Add or Remove** on the relevant page, then search for a family. Widget and Shell pages manage the same family installations. Removing a family removes both kinds of variant, not just the one shown on the current page. Active families are protected.
 2. Cards show sample files from the bundled sources. **Standard build** runs the original installer without extra options; prebuilt families include all shipped variants. If multiple builds are supported, choose a profile. Options vary by family and can include compact, all colors, solid and high definition.
 3. Select **Install family**. This adds variants to your account **without applying them**.
 4. Choose **Back to Installed** to apply a variant. **Remove Family…** is available for Studio-managed families only and asks for confirmation.
@@ -330,7 +342,7 @@ GNOME uses its own style while locked. If the desktop panel stays black after un
 - **`shadowed_stylesheets`** lists other files with the same theme name. User Themes searches `~/.themes` before the user and system data directories. Two installed copies of the extension do not mean both run: check **`loaded_extension`**, **`active`** and **`extension_error`**.
 - **`recent_theme_loads`**, when available, shows recent loading messages from GNOME Shell. The expected file is a lookup result, not a measurement of the displayed panel.
 
-If Studio reports a conflict, select the desired **GNOME Shell** theme in **Customize** and click **Apply selected elements**, or run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant. Choose **Disable and apply** to turn off just the listed extensions before applying the theme. They stay installed. **Last Appearance Change → Undo** restores their previous state. Cancel to leave the choice with those extensions instead.
+If Studio reports a conflict, select the desired theme in **GNOME Shell Themes** and click **Apply** or **Reapply**, or run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant. Choose **Disable and apply** to turn off just the listed extensions before applying the theme. They stay installed. **Last Appearance Change → Undo** restores their previous state. Cancel to leave the choice with those extensions instead.
 
 If the selection and file are correct, there are no conflicts and the panel still reverts, choose **Library → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
 

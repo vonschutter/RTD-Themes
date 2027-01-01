@@ -1,0 +1,137 @@
+/* Classic client-side decorations. Each selector is scoped to a window so
+ * Files can replace this provider live. Neutral faces follow the GTK mode. */
+window.background:not(.maximized):not(.fullscreen):not(.tiled):not(.popup) {
+  border: 2px outset mix(@theme_bg_color, #808080, .44);
+  box-shadow: 1px 1px 0 #111, 2px 2px 0 alpha(black, .32);
+}
+window.background headerbar,
+window.background headerbar > windowhandle,
+window.background headerbar > windowhandle > box {
+  background: #000080;
+  color: #fff;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+window.background:backdrop headerbar,
+window.background:backdrop headerbar > windowhandle,
+window.background:backdrop headerbar > windowhandle > box {
+  background: #666;
+}
+/* Files splits its header into two independently measured toolbars. */
+window.nautilus-window headerbar:not(.titlebar), window.nautilus-window headerbar {
+  min-height: 36px;
+  padding: 0 3px;
+}
+window.nautilus-window .sidebar-pane headerbar {
+  padding: 2px 3px;
+}
+window.nautilus-window .sidebar-pane headerbar button {
+  margin: 6px 1px;
+}
+window.background headerbar .title {
+  color: white;
+  font-weight: bold;
+}
+window.background headerbar button,
+window.background headerbar:not(.titlebar) button,
+window.background headerbar windowcontrols button,
+window.background headerbar windowcontrols button > image {
+  background: mix(@theme_bg_color, #808080, .44);
+  color: @theme_fg_color;
+  border: 2px outset mix(@theme_bg_color, #808080, .44);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0 1px;
+  padding: 1px 3px;
+  min-height: 16px;
+  min-width: 16px;
+}
+window.background headerbar button:hover {
+  background: mix(@theme_bg_color, #808080, .3);
+}
+window.background headerbar button:disabled,
+window.nautilus-window headerbar:not(.titlebar) button:disabled {
+  background: mix(@theme_bg_color, #808080, .44);
+  opacity: 1;
+  color: mix(@theme_fg_color, @theme_bg_color, .55);
+}
+window.background headerbar button:active,
+window.background headerbar button:checked,
+window.background headerbar windowcontrols button:active > image {
+  border-style: inset;
+}
+window.background headerbar windowcontrols button,
+window.background headerbar:not(.titlebar) windowcontrols button {
+  background: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+window.background headerbar windowcontrols button > image {
+  padding: 1px;
+  margin: 0 1px;
+  -gtk-icon-size: 14px;
+}
+window.nautilus-window .sidebar-pane,
+window.nautilus-window .sidebar-pane toolbarview > scrolledwindow,
+window.nautilus-window .sidebar-pane toolbarview > placessidebar > scrolledwindow,
+window.nautilus-window .navigation-sidebar,
+window.nautilus-window placessidebar,
+window.nautilus-window .sidebar,
+window.nautilus-window .sidebar list {
+  background: mix(@theme_bg_color, #808080, .44);
+  color: @theme_fg_color;
+  border-radius: 0;
+  box-shadow: none;
+}
+window.nautilus-window .sidebar-pane row,
+window.nautilus-window placessidebar row,
+window.nautilus-window .navigation-sidebar > row {
+  border-radius: 0;
+  min-height: 22px;
+  margin: 1px 3px;
+  padding: 2px 4px;
+}
+window.nautilus-window .sidebar-pane row:selected,
+window.nautilus-window placessidebar row:selected,
+window.nautilus-window .navigation-sidebar > row:selected,
+window.nautilus-window .view > child:selected,
+window.nautilus-window .view > row:selected {
+  background: #000080;
+  color: white;
+  border-radius: 0;
+  outline: 1px dotted white;
+  outline-offset: -2px;
+}
+window.nautilus-window .sidebar-pane row:selected label,
+window.nautilus-window .sidebar-pane row:selected image,
+window.nautilus-window .view > child:selected label {
+  color: white;
+}
+window.nautilus-window .nautilus-list-view,
+window.nautilus-window .nautilus-grid-view,
+window.nautilus-window .view:not(.sidebar):not(.navigation-sidebar) {
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 alpha(black, .6), inset 2px 2px 0 alpha(black, .3);
+}
+window.nautilus-window #NautilusPathBar, window.nautilus-window .path-bar,
+window.nautilus-window headerbar entry {
+  border: 2px inset mix(@theme_bg_color, #808080, .44);
+  border-radius: 0;
+  background: @theme_base_color;
+  color: @theme_text_color;
+  min-height: 18px;
+  padding: 0;
+}
+window.nautilus-window #NautilusPathBar button:not(:hover):not(:checked),
+window.nautilus-window headerbar .path-bar button:not(:hover):not(:checked) {
+  background: none;
+  border: none;
+  color: @theme_text_color;
+}
+window.nautilus-window .view > child,
+window.nautilus-window .view > row,
+window.nautilus-window .view > child .thumbnail {
+  border-radius: 0;
+}

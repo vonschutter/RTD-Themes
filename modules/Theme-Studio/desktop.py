@@ -5,12 +5,41 @@ Use rtd-theme-studio live-files on|off|status to manage the optional per-user
 Files extension. Requires PyGObject and Nautilus 43+. Only installing the
 loader needs admin consent. --noninteractive uses the normal unattended policy.
 Compare the stored and current GVariant values, including rounded dock opacity.
+A Shell-only switch releases RTD panel colors but keeps the current layout.
 """
 from gnome_extensions import APPS_MENU, DOCK, PANEL, SHELL, UBUNTU_DOCK, USER_THEMES
 
 DASH = {PANEL, DOCK, UBUNTU_DOCK, APPS_MENU}
 DASH_SCHEMAS = {'org.gnome.shell.extensions.dash-to-dock', 'org.gnome.shell.extensions.dash-to-panel'}
 LISTS = ('disabled-extensions', 'enabled-extensions')
+
+
+def restyle_panel(studio, previous, shell_name):
+    """Release RTD's fixed panel paint without moving it or overriding manual edits.
+
+    Dash to Panel draws the background and ungrouped labels with inline styles.
+    Only update values still owned by the last OS Look, recording the new
+    applied values so both Undo and the next full layout can restore them.
+    """
+    from gnome_extensions import SCHEMAS, shell_colors, shell_stylesheets
+    from gtk4_styles import palette_ink
+    schema = SCHEMAS[PANEL][0]
+    preferences = previous.get('preferences', [])
+    if not any(row[0] == schema for row in preferences):
+        return [], previous
+    paths = shell_stylesheets(studio.home, studio.data, shell_name)
+    sample = shell_colors(shell_name, paths[0] if paths else '')
+    ink = repr(palette_ink(sample['bar']))
+    values = {'trans-use-custom-bg': 'false', 'trans-use-custom-opacity': 'false',
+              'group-apps-label-font-color': ink, 'group-apps-label-font-color-minimized': ink}
+    changes, updated = [], []
+    for group, key, before, applied in preferences:
+        if (group == schema and key in values and applied != values[key]
+                and studio.settings.has(group, key) and studio.settings.get(group, key) == applied):
+            applied = values[key]
+            changes.append((group, key, applied))
+        updated.append([group, key, before, applied])
+    return changes, dict(previous, preferences=updated)
 
 
 def transition(settings, changes, previous, layout):

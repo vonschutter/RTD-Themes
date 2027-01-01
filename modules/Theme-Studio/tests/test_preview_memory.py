@@ -60,6 +60,27 @@ class PreviewMemoryTests(unittest.TestCase):
                     texture = thumbnail_texture(path)
                     self.assertEqual((texture.get_width(), texture.get_height()), (560, 315))
 
+    def test_os_cards_and_installed_shell_samples(self):
+        import presets
+        from gallery_gtk import shell_sample
+        from studio_gtk import svg_pixbuf, thumbnail_texture
+        for item in presets.os_looks():
+            path = presets.MEDIA / 'os-previews' / (item['id'] + '.png')
+            self.assertLessEqual(thumbnail_texture(path).get_width(), 560)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'gnome-shell/gnome-shell.css'
+            path.parent.mkdir()
+            path.write_text('#panel { background-color: #121212; margin: 3px; border-radius: 9999px; }'
+                            '.popup-menu .popup-menu-content { background-color: rgb(255,255,255); }'
+                            '.quick-toggle:checked { background-color: #1555ee !important; }')
+            sample = shell_sample('Example', temp)
+            self.assertIn('fill="#121212"', sample)
+            self.assertIn('fill="#ffffff"', sample)
+            self.assertIn('fill="#1555ee"', sample)
+            self.assertIn('rx="18"', sample)
+            self.assertIn('Wi-Fi', sample)
+            self.assertEqual(svg_pixbuf(sample, 560, 315).get_width(), 560)
+
     def test_open_gallery_stays_below_memory_budget(self):
         if not Gtk.init_check():
             self.skipTest('No graphical display')
@@ -77,7 +98,10 @@ with tempfile.TemporaryDirectory() as home:
         window = app.get_active_window()
         states = [window.plus_checks['sounds'].get_active(), window.os_sound.get_active(),
                   len(window.sound_rows['os']) == 6, len(window.sound_rows['plus']) == 19]
-        states.append(len(window.nav_rows) == 10)
+        states.append(len(window.nav_rows) == 11)
+        states.append(all(window.nav_rows[k].get_header().get_mapped() for k in ('wallpapers','elements')))
+        states.append(window.stack.get_page(window.stack.get_child_by_name('theme')).get_title() == 'Widget Themes')
+        states.append(window.stack.get_page(window.stack.get_child_by_name('shell')).get_title() == 'GNOME Shell Themes')
         window.navigation.emit('row-activated', window.nav_rows['manage'])
         states.append(window.stack.get_visible_child_name() == 'manage')
         states.append(window.page_title.get_label() == 'Library')
@@ -89,7 +113,7 @@ with tempfile.TemporaryDirectory() as home:
             window.navigation.emit('row-activated', window.nav_rows['looks'])
             states.append(not window.split.get_show_sidebar())
             window.split.set_collapsed(False)
-        for name in ('theme', 'icons'):
+        for name in ('theme', 'shell', 'icons'):
             window.stack.set_visible_child_name(name)
             browser = window.browsers[name]
             states.append(browser.installed.get_visible() and not browser.catalog.get_visible())
@@ -97,7 +121,7 @@ with tempfile.TemporaryDirectory() as home:
             states.append(not browser.installed.get_visible() and browser.catalog.get_visible())
             browser.toggle.set_active(False)
         window.browsers['icons'].toggle.set_active(True)
-        status, button, profiles, _, selector = window.family_cards['win11']
+        status, button, profiles, _, selector = window.family_cards['icons', 'win11']
         for query in ('win', 'win11', 'Windows 11', 'Win 11'):
             window.search.set_text(query)
             window.filter_items()
@@ -117,6 +141,18 @@ with tempfile.TemporaryDirectory() as home:
                 for button, folder, swatches, _ in window.plus_cards))
         from pathlib import Path
         from unittest.mock import patch
+        for name, component in (('theme', 'gtk'), ('shell', 'shell')):
+            window.stack.set_visible_child_name(name)
+            browser = window.browsers[name]
+            browser.inventory = {'gtk': {'Shared-Dark': '', 'Widget only': ''},
+                                 'shell': {'Shared-Dark': '', 'Shell only': ''}}
+            window.search.set_text('Shared')
+            browser.render()
+            states.append(browser.installed.get_child_at_index(1) is None)
+            button = browser.installed.get_child_at_index(0).get_child().get_last_child()
+            with patch.object(window, 'perform', side_effect=lambda fn: fn()), patch.object(browser.studio, 'apply') as apply:
+                button.emit('clicked')
+                states.append(apply.call_args.kwargs == {component: 'Shared-Dark'})
         gallery = window.wallpapers
         from theme_archives import media_directory
         files = sorted(media_directory('wallpaper/Plus98.zip').glob('*.jpg'))

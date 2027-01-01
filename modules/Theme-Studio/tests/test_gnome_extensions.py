@@ -1,4 +1,8 @@
-"""Exercise missing, stale and packaged Shell dependencies without a live Shell."""
+"""Exercise Shell discovery, activation and repair without a live Shell.
+
+Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_gnome_extensions.py.
+Python 3 and PyGObject use temporary data, mocked downloads and no elevation.
+"""
 import io
 import json
 import os
@@ -62,6 +66,21 @@ class ExtensionTests(unittest.TestCase):
         css.parent.mkdir(parents=True)
         css.touch()
         return studio, css
+
+    def test_shell_picker_matches_user_themes_precedence_and_mode_css(self):
+        home = self.data / 'home'
+        for root in (home / '.themes', self.data / 'themes', self.system / 'themes'):
+            css = root / 'Shared/gnome-shell/gnome-shell.css'
+            css.parent.mkdir(parents=True)
+            css.touch()
+        mode = self.system / 'gnome-shell/theme/Mode.css'
+        mode.parent.mkdir(parents=True)
+        mode.touch()
+        with patch.dict(os.environ, XDG_DATA_DIRS=str(self.system)):
+            found = ext.shell_inventory(home, self.data)
+            self.assertEqual(found['Shared'], str(home / '.themes/Shared'))
+            self.assertEqual(found['Mode'], str(mode))
+            self.assertEqual(ext.shell_stylesheets(home, self.data, 'Mode'), [mode])
 
     def test_shell_status_distinguishes_theme_and_extension_copies(self):
         studio, css = self.recovery_studio()

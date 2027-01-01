@@ -10,8 +10,8 @@ only the appearance components you want to apply in one undoable change.
 Library offers optional live Files styling through nautilus-python. A single
 restart loads the extension. Restart Files only after confirming
 that transfers are complete; this closes all Files windows and opens Home.
-Use Wallpapers to browse or rotate pictures; choose installed Themes or Icons
-first, then Add or Remove to manage families. Library groups saved looks and recovery.
+Use Wallpapers to browse or rotate pictures; choose Widget Themes, GNOME Shell
+Themes or Icons independently, then Add or Remove to manage families. Library groups saved looks and recovery.
 Full Plus! and OS cards pair event sounds with GNOME login audio by default.
 Use Sounds to preview, search, replace or reset clips without changing visuals.
 Failed actions open a dialog; cancellation does not.
@@ -26,7 +26,7 @@ import presets
 import sound_themes
 
 from studio import ACCENTS, INTERFACE, StudioError, catalog, looks, read_json
-from gtk4_styles import os_surfaces, tint_sample
+from gtk4_styles import tint_sample
 
 
 def plus_preview(item, dark):
@@ -89,38 +89,11 @@ def thumbnail_texture(path, desktop=None):
         # Composite a small schematic at preview resolution only. The actual
         # wallpaper is never stamped with the window or the taskbar.
         from gallery_gtk import window_art
-        overlay = (desktop_preview(desktop) if 'layout' in desktop else
-                   window_art(desktop['mode'] == 'dark', desktop['color'], desktop=True))
+        overlay = window_art(desktop['mode'] == 'dark', desktop['color'], desktop=True)
         layer = svg_pixbuf(overlay, pixbuf.get_width(), pixbuf.get_height())
         layer.composite(pixbuf, 0, 0, pixbuf.get_width(), pixbuf.get_height(),
                         0, 0, 1, 1, GdkPixbuf.InterpType.BILINEAR, 255)
     return Gdk.Texture.new_for_pixbuf(pixbuf)
-
-
-def desktop_preview(item):
-    """Schematic OS preview using the chosen accent and control placement."""
-    mac = item['layout'] == 'dock'
-    classic = item['id'].startswith('classic-')
-    dark = item['mode'] == 'dark'
-    paper, ink, side, strip = os_surfaces(item['id'].split('-')[0], dark)
-    bar = side if classic else strip
-    buttons = ''.join(f'<circle cx="{162+i*17}" cy="78" r="6" fill="{c}"/>'
-                      for i, c in enumerate(('#ff605c', '#ffbd44', '#00ca4e')))
-    if not mac:
-        buttons = f'<path d="M354 82h11m10-10h11v11h-11zM398 72l11 11m0-11-11 11" fill="none" stroke="{"white" if classic else ink}" stroke-width="2"/>'
-    tray = ('<rect width="560" height="15" opacity=".8"/><rect x="163" y="257" width="234" height="48" rx="14" opacity=".83"/>'
-            if mac else '<rect y="273" width="560" height="42"/>')
-    icons = ''.join(f'<rect x="{(176 if mac else 18)+i*36}" y="{267 if mac else 282}" rx="{7 if mac else 2}" width="27" height="27" fill="{color}"/>'
-                    for i, color in enumerate(('#328bec', '#f3b92b', '#e65f59', '#63bf83', '#459ccc', '#9666de')))
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="560" height="315" viewBox="0 0 560 315">
-<rect x="131" y="69" width="300" height="167" rx="8" fill="#000" opacity=".18"/>
-<rect x="132" y="56" width="296" height="170" rx="{12 if mac else 0}" fill="{paper}" stroke="{bar}" stroke-width="5"/>
-<rect x="134" y="58" width="292" height="39" rx="{10 if mac else 0}" fill="{strip}"/>{buttons}
-<path d="M138 98h90v122h-90z" fill="{side}"/>
-<rect x="144" y="112" width="78" height="19" rx="3" fill="{item['color']}"/>
-<path d="M153 148h57m-57 18h43m-43 18h55m44-59h131m-131 18h92m-92 18h110" stroke="{ink}" opacity=".37" stroke-width="5"/>
-<rect x="342" y="185" width="68" height="25" rx="{7 if mac else 0}" fill="{item['color']}"/>
-<g fill="{bar}">{tray}</g>{icons}</svg>'''
 
 
 def create_application(studio):
@@ -149,7 +122,14 @@ def create_application(studio):
             self.set_icon_name('rtd-theme-studio')
             self.busy = False
             provider = Gtk.CssProvider()
-            provider.load_from_data(b'.studio-card { padding: 14px; } .plus-preview { padding: 0; } .studio-nav row { padding: 10px 12px; }')
+            provider.load_from_data(b'''
+                .studio-card { padding: 14px; }
+                .plus-preview { padding: 0; }
+                .studio-nav row { padding: 10px 12px; }
+                .studio-nav separator.section-divider {
+                    min-height: 1px; background: alpha(@window_fg_color, .24); opacity: 1;
+                }
+            ''')
             Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             self.connect('close-request', lambda *_: self.busy)
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -164,7 +144,7 @@ def create_application(studio):
             self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
                                    margin_start=24, margin_end=24, margin_top=12, margin_bottom=16)
             body.append(self.content)
-            from gallery_gtk import Wallpapers, Installed, theme_sample
+            from gallery_gtk import Wallpapers, Installed
             self.search = Gtk.SearchEntry(placeholder_text='Search looks, themes, icons and wallpapers…')
             self.search.connect('search-changed', self.filter_items)
             # Each page keeps its own content; navigation never rebuilds the window.
@@ -173,7 +153,7 @@ def create_application(studio):
             searches.add_named(self.search, 'looks')
             searches.add_named(self.event_search, 'events')
             heading = Gtk.Box(spacing=16)
-            self.page_title = Gtk.Label(xalign=0, hexpand=True, css_classes=['title-1'])
+            self.page_title = Gtk.Label(xalign=0, hexpand=True, ellipsize=3, css_classes=['title-1'])
             heading.append(self.page_title)
             searches.set_size_request(250, -1)
             heading.append(searches)
@@ -234,14 +214,15 @@ def create_application(studio):
             self.browsers = {}
             self.family_cards = {}
             self.bundled_families = set()
-            self.family_flows = {}
-            for kind, title in [('theme', 'Themes'), ('icons', 'Icons')]:
+            for kind, title in [('theme', 'Widget Themes'), ('shell', 'GNOME Shell Themes'), ('icons', 'Icons')]:
                 browser = Installed(self, studio, kind, title, Thumbnail)
                 self.browsers[kind] = browser
                 flow = browser.catalog
-                self.family_flows[kind] = flow
+                # All bundled GTK families also provide Shell styles. Manage the same
+                # receipt from either page; applying a variant is independent.
+                family_kind = 'theme' if kind == 'shell' else kind
                 for entry in catalog():
-                    if entry['kind'] != kind:
+                    if entry['kind'] != family_kind:
                         continue
                     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
                                   margin_start=12, margin_end=12, margin_top=12, margin_bottom=12)
@@ -251,17 +232,18 @@ def create_application(studio):
                     name = Gtk.Label(label=entry['name'], xalign=0)
                     name.add_css_class('title-3')
                     box.append(name)
-                    if kind == 'theme':
-                        sample = svg_pixbuf(theme_sample(entry['name']), 560, 315)
+                    if kind != 'icons':
+                        sample = svg_pixbuf(browser.sample(entry['name']), 560, 315)
                         box.append(Thumbnail(paintable=Gdk.Texture.new_for_pixbuf(sample),
                                              tooltip_text='Illustration · colors vary by profile'))
-                    preview = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
-                    preview.set_tooltip_text('Sample assets from the bundled source · colors vary by profile')
-                    for path in sorted((presets.MEDIA / 'families').glob(entry['id'] + '_*')):
-                        image = Gtk.Image.new_from_file(str(path))
-                        image.set_pixel_size(52 if kind == 'icons' else 72)
-                        preview.append(image)
-                    box.append(preview)
+                    if kind != 'shell':
+                        preview = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+                        preview.set_tooltip_text('Sample assets from the bundled source · colors vary by profile')
+                        for path in sorted((presets.MEDIA / 'families').glob(entry['id'] + '_*')):
+                            image = Gtk.Image.new_from_file(str(path))
+                            image.set_pixel_size(52 if kind == 'icons' else 72)
+                            preview.append(image)
+                        box.append(preview)
                     link = Gtk.LinkButton(uri='https://github.com/' + entry['repository'], label=entry['repository'])
                     link.set_halign(Gtk.Align.START)
                     box.append(link)
@@ -303,7 +285,7 @@ def create_application(studio):
                     remove.connect('clicked', lambda _, key=entry['id']: self.remove_family(key))
                     browser.remove[entry['id']] = remove
                     box.append(remove)
-                    self.family_cards[entry['id']] = (status, install, keys, labels, selector)
+                    self.family_cards[kind, entry['id']] = (status, install, keys, labels, selector)
                     flow.append(box)
                     terms = [entry['id'], entry['name'], entry['repository'], *entry.get('aliases', [])]
                     self.cards.append((box.get_parent(), ' '.join(terms).lower()))
@@ -338,7 +320,8 @@ def create_application(studio):
         def build_sidebar(self, root, body):
             icons = {'looks': 'applications-graphics-symbolic', 'os': 'computer-symbolic',
                      'plus': 'starred-symbolic', 'wallpapers': 'preferences-desktop-wallpaper-symbolic',
-                     'theme': 'color-select-symbolic', 'icons': 'view-grid-symbolic',
+                     'theme': 'color-select-symbolic', 'shell': 'preferences-desktop-display-symbolic',
+                     'icons': 'view-grid-symbolic',
                      'terminal': 'utilities-terminal-symbolic', 'sounds': 'audio-volume-high-symbolic',
                      'elements': 'preferences-system-symbolic', 'manage': 'folder-saved-search-symbolic'}
             self.navigation = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE,
@@ -353,12 +336,22 @@ def create_application(studio):
                 row.set_child(line)
                 self.nav_rows[name] = row
                 self.navigation.append(row)
-                if name in ('wallpapers', 'elements'):
-                    row.set_header(Gtk.Separator(margin_top=10, margin_bottom=10))
-            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_width=195)
+
+            # ListBox parents and maps row headers only through its header callback.
+            def divide(row, before):
+                if before and row in (self.nav_rows['wallpapers'], self.nav_rows['elements']):
+                    if not row.get_header():
+                        row.set_header(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL,
+                                                     margin_top=8, margin_bottom=8, margin_start=12, margin_end=12,
+                                                     css_classes=['section-divider']))
+                else:
+                    row.set_header(None)
+
+            self.navigation.set_header_func(divide)
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_width=214)
             scroll.set_child(self.navigation)
             if hasattr(Adw, 'OverlaySplitView'):
-                self.split = Adw.OverlaySplitView(sidebar=scroll, content=body, min_sidebar_width=200,
+                self.split = Adw.OverlaySplitView(sidebar=scroll, content=body, min_sidebar_width=220,
                                                   max_sidebar_width=246, sidebar_width_fraction=.2)
                 root.append(self.split)
                 self.set_size_request(620, 560)
@@ -467,8 +460,9 @@ def create_application(studio):
                 card.add_css_class('studio-card')
                 desktop = item if group == 'os' else None
                 try:
-                    path = item['wallpaper'] if desktop else plus_preview(item, Adw.StyleManager.get_default().get_dark())
-                    preview = Thumbnail(paintable=thumbnail_texture(path, desktop))
+                    path = (presets.MEDIA / 'os-previews' / (item['id'] + '.png') if desktop else
+                            plus_preview(item, Adw.StyleManager.get_default().get_dark()))
+                    preview = Thumbnail(paintable=thumbnail_texture(path if path.is_file() else item['wallpaper']))
                     preview.set_can_shrink(True)
                 except GLib.Error:
                     # An incomplete media installation must not block recovery
@@ -488,7 +482,7 @@ def create_application(studio):
                 details = Gtk.Label(xalign=0, wrap=True, max_width_chars=28)
                 if desktop:
                     caption = item['icons'] + (' · Panel + Apps Menu' if item['layout'] == 'panel' else ' · Dash to Dock')
-                    preview.set_tooltip_text('Layout illustration · ' + item['gtk'] + ' · User Themes')
+                    preview.set_tooltip_text('GNOME desktop example · ' + item['gtk'] + ' · Files and Shell')
                     details.set_markup(f'<span foreground="{item["color"]}">●</span>  {caption}')
                     card.append(details)
                 else:
@@ -1042,7 +1036,7 @@ def create_application(studio):
 
         def remove_family(self, family):
             def remove():
-                if self.confirm_requirement('This removes the installed variants and local edits in their folders. '
+                if self.confirm_requirement('This removes the entire family, including any widget and Shell variants and local edits. '
                                             'Active themes are protected.', title=f'Remove {family}?', action='Remove'):
                     return studio.uninstall(family)
                 return 'Removal cancelled.'
@@ -1130,7 +1124,7 @@ def create_application(studio):
                 self.remove_button.set_sensitive(bool(registry))
                 self.undo_button.set_sensitive((studio.state / 'last.json').is_file())
                 self.recover_button.set_sensitive((studio.state / 'pending.json').is_file())
-                for family, (status, button, keys, labels, selector) in self.family_cards.items():
+                for (_, family), (status, button, keys, labels, selector) in self.family_cards.items():
                     if family == 'win11' and family in self.bundled_families:
                         installed = presets.installed_win11(inventory['icons'])
                         detail = (f'Available in Customize · {installed[0]}' if installed else

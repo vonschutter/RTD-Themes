@@ -1,8 +1,8 @@
 """Native Theme Studio galleries for installed styles, looks and rotating wallpapers.
 
 Run rtd-theme-studio as the desktop user. Choose Wallpapers → Browse for a single
-image, or select a collection and rotate it. Installed styles apply immediately
-on request; the separate family catalog manages downloads. Requires GTK4,
+image, or select a collection and rotate it. Widget Themes, GNOME Shell Themes and
+Icons each apply one component. Shell thumbnails sample panel and menu CSS; the separate family catalog manages downloads. Requires GTK4,
 Libadwaita and PyGObject. Studio's worker handles repairs, consent and Undo.
 No background process, elevation or unattended work is started by these controls.
 """
@@ -34,7 +34,8 @@ def window_art(dark, color, *, desktop=False, classic=False, palette=None):
     head_ink = palette.get('headerbar_fg_color', ink)
     radius = 2 if classic else 16
     if classic:
-        head, bg, side = color, '#d4d0c8', '#eeeeee'
+        head = color
+        bg, side, ink = ('#232529', '#373b40', '#ffffff') if dark else ('#ffffff', '#c0c0c0', '#111111')
     folders = ''
     samples = [('Desktop', 'user-desktop'), ('Documents', 'folder-documents'), ('Downloads', 'folder-download'),
                ('Music', 'folder-music'), ('Pictures', 'folder-pictures'), ('Videos', 'folder-video')]
@@ -93,17 +94,22 @@ def dark_variant(name):
                                          ('dark', 'black', 'nord', 'dracula', 'mocha', 'midnight'))
 
 
+def sample_accent(lower):
+    colors = {'red': '#e05252', 'green': '#40996c', 'pink': '#d95992', 'purple': '#9060c8',
+              'orange': '#eb792f', 'teal': '#249c99', 'yellow': '#d3a325', 'grey': '#77838e',
+              'orchis': '#7264de', 'dracula': '#ab80f0', 'classic': '#000080', '95': '#000080',
+              'arc': '#5294e2', 'fluent': '#0078d4', 'whitesur': '#1676ea', 'matcha': '#2eb398',
+              'yaru': '#e95420', 'catppuccin': '#a477ed', 'gruvbox': '#bb8435',
+              'everforest': '#76966a', 'mint': '#70aa69', 'graphite': '#687584', 'nord': '#76a5b8'}
+    return next((value for word, value in colors.items() if word in lower), '#3584e4')
+
+
 @lru_cache(maxsize=128)
 def theme_sample(name, directory=''):
     """Use installed GTK palette declarations when available; fall back to variant names."""
     lower = name.casefold()
     dark = dark_variant(name)
-    colors = {'red': '#e05252', 'green': '#40996c', 'pink': '#d95992', 'purple': '#9060c8',
-              'orange': '#eb792f', 'teal': '#249c99', 'yellow': '#d3a325', 'grey': '#77838e',
-              'orchis': '#7264de', 'dracula': '#ab80f0', 'classic': '#000080', '95': '#000080',
-              'arc': '#5294e2', 'yaru': '#e95420', 'catppuccin': '#a477ed', 'gruvbox': '#bb8435',
-              'everforest': '#76966a', 'mint': '#70aa69', 'graphite': '#687584', 'nord': '#76a5b8'}
-    color = next((value for word, value in colors.items() if word in lower), '#3584e4')
+    color = sample_accent(lower)
     palette = {}
     if 'darker' in lower:
         palette.update(headerbar_bg_color='#383c4a', headerbar_fg_color='#ffffff')
@@ -130,6 +136,53 @@ def theme_sample(name, directory=''):
         palette.update(re.findall(r'@define-color\s+([\w-]+)\s+(#[0-9a-fA-F]{6})\s*;', text))
     color = palette.get('accent_bg_color', palette.get('theme_selected_bg_color', color))
     return window_art(dark, color, classic='95' in lower or 'classic' in lower, palette=palette)
+
+
+@lru_cache(maxsize=128)
+def shell_sample(name, directory=''):
+    """Illustrate the top bar and open Quick Settings, not an application window."""
+    from gnome_extensions import shell_colors
+    colors = shell_colors(name, directory, sample_accent(name.casefold()))
+    bar, ink = colors['bar_ink'], colors['ink']
+    gap, radius = colors['inset'], colors['corners']
+    buttons = ''
+    for i, (label, glyph) in enumerate((
+            ('Wi-Fi', 'M0 5Q10 -3 20 5 M4 10Q10 5 16 10 M8 15Q10 13 12 15'),
+            ('Bluetooth', 'M4 3L15 13L9 18V0L15 5L4 15'),
+            ('Night Light', 'M12 0A9 9 0 1 0 20 12A9 9 0 0 1 12 0Z'),
+            ('Dark Style', 'M10 1A8 8 0 1 0 10 17A8 8 0 1 0 10 1V17'))):
+        on = i < 2
+        bg, fg = (colors['accent'], colors['active']) if on else (ink, ink)
+        buttons += f'''<g transform="translate({220 + i % 2 * 157} {181 + i // 2 * 51})">
+            <rect width="148" height="42" rx="{radius}" fill="{bg}" opacity="{1 if on else .11}"/>
+            <path transform="translate(13 12)" d="{glyph}" fill="none" stroke="{fg}" stroke-width="2"/>
+            <text x="44" y="26" fill="{fg}">{label}</text></g>'''
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="560" height="315" viewBox="0 0 560 315"
+        font-family="Cantarell,sans-serif" font-weight="bold" font-size="15">
+      <defs><linearGradient id="sky" x2="1" y2="1">
+        <stop stop-color="#8199b9"/><stop offset="1" stop-color="#354063"/>
+      </linearGradient></defs>
+      <rect width="560" height="315" rx="12" fill="url(#sky)"/>
+      <path d="M0 168L65 107L168 209L238 145L444 315H0Z" fill="#546b93"/>
+      <path d="M0 264L151 161L340 315H0Z" fill="#374b72"/>
+      <rect x="{gap}" y="{gap}" width="{560-2*gap}" height="36" rx="{colors['radius']}" fill="{colors['bar']}"/>
+      <g transform="translate(0 {gap})" fill="{bar}">
+        <rect x="24" y="15" width="25" height="6" rx="3"/><circle cx="59" cy="18" r="3" opacity=".6"/>
+        <text x="280" y="24" text-anchor="middle">Fri  10:28</text>
+        <path d="M465 15q10-8 20 0l-10 11zM492 16h4l6-5v15l-6-5h-4zM512 13h20v11h-20z"/>
+      </g>
+      <rect x="202" y="58" width="342" height="238" rx="{radius}" fill="#101825" opacity=".25"/>
+      <rect x="202" y="53" width="342" height="237" rx="{radius}" fill="{colors['paper']}"/>
+      <g fill="{ink}"><text x="225" y="87">84%</text>
+        <g fill="none" stroke="{ink}" stroke-width="2.4">
+          <circle cx="455" cy="81" r="8"/><circle cx="455" cy="81" r="2"/>
+          <path d="M481 80v-5a5 5 0 0 1 10 0v5m-12 0h14v10h-14zM517 70v10m-5-6a9 9 0 1 0 10 0"/>
+        </g>
+        <path d="M225 117h6l8-6v20l-8-6h-6z"/><circle cx="234" cy="155" r="7"/>
+        <path d="M260 121h250M260 155h250" stroke="{ink}" opacity=".18" stroke-linecap="round" stroke-width="8"/>
+        <path d="M260 121h167M260 155h111" stroke="{colors['accent']}" stroke-linecap="round" stroke-width="8"/>
+        <circle cx="427" cy="121" r="7"/><circle cx="371" cy="155" r="7"/>
+      </g>{buttons}</svg>'''
 
 
 def icon_sample(directory):
@@ -170,6 +223,8 @@ class Installed:
     def __init__(self, window, studio, kind, title, thumbnail):
         self.window, self.studio, self.kind = window, studio, kind
         self.thumbnail = thumbnail
+        self.component = 'gtk' if kind == 'theme' else kind
+        self.sample = shell_sample if kind == 'shell' else theme_sample
         self.inventory = None
         self.page = page = window.page(kind, title)
         top = Gtk.Box(spacing=10)
@@ -199,31 +254,44 @@ class Installed:
         if self.inventory is None:
             return
         if self.toggle.get_active():
-            self.heading.set_label('Manage families · only Studio installations can be removed')
+            self.heading.set_label('Install or remove shared widget and Shell families. Apply each style separately.'
+                                   if self.kind != 'icons' else 'Manage families · only Studio installations can be removed')
             return
-        themes = self.kind == 'theme'
-        names = set(self.inventory['gtk']) | set(self.inventory['shell']) if themes else self.icon_names
+        themes = self.kind != 'icons'
+        entries = self.inventory[self.component]
+        names = sorted(entries if themes else self.icon_names, key=str.casefold)
+        if self.kind == 'shell':
+            names.insert(0, '')
         query = self.window.search.get_text().strip().casefold()
-        names = sorted((n for n in names if query in n.casefold()), key=str.casefold)
-        self.heading.set_label(f'Installed {self.title.lower()} · {len(names)}' if names else 'No matching variants')
+        labels = {name: name or 'GNOME default' for name in names}
+        if self.kind == 'shell':
+            for name in names:
+                generated = re.fullmatch(r'RTD-OS-(classic|win10)-(light|dark)-[a-f0-9]{10}', name)
+                if generated:
+                    family = 'Windows 95 Classic' if generated[1] == 'classic' else 'Windows 10'
+                    labels[name] = f'{family} · {generated[2].title()}'
+        names = [name for name in names if query in labels[name].casefold() or query in name.casefold()]
+        title = {'theme': 'Installed widget themes', 'shell': 'Available Shell themes', 'icons': 'Installed icons'}
+        self.heading.set_label(f'{title[self.kind]} · {len(names)}' if names else 'No matching variants')
         clear(self.installed)
         for name in names:
             card = Gtk.Box(orientation=VERTICAL, spacing=10, margin_top=6, margin_bottom=6,
                            margin_start=6, margin_end=6, css_classes=['card', 'studio-card'])
+            spec = {self.component: name}
             if themes:
-                spec = {k: name for k in ('gtk', 'shell') if name in self.inventory[k]}
-                if 'gtk' in spec:
-                    spec['mode'] = 'dark' if dark_variant(name) else 'light'
                 from studio_gtk import svg_pixbuf
-                svg = theme_sample(name, self.inventory['gtk'].get(name))
+                svg = self.sample(name, entries.get(name, ''))
+                detail = 'Panel and menus' if self.kind == 'shell' else 'GTK widgets'
+                if self.kind == 'theme' and entries[name]:
+                    directory = Path(entries[name])
+                    versions = [v for v in ('3', '4') if (directory / f'gtk-{v}.0/gtk.css').is_file()]
+                    detail = 'GTK ' + ' + '.join(versions)
                 card.append(self.thumbnail(paintable=Gdk.Texture.new_for_pixbuf(svg_pixbuf(svg, 560, 315)),
                                            tooltip_text='Illustration of the variant and its palette'))
-                detail = ' + '.join({'gtk': 'Applications', 'shell': 'GNOME Shell'}[k] for k in spec if k != 'mode')
             else:
-                spec = {'icons': name}
-                card.append(icon_sample(self.inventory['icons'][name]))
+                card.append(icon_sample(entries[name]))
                 detail = 'Desktop icons'
-            display_name = name
+            display_name = labels[name]
             if not themes:
                 base = presets.inherited_icons(self.studio, name)
                 if base:
@@ -231,17 +299,18 @@ class Installed:
                     detail = f'Look folders · {base}'
             card.append(Gtk.Label(label=display_name, xalign=0, ellipsize=3, max_width_chars=26,
                                   tooltip_text=name, css_classes=['title-3']))
-            active = all(self.current.get(k) == v for k, v in spec.items() if k != 'mode')
+            active = self.current.get(self.component, '') == name
             card.append(Gtk.Label(label=detail, xalign=0, css_classes=['dim-label']))
-            label = ('Reapply' if themes else 'In Use') if active else 'Apply'
+            reapply = themes and bool(name)
+            label = ('Reapply' if reapply else 'In Use') if active else 'Apply'
             self.window.button(card, label, lambda values=spec: self.studio.apply(**values),
-                               suggested=not active).set_sensitive(themes or not active)
+                               suggested=not active).set_sensitive(reapply or not active)
             self.installed.append(card)
 
     def update(self, inventory, registry):
         self.inventory = inventory
-        if self.kind == 'theme':
-            theme_sample.cache_clear()
+        if self.kind != 'icons':
+            self.sample.cache_clear()
         if self.kind == 'icons':
             self.icon_names = {name for name, folder in inventory['icons'].items() if icon_family(folder)}
         self.current = {}

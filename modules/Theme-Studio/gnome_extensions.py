@@ -5,6 +5,8 @@ Python 3, PyGObject and GNOME tools run as the user; interactive installation
 asks permission. RTD_NONINTERACTIVE=1 uses verified staging without opening
 Shell's confirmation dialog. A new login may be needed after staging.
 OS looks set visible dock/panel preferences through the same Undo journal.
+User Themes discovery is shared by the picker and diagnostics. Shell previews
+and taskbar contrast use GDK 4 to parse literal colors, without loading CSS.
 """
 import json
 import os
@@ -46,16 +48,95 @@ def roots(data):
             (data, Path('/usr/local/share'), Path('/usr/share'))]
 
 
+def shell_directories(home, data):
+    """User Themes precedence: conventional theme folders, then system mode CSS."""
+    system = [Path(p) for p in (os.getenv('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':')
+              if Path(p).is_absolute()]
+    folders = [home / '.themes', data / 'themes', *(p / 'themes' for p in system)]
+    return folders, [p / 'gnome-shell/theme' for p in system]
+
+
 def shell_stylesheets(home, data, name):
     """Follow User Themes' search order, including lower-priority copies."""
     if not name or '/' in name or name in ('.', '..'):
         return []
-    system = [Path(p) for p in (os.getenv('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':')
-              if Path(p).is_absolute()]
-    directories = [home / '.themes', data / 'themes', *(p / 'themes' for p in system)]
+    directories, modes = shell_directories(home, data)
     candidates = [p / name / 'gnome-shell/gnome-shell.css' for p in directories]
-    candidates.extend(p / 'gnome-shell/theme' / (name + '.css') for p in system)
+    candidates.extend(p / (name + '.css') for p in modes)
     return [p for p in dict.fromkeys(candidates) if p.is_file()]
+
+
+def shell_inventory(home, data):
+    """Preview exactly the file the extension will load, including Shell-only themes."""
+    directories, modes = shell_directories(home, data)
+    found = {}
+    for folder in directories:
+        for path in folder.glob('*/gnome-shell/gnome-shell.css'):
+            if path.is_file():
+                found.setdefault(path.parent.parent.name, str(path.parent.parent))
+    for folder in modes:
+        for path in folder.glob('*.css'):
+            if path.is_file():
+                found.setdefault(path.stem, str(path))
+    return found
+
+
+def shell_colors(name, directory='', accent='#3584e4'):
+    """Sample simple literal rules only. Never load a third-party stylesheet into GTK."""
+    from gtk4_styles import palette_ink
+    import gi
+    gi.require_version('Gdk', '4.0')
+    from gi.repository import Gdk
+    css = ''
+    if directory:
+        path = Path(directory)
+        if path.is_dir():
+            path /= 'gnome-shell/gnome-shell.css'
+        try:
+            with path.open(errors='replace') as stream:
+                css = stream.read(512 * 1024)
+        except OSError:
+            pass
+    selectors = ('#panel', '#panel .panel-button', '.popup-menu-content', '.popup-menu .popup-menu-content',
+                 '.quick-settings', '.quick-toggle:checked', '.quick-menu-toggle .quick-toggle:checked')
+    rules = {key: {} for key in selectors}
+    for block in re.sub(r'/\*.*?\*/', '', css, flags=re.S).split('}'):
+        group, _, body = block.partition('{')
+        for selector in group.split(','):
+            rule = rules.get(selector.strip())
+            if rule is not None:
+                for prop in body.split(';'):
+                    key, _, value = prop.partition(':')
+                    rule[key.strip()] = value.split('!')[0].strip()
+
+    def color(value, fallback):
+        # Flatten translucent backgrounds onto a representative midtone desktop.
+        rgba = Gdk.RGBA()
+        if not value or not rgba.parse(value):
+            return fallback
+        return '#' + ''.join(f'{round(c * 255 * rgba.alpha + 103 * (1 - rgba.alpha)):02x}'
+                             for c in (rgba.red, rgba.green, rgba.blue))
+
+    def pixels(rule, key, fallback):
+        value = re.match(r'([0-9]{1,4})(?:px|em|$)', rule.get(key, ''))
+        return int(value[1]) if value else fallback
+
+    def surface(rule, default):
+        return color(rule.get('background-color', rule.get('background')), default)
+
+    panel = rules['#panel']
+    menu = {**rules['.popup-menu-content'], **rules['.popup-menu .popup-menu-content'], **rules['.quick-settings']}
+    toggle = {**rules['.quick-toggle:checked'], **rules['.quick-menu-toggle .quick-toggle:checked']}
+    light = 'light' in name.lower()
+    bar = surface(panel, '#1c1c20')
+    paper = surface(menu, '#fafafa' if light else '#38383c')
+    accent = surface(toggle, accent)
+    return dict(bar=bar, bar_ink=color(rules['#panel .panel-button'].get('color', panel.get('color')), palette_ink(bar)),
+                paper=paper, ink=color(menu.get('color'), palette_ink(paper)), accent=accent,
+                active=color(toggle.get('color'), palette_ink(accent)),
+                inset=9 if pixels(panel, 'margin', 0) else 0,
+                radius=min(18, pixels(panel, 'border-radius', 0)),
+                corners=min(24, pixels(menu, 'border-radius', 20)))
 
 
 def shell_status(studio, *, include_log=False):
@@ -545,6 +626,16 @@ def status(requested):
     return ''
 
 
+def panel_colors(style, mode):
+    """One palette for Shell, extension-owned task labels and panel background."""
+    dark = mode == 'dark'
+    if style == 'classic':
+        background = '#373b40' if dark else '#c0c0c0'
+    else:
+        background = '#181818' if dark else '#ededed'
+    return background, '#ffffff' if dark else '#111111', '#dddddd' if dark else '#333333'
+
+
 def desktop_settings(settings, style, mode, icon_path):
     """Only OS Look changes window controls and layout-specific preferences."""
     mac = style == 'mac'
@@ -560,16 +651,19 @@ def desktop_settings(settings, style, mode, icon_path):
         schema = 'org.gnome.shell.extensions.dash-to-panel'
         # Empty per-monitor maps use the single bottom/size defaults on all
         # displays. Keep the original JSON in the same snapshot as the theme.
-        background = ('#373b40' if mode == 'dark' else '#c0c0c0') if classic else (
-            '#181818' if mode == 'dark' else '#ededed')
+        background, foreground, minimized = panel_colors(style, mode)
         values = {'panel-position': "'BOTTOM'", 'panel-positions': "'{}'", 'panel-element-positions': "'{}'",
                   'panel-sizes': "'{}'", 'panel-size': '32' if classic else '40',
                   'panel-lengths': "'{}'", 'panel-anchors': "'{}'", 'intellihide': 'false',
                   'stockgs-keep-dash': 'false', 'stockgs-keep-top-panel': 'false',
                   'show-favorites': 'true', 'show-running-apps': 'true',
                   'trans-use-dynamic-opacity': 'false', 'trans-use-custom-gradient': 'false',
-                  'group-apps-label-font-color': "'#ffffff'" if mode == 'dark' else "'#111111'",
-                  'group-apps-label-font-color-minimized': "'#dddddd'" if mode == 'dark' else "'#333333'",
+                  'group-apps-label-font-color': repr(foreground),
+                  'group-apps-label-font-color-minimized': repr(minimized),
+                  'group-apps-label-font-size': '12' if classic else '14',
+                  'highlight-appicon-hover-border-radius': '0',
+                  'highlight-appicon-hover': 'false' if classic else 'true',
+                  'show-activities-button': 'false',
                   'group-apps': 'false' if classic else 'true',
                   'trans-use-custom-bg': 'true', 'trans-bg-color': repr(background),
                   'trans-use-custom-opacity': 'true', 'trans-panel-opacity': '1.0'}

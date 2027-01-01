@@ -64,7 +64,7 @@ Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Wind
 
 To go back from Falling Leaves to Mac Dark, click **Undo last change**. The terminal has its own Undo. Switching full looks restores the layout settings the previous look changed. RTD keeps the categorized GNOME overview and your personal folders.
 
-Use **Themes** and **Icons** to apply installed variants or open **Add or Remove** for the family catalog, **Customize** to mix them and **Library** to save or restore a look. The [local source archive](doc/SOURCES.md) covers all 16 GTK and 16 buildable icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
+Use [Widget Themes, GNOME Shell Themes and Icons](modules/Theme-Studio/README.md#widget-themes-gnome-shell-themes-and-icons) to change applications, the panel and menus, or icons independently. Each page opens on installed styles. Use **Add or Remove** for the family catalog, **Customize** to mix components and **Library** to save or restore a look. The [local source archive](doc/SOURCES.md) covers all 16 GTK and 16 buildable icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
 
 ## Wallpapers
 

@@ -9,6 +9,8 @@ undo restores them. Only the current account changes; no elevation required.
 Use install win11 --profile all-colors to prepare variants without applying them.
 Full Plus! and OS looks include matching sounds unless --no-sounds is selected.
 Use apply-look ember-dark for native GNOME mode, a tint and coordinated folders.
+Use apply --gtk Adwaita or apply --shell Orchis-Dark to change one component
+without selecting a different accent, color scheme or icon set.
 Full Looks suspend prior GTK overrides inside the same Undo transaction.
 Plus! and individual controls remain incremental.
 Use live-files on to enable in-process updates for Files after one restart.
@@ -464,8 +466,8 @@ class Studio:
                 for path in sorted(root.iterdir()):
                     if (path / 'gtk-3.0/gtk.css').is_file() or (path / 'gtk-4.0/gtk.css').is_file():
                         result['gtk'][path.name] = str(path)
-                    if (path / 'gnome-shell/gnome-shell.css').is_file():
-                        result['shell'][path.name] = str(path)
+        from gnome_extensions import shell_inventory
+        result['shell'] = shell_inventory(self.home, self.data)
         for root in reversed(icon_roots):
             if root.is_dir():
                 for path in sorted(root.iterdir()):
@@ -825,9 +827,19 @@ class Studio:
             if pending.exists():
                 raise StudioError('An interrupted change needs recovery. Run rtd-theme-studio recover.')
             previous = None
+            shell_value = next((v for s, k, v in changes if (s, k) == (SHELL, 'name')), None)
             if complete or layout:
                 previous = self.prior_layout()
                 changes, next_layout = transition(self.settings, changes, previous, layout)
+            elif shell_value is not None:
+                from desktop import restyle_panel
+                from gi.repository import GLib
+                name = GLib.Variant.parse(None, shell_value, None, None).unpack()
+                prior = self.prior_layout()
+                paint, next_layout = restyle_panel(self, prior, name)
+                if paint:
+                    previous = prior
+                    changes = paint + changes
             for schema, key, value in changes:
                 self.settings.check(schema, key, value)
             from gtk4_styles import (COMPACT_START, PLUS_START, PLUS_END, compact_gtk3,
@@ -913,7 +925,7 @@ class Studio:
                     pending_activation = status(required_extensions)
                     if pending_activation:
                         success = 'Settings saved.' + pending_activation
-                if complete or layout:
+                if previous is not None:
                     atomic_json(self.layout_file(), next_layout)
                 if complete and isinstance(self.settings, Settings):
                     ensure_overview(self.settings)
@@ -994,7 +1006,10 @@ class Studio:
             if path.is_file() and not path.is_symlink() and path.read_text().startswith('/* RTD Theme Studio */'):
                 path.unlink()
                 original = baseline / 'gtk-4.0' / name
-                if original.is_file() or original.is_symlink():
+                # A widget theme applied over an OS Look may have captured the
+                # generated Look as its baseline. Only Undo should bring it back.
+                if original.is_symlink() or (original.is_file() and not original.read_bytes().startswith(
+                        b'/* RTD Theme Studio */')):
                     shutil.copy2(original, path, follow_symlinks=False)
         # A first OS look can have been applied on top of a Plus! selection.
         if not (target / 'gtk.css').is_symlink():
@@ -1041,7 +1056,7 @@ class Studio:
             if kind == 'shell' and not value and not self.settings.has(SHELL, 'name'):
                 continue
             changes.append((schema, key, quote(value)))
-            if kind == 'gtk' and self.settings.has(WM, 'theme'):
+            if complete and kind == 'gtk' and self.settings.has(WM, 'theme'):
                 changes.append((WM, 'theme', quote(value)))
         if mode is not None:
             schemes = {'dark': 'prefer-dark', 'light': 'default', 'prefer-light': 'prefer-light'}

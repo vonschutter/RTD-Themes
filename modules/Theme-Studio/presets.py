@@ -2,6 +2,7 @@
 
 Use rtd-theme-studio apply-plus jazz --tint-only for a soft, reversible window tint,
 --tint with artwork, or apply-os win10-dark for a layout change.
+Windows OS looks publish matching taskbar and Apps menu CSS in the user theme directory.
 Full Plus! and OS presets include GNOME sounds and login; --no-sounds preserves audio.
 Plus! tints bundled Win11 folder and file-manager artwork and inherits app logos.
 Full Looks such as apply-look lagoon-light share their folder vectors with
@@ -164,6 +165,97 @@ def palette_shell(studio, item, tinted=False):
   background-color: {color}; color: {palette_ink(color)};
 }}
 """
+    return publish_shell(studio, name, css)
+
+
+def windows_shell(studio, item):
+    """Style current GNOME actors rather than relying on the old GNOME 3 Shell ports.
+
+    Dash to Panel sets the background and task titles inline, while Apps Menu
+    puts its two lists in a separate popup. Give both the same contrast pair.
+    """
+    import hashlib
+    from gnome_extensions import panel_colors
+
+    classic = item['id'].startswith('classic-')
+    dark = item['mode'] == 'dark'
+    paper, ink, muted = panel_colors('classic' if classic else 'win10', item['mode'])
+    selected = item['color'] if classic else '#005da6'
+    high, low = ('#747980', '#15171a') if dark else ('#ffffff', '#555555')
+    raised = (f'border: 2px solid {low}; border-top-color: {high}; border-left-color: {high};'
+              if classic else 'border: none;')
+    inset = (f'border: 2px solid {high}; border-top-color: {low}; border-left-color: {low};'
+             if classic else 'border: none;')
+    hover = ('#464b52' if dark else '#dddddd') if classic else ('#424242' if dark else '#d3d3d3')
+    css = f"""/* RTD OS Look: {item['id']} */
+#panel, .dashtopanelMainPanel {{
+  background-color: {paper}; color: {ink}; border-radius: 0;
+  box-shadow: none; margin: 0; padding: 0;
+}}
+#panel .panel-button, #panel .panel-button StLabel, #panel .panel-button .clock,
+#panel .panel-button StIcon, #panel .panel-button .system-status-icon,
+.dashtopanelMainPanel .panel-button, .dashtopanelMainPanel .panel-button StLabel,
+.dashtopanelMainPanel .panel-button StIcon, .dashtopanelMainPanel .show-apps .overview-icon,
+#dashtopanelScrollview .overview-tile .overview-label {{
+  color: {ink}; text-shadow: none; icon-shadow: none;
+}}
+#panel .panel-button, #panel .panel-button .clock, #panel .panel-button .system-status-icon,
+.dashtopanelMainPanel .show-apps, #dashtopanelScrollview .overview-tile .dtp-container {{
+  border-radius: 0; background-color: transparent; box-shadow: none;
+}}
+#panel .panel-button:hover, #panel .panel-button:active, #panel .panel-button:checked,
+.dashtopanelMainPanel .show-apps:hover, #dashtopanelScrollview .overview-tile:hover .dtp-container {{
+  background-color: {hover}; color: {ink};
+}}
+#panel #panelApplications, #panelApplications.panel-button {{
+  font-weight: bold; color: {ink}; padding: 0 8px; {raised}
+}}
+#panel #panelApplications:active, #panel #panelApplications:checked {{ {inset} }}
+.popup-menu .popup-menu-content, .popup-menu-content, .quick-settings {{
+  background-color: {paper}; color: {ink}; border-radius: 0; padding: 5px;
+  {raised} box-shadow: 2px 3px 6px rgba(0,0,0,0.28);
+}}
+.popup-menu .popup-menu-item, .popup-menu .vfade .popup-menu-item,
+.popup-menu .apps-menu .popup-menu-item {{
+  color: {ink}; background-color: transparent; border-radius: 0;
+  padding: 6px 10px; spacing: 8px; text-shadow: none;
+}}
+.popup-menu .apps-menu {{
+  background-color: {paper}; color: {ink}; border-left: 1px solid {low};
+}}
+.popup-menu .popup-menu-item:insensitive {{ color: {muted}; }}
+.popup-menu .popup-menu-item:focus, .popup-menu .popup-menu-item:hover,
+.popup-menu .popup-menu-item:active, .popup-menu .popup-menu-item:checked,
+.popup-menu .popup-menu-item.selected, .popup-menu .vfade .popup-menu-item:active,
+.popup-menu .vfade .popup-menu-item:hover, .popup-menu .vfade .popup-menu-item:focus,
+.popup-menu .vfade .popup-menu-item.selected, .quick-toggle:checked {{
+  background-color: {selected}; color: white; border-radius: 0;
+}}
+.quick-toggle, .quick-settings .icon-button {{
+  color: {ink}; background-color: {hover}; border-radius: 0;
+}}
+.quick-settings .quick-toggle:checked, .quick-settings .quick-toggle:checked:hover {{
+  background-color: {selected}; color: white;
+}}
+"""
+    if classic:
+        css += f"""
+.dashtopanelMainPanel .show-apps, #dashtopanelScrollview .overview-tile .dtp-container {{
+  {raised} margin: 2px 1px;
+}}
+#dashtopanelScrollview .overview-tile:active .dtp-container,
+#dashtopanelScrollview .overview-tile.focused .dtp-container,
+#panel .clock-display .clock {{
+  {inset} background-color: {hover}; color: {ink};
+}}
+"""
+    # Never mutate a theme referenced by an earlier Undo entry or a saved look.
+    digest = hashlib.sha256(css.encode()).hexdigest()[:10]
+    return publish_shell(studio, f"RTD-OS-{item['id']}-{digest}", css)
+
+
+def publish_shell(studio, name, css):
+    """Publish immutable, user-local Shell data without editing a vendor installation."""
     folder = studio.safe(studio.data / 'themes' / name)
     if folder.exists() or folder.is_symlink():
         path = folder / 'gnome-shell/gnome-shell.css'
@@ -235,6 +327,8 @@ def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None, 
         values.update({k: item[k] for k in ('gtk', 'shell', 'icons', 'mode', 'layout')})
         values['cursor'] = pointer(studio, item['mode'] == 'dark', item['layout'] == 'dock')
         values['desktop_style'] = key.split('-')[0]
+        if item['layout'] == 'panel':
+            values['shell'] = windows_shell(studio, item)
         values['look'] = item
         if not values['cursor']:
             notices.append('Using the default pointer.')

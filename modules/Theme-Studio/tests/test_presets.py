@@ -527,6 +527,122 @@ assert not errors, errors
         self.assertIn('aurora-dark', self.css.read_text())
         self.assertFalse(dark.is_symlink())
 
+    def test_widget_and_shell_are_independent_even_when_names_match(self):
+        base = self.studio.data / 'themes/Shared-Dark'
+        for name in ('gtk-3.0/gtk.css', 'gtk-4.0/gtk.css', 'gnome-shell/gnome-shell.css'):
+            path = base / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('/* test */')
+        before = self.settings.values.copy()
+        with patch.object(ext, 'ensure', side_effect=AssertionError('widget changed extensions')):
+            self.studio.apply(gtk='Shared-Dark')
+        self.assertEqual(self.settings.values, {**before, (INTERFACE, 'gtk-theme'): "'Shared-Dark'"})
+        self.assertIn((base / 'gtk-4.0/gtk.css').as_uri(), self.css.read_text())
+        css = self.css.read_bytes()
+        with patch.object(ext, 'ensure') as ensure, patch.object(ext, 'status', return_value=''):
+            self.studio.apply(shell='Shared-Dark')
+        ensure.assert_called_once_with(self.studio.data, [ext.USER_THEMES])
+        self.assertEqual(self.settings.get(SHELL, 'name'), "'Shared-Dark'")
+        self.assertEqual(self.settings.get(INTERFACE, 'gtk-theme'), "'Shared-Dark'")
+        self.assertEqual(self.css.read_bytes(), css)
+        self.studio.apply(shell='')
+        self.assertEqual(self.settings.get(SHELL, 'name'), "''")
+        self.assertEqual(self.css.read_bytes(), css)
+        self.studio.recover(True)
+        self.assertEqual(self.settings.get(SHELL, 'name'), "'Shared-Dark'")
+        self.assertNotIn((INTERFACE, 'color-scheme'), self.settings.values)
+        self.assertNotIn((INTERFACE, 'icon-theme'), self.settings.values)
+
+    def test_gtk3_only_widget_does_not_restore_a_previous_os_layer(self):
+        for name, version in [('Modern', '4.0'), ('Old', '3.0')]:
+            path = self.studio.data / 'themes' / name / f'gtk-{version}/gtk.css'
+            path.parent.mkdir(parents=True)
+            path.touch()
+        self.studio.apply(complete=True, look=presets.os_looks()[0])
+        self.assertIn('RTD Look: classic-light', self.css.read_text())
+        self.studio.apply(gtk='Modern')
+        self.studio.apply(gtk='Old')
+        self.assertFalse(self.css.exists())
+        self.studio.recover(True)
+        self.assertIn('Modern/gtk-4.0', self.css.read_text())
+
+    def test_shell_only_change_releases_only_managed_panel_colors_and_undo_restores_them(self):
+        panel = ext.SCHEMAS[ext.PANEL][0]
+        for name in ('Windows-95', 'After'):
+            directory = self.studio.data / 'themes' / name
+            for style in ('gtk-4.0/gtk.css', 'gnome-shell/gnome-shell.css'):
+                path = directory / style
+                path.parent.mkdir(parents=True)
+                path.write_text('#panel { background-color: #272727; }')
+        icons = self.studio.data / 'icons/Chicago95'
+        icons.mkdir(parents=True)
+        (icons / 'index.theme').touch()
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
+            presets.apply(self.studio, 'os', 'classic-light', sounds=False)
+            layout = self.studio.prior_layout()
+            css = self.css.read_bytes()
+            # A change in the extension's own settings is not ours to overwrite.
+            minimized = (panel, 'group-apps-label-font-color-minimized')
+            self.settings.values[minimized] = "'#aaaabb'"
+            self.studio.apply(shell='After')
+            self.assertEqual(self.settings.get(panel, 'trans-use-custom-bg'), 'false')
+            self.assertEqual(self.settings.get(panel, 'trans-use-custom-opacity'), 'false')
+            self.assertEqual(self.settings.get(panel, 'group-apps-label-font-color'), "'#ffffff'")
+            self.assertEqual(self.settings.get(*minimized), "'#aaaabb'")
+            self.assertEqual(self.settings.get(panel, 'panel-position'), "'BOTTOM'")
+            self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), "'Chicago95'")
+            self.assertEqual(self.css.read_bytes(), css)
+            self.studio.recover(True)
+            self.assertEqual(self.studio.prior_layout(), layout)
+            self.assertEqual(self.settings.get(panel, 'trans-use-custom-bg'), 'true')
+            self.assertEqual(self.settings.get(panel, 'group-apps-label-font-color'), "'#111111'")
+            self.assertEqual(self.settings.get(*minimized), "'#aaaabb'")
+
+    def test_windows_panel_palette_and_files_rules_do_not_follow_the_next_os(self):
+        from gtk4_styles import luminance
+        panel = ext.SCHEMAS[ext.PANEL][0]
+        self.settings.values[panel, 'trans-bg-color'] = "'#543210'"
+        items = {item['id']: item for item in presets.os_looks()}
+        for item in items.values():
+            for kind, asset in (('gtk', 'gtk-4.0/gtk.css'), ('gtk', 'gnome-shell/gnome-shell.css'),
+                                ('icons', 'index.theme')):
+                root = 'icons' if kind == 'icons' else 'themes'
+                path = self.studio.data / root / item[kind] / asset
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
+            for key in ('classic-dark', 'classic-light', 'win10-dark', 'win10-light', 'mac-light', 'classic-light'):
+                with self.subTest(key=key):
+                    presets.apply(self.studio, 'os', key, sounds=False)
+                    css = self.css.read_text()
+                    self.assertEqual(css.count('RTD Look:'), 1)
+                    self.assertIn(f'RTD Look: {key}', css)
+                    shell = self.settings.get(SHELL, 'name').strip("'")
+                    if key == 'mac-light':
+                        self.assertEqual(shell, 'WhiteSur-Light')
+                        self.assertEqual(self.settings.get(panel, 'trans-bg-color'), "'#543210'")
+                        self.assertIn('radial-gradient', css)
+                        self.assertNotIn('NautilusPathBar', css)
+                        continue
+                    self.assertIn('NautilusPathBar', css)
+                    self.assertNotIn('radial-gradient', css)
+                    self.assertEqual('outset' in css, key.startswith('classic'))
+                    self.assertEqual(self.settings.get(WM, 'button-layout'), "':minimize,maximize,close'")
+                    path = self.studio.data / 'themes' / shell / 'gnome-shell/gnome-shell.css'
+                    text = path.read_text()
+                    for selector in ('#panelApplications', '.apps-menu', '.popup-menu-item', '.clock', '.overview-label'):
+                        self.assertIn(selector, text)
+                    bg = self.settings.get(panel, 'trans-bg-color').strip("'")
+                    for label in ('group-apps-label-font-color', 'group-apps-label-font-color-minimized'):
+                        fg = self.settings.get(panel, label).strip("'")
+                        high, low = sorted([luminance(bg), luminance(fg)], reverse=True)
+                        self.assertGreaterEqual((high + .05) / (low + .05), 4.5)
+                        self.assertIn(f'color: {fg}', text)
+            self.studio.recover(True)
+            self.assertEqual(self.settings.get(SHELL, 'name'), "'WhiteSur-Light'")
+            self.assertIn('RTD Look: mac-light', self.css.read_text())
+            self.assertEqual(self.settings.get(panel, 'trans-bg-color'), "'#543210'")
+
     def test_all_os_layouts_and_undo(self):
         items = presets.os_looks()
         self.assertEqual(len(items), 6)

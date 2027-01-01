@@ -2,7 +2,7 @@
 
 [RTD Themes](../README.md) · [Theme Studio](../modules/Theme-Studio/README.md)
 
-The OS layout screenshots show **GNOME Shell 50.1** running on a 1600 × 1000 virtual display. Files and Tilix are open in the same positions so you can compare window controls, folder icons, the panel and the dock. The terminal colors are separate selections. Select a screenshot to see it at full size.
+The six OS Look cards below show Files on Debian GNOME Shell 48.7 at 1366 × 850. They are the same screenshots used in Studio. Select a desktop for a full-size view, or [see Classic Light with the Apps menu open](../modules/Theme-Studio/Media_files/classic-menu.png).
 
 [OS layouts](#os-look) · [Before and after](#keep-the-layout-change-the-colors) · [19 Plus! palettes](#plus-98-palettes) · [Community look](#a-community-look) · [Titus prompts](#titus-prompts) · [Terminal colors](#terminal-palettes)
 
@@ -12,11 +12,11 @@ In **Theme Studio → OS Look**, choose **Apply OS Look** on the card you want. 
 
 | Light | Dark |
 | --- | --- |
-| [![Windows 95 Classic Light: teal desktop, gray taskbar and Chicago95 icons](image/README/classic-light.jpg)](image/README/classic-light.jpg) | [![Windows 95 Classic Dark: dark teal desktop, charcoal windows and separate taskbar entries](image/README/classic-dark.jpg)](image/README/classic-dark.jpg) |
+| [![Windows 95 Classic Light: teal desktop, gray taskbar and Chicago95 icons](../modules/Theme-Studio/Media_files/os-previews/classic-light.png)](../modules/Theme-Studio/Media_files/os-previews/classic-light.png) | [![Windows 95 Classic Dark: dark teal desktop, charcoal windows and separate taskbar entries](../modules/Theme-Studio/Media_files/os-previews/classic-dark.png)](../modules/Theme-Studio/Media_files/os-previews/classic-dark.png) |
 | **Windows 95 Classic** · `classic-light` | `classic-dark` · RTD’s dark adaptation |
-| [![Windows 10 Light: pale taskbar, blue wallpaper and yellow folders](image/README/win10-light.jpg)](image/README/win10-light.jpg) | [![Windows 10 Dark: dark window headers, grouped taskbar icons and right-hand controls](image/README/win10-dark.jpg)](image/README/win10-dark.jpg) |
+| [![Windows 10 Light: pale taskbar, blue wallpaper and yellow folders](../modules/Theme-Studio/Media_files/os-previews/win10-light.png)](../modules/Theme-Studio/Media_files/os-previews/win10-light.png) | [![Windows 10 Dark: dark window headers, grouped taskbar icons and right-hand controls](../modules/Theme-Studio/Media_files/os-previews/win10-dark.png)](../modules/Theme-Studio/Media_files/os-previews/win10-dark.png) |
 | **Windows 10** · `win10-light` | `win10-dark` |
-| [![Mac Light: Mojave daylight wallpaper, left-hand window buttons and centered dock](image/README/mac-light.jpg)](image/README/mac-light.jpg) | [![Mac Dark: Mojave at night with dark WhiteSur windows and a centered dock](image/README/mac-dark.jpg)](image/README/mac-dark.jpg) |
+| [![Mac Light: Mojave daylight wallpaper, left-hand window buttons and centered dock](../modules/Theme-Studio/Media_files/os-previews/mac-light.png)](../modules/Theme-Studio/Media_files/os-previews/mac-light.png) | [![Mac Dark: Mojave at night with dark WhiteSur windows and a centered dock](../modules/Theme-Studio/Media_files/os-previews/mac-dark.png)](../modules/Theme-Studio/Media_files/os-previews/mac-dark.png) |
 | **Mac** · `mac-light` | `mac-dark` |
 
 ## Keep the layout, change the colors

@@ -71,7 +71,9 @@ Check that the receipt lists 40 icon variants, 87 original wallpapers and a sele
 
 ### Screenshots and manual checks
 
-The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all ten sidebar pages. Files was checked separately with isolated homes and real Nautilus windows on Debian 13 (48.3) and Ubuntu 26.04 (50.2.2). These X11 checks use private D-Bus sessions and do not test live Shell extension activation.
+The [OS Look examples](../../doc/GALLERY.md#os-look) were captured using a private Debian GNOME Shell 48.7 session, its own D-Bus and temporary settings. All six modes were applied in sequence, reopening Files between captures. Check the Apps menu, clock, task labels and Quick Settings in Classic Light and Dark. Switch from Classic Light to Orchis Dark via **GNOME Shell Themes**, then Undo. The taskbar should remain in place, but its colors must not stay fixed to the previous Shell theme.
+
+The community and Plus! comparisons use GNOME Shell 50.1. The sidebar has eleven pages. Check both separators in a mapped window and apply a same-named widget and Shell style independently. Files was also checked in isolated Debian and Ubuntu profiles; live updates require the optional Files integration.
 
 **To check a release in a disposable GNOME session:**
 
