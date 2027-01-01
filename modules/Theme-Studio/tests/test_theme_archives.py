@@ -168,6 +168,7 @@ class ArchiveTests(unittest.TestCase):
         registries = list((theme_archives.ROOT / "modules").glob("*/*tools.json"))
         self.assertEqual(registries, [theme_archives.HERE / "tools.json"])
         tools = json.loads(registries[0].read_text())
+        self.assertIn("studio.py", tools.pop("_documentation")["used_by"])
         self.assertEqual(list(tools), ["rtd-theme-studio"])
         entry = tools["rtd-theme-studio"]
         path = Path(entry["icon"])

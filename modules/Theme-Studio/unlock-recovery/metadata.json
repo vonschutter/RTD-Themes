@@ -1,7 +1,7 @@
 {
   "uuid": "shell-recovery@rtd-themes",
   "name": "RTD Shell Theme Recovery",
-  "description": "Check the User Themes stylesheet once after unlocking. No lock-screen styling or saved theme of its own.",
+  "description": "GNOME Shell uses this UUID and version list to load Theme Studio’s extension.js in the user session. After unlock it restores the selected User Themes stylesheet only if Shell lost it. It never styles the lock screen.",
   "shell-version": ["45", "46", "47", "48", "49", "50"],
   "session-modes": ["user"],
   "version": 1

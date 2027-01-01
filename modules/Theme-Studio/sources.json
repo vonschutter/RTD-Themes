@@ -1,4 +1,11 @@
 {
+  "_documentation": {
+    "purpose": "Match each buildable theme or icon family to its verified offline source archive.",
+    "used_by": "studio.py uses family_source() to look up a selection by its catalog.json ID.",
+    "how_it_works": "The repository and revision must match the catalog. Studio verifies the local .tar.xz against sha256 before extracting it.",
+    "example": "orchis describes payload/gtk/orchis.tar.xz. Icon archives live under payload/icon/. Bundled styles use packs.json instead.",
+    "maintenance": "Generated with the archives. From the Themes checkout run python3 modules/Theme-Studio/dev/rebuild_sources.py --jobs 2 and review both outputs."
+  },
   "orchis": {
     "repository": "vinceliuice/Orchis-theme",
     "revision": "a4c48a425e63808345e824495964bd9c2f462e04",

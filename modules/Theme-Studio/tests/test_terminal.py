@@ -38,6 +38,12 @@ class TerminalTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
 
+    def test_catalog_notes_are_not_installable_fonts(self):
+        # The picker and the download allowlist must contain only real font IDs.
+        self.assertNotIn('_documentation', terminal_assets.FAMILIES)
+        self.assertNotIn('_documentation', terminal_assets.FONTS)
+        self.assertIn('cascadia-code', terminal_assets.FAMILIES)
+
     def test_terminal_aliases_dispatch_fonts_first_and_stop_on_failure(self):
         # Check terminal aliases dispatch fonts first and stop on failure.
         if not os.geteuid():

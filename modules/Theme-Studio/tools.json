@@ -1,4 +1,12 @@
 {
+  "_documentation": {
+    "purpose": "Give standalone, per-user and managed installations the same Theme Studio Plus! launcher.",
+    "used_by": "Theme Studio’s studio.py builds the launcher. RTD Core’s core/rtd_install.py reads this during managed installation and --register.",
+    "registration": "Core links /usr/local/bin/rtd-theme-studio to the same-named executable beside this file.",
+    "how_it_works": "studio.py reads name, icon and only to render the GNOME desktop entry. The provided flag tells Core to verify that launcher and icon instead of generating another. The required studio_gtk.py frontend is not a second public command.",
+    "example": "rtd-theme-studio list os",
+    "maintenance": "Edit this source descriptor, not the installed links. Keep command names in sync with executable filenames."
+  },
   "rtd-theme-studio": {
     "name": "Theme Studio Plus!",
     "args": [],

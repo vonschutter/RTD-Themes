@@ -60,6 +60,7 @@ class WallpaperTests(unittest.TestCase):
 
     def test_aspect_and_resolution(self):
         # Check aspect and resolution.
+        self.assertIn('wallpapers.py', self.manifest['_documentation']['how_it_works'])
         sizes = self.manifest['packs']
         self.assertEqual(len(sizes), 10)
         _, rtd = gallery.select_packs(presets.ROOT, '5120x1440')

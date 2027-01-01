@@ -47,6 +47,8 @@ BUNDLED = {
 LOCAL_FILES = {key: name + 'NerdFontMono-*' for key, name in BUNDLED.items()}
 LOCAL_FILES['droid-regular'] = 'DroidSansMNerdFont-Regular.otf'
 FONTS = json.loads((HERE / 'terminal_fonts.json').read_text())
+# Only font IDs belong in the picker and download allowlist.
+FONTS.pop('_documentation', None)
 FAMILIES = {key: name + ' Nerd Font Mono' for key, name in BUNDLED.items()}
 FAMILIES['droid-regular'] = 'DroidSansM Nerd Font'
 FAMILIES.update({key: entry['family'] for key, entry in FONTS.items()})

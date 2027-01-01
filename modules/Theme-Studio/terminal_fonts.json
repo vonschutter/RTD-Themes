@@ -1,4 +1,11 @@
 {
+  "_documentation": {
+    "purpose": "List downloadable terminal fonts and the exact files approved for each family.",
+    "used_by": "terminal_assets.py supplies the family names to the terminal editor and installs a selected font if it is missing.",
+    "how_it_works": "Each ID maps to an expected family name, a base URL and SHA-256 digests for font and licence files. The installer checks the downloaded bytes and the family reported by fc-scan.",
+    "example": "Selecting cascadia-code uses its files list, not every file in the upstream font directory.",
+    "maintenance": "Review the download source, filenames, licences and hashes together. Bundled Nerd Fonts are declared separately in terminal_assets.py."
+  },
   "cascadia-code": {
     "family": "Cascadia Code",
     "base": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/cascadiacode/",

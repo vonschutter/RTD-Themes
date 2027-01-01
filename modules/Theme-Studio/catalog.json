@@ -1,5 +1,12 @@
 [
   {
+    "_documentation": {
+      "purpose": "This entire list defines the GTK theme and icon families offered by Theme Studio. Each object describes one family.",
+      "used_by": "studio.py lists families and applies profiles. install_support.py checks required tools. dev/rebuild_sources.py prepares the offline sources.",
+      "how_it_works": "Each family has an id, a kind (theme or icons) and an installation method. The profiles table maps each selectable variant to its build arguments.",
+      "example": "The orchis entry uses the default profile unless a variant such as compact is chosen. Its requires list includes sassc.",
+      "maintenance": "Keep IDs stable. After changing a repository or revision, rebuild the corresponding source archive and sources.json together."
+    },
     "id": "orchis",
     "name": "Orchis",
     "repository": "vinceliuice/Orchis-theme",

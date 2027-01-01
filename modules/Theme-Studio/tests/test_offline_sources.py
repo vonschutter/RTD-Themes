@@ -17,6 +17,7 @@ Requires Python 3. Tests use disposable caches and no network or elevated access
 """
 import json
 from pathlib import Path
+import runpy
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,8 @@ class OfflineSources(unittest.TestCase):
     def test_all_catalog_revisions_resolve_locally(self):
         # Check all catalog revisions resolve locally.
         manifest = json.loads(studio.SOURCE_INDEX.read_text())
+        builder = runpy.run_path(str(studio.HERE / 'dev/rebuild_sources.py'))
+        self.assertEqual(manifest.pop('_documentation'), builder['SOURCE_NOTES'])
         sources = [entry for entry in studio.catalog() if entry['method'] != 'bundled']
         self.assertEqual(set(manifest), {entry['id'] for entry in sources})
         with tempfile.TemporaryDirectory() as work, patch('urllib.request.urlopen', side_effect=AssertionError):

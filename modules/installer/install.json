@@ -1,4 +1,13 @@
 {
+  "_documentation": {
+    "purpose": "Describe how RTD Core installs Theme Studio and its assets alongside other components.",
+    "used_by": "RTD-Core-Admin-Tools/core/rtd_install.py reads this plan when Setup selects Themes. Standalone installs use the same install.py worker.",
+    "how_it_works": "Core installs the source tree under /opt/rtd/themes. It checks required files, runs the installer in staging and verifies commands before publication.",
+    "assets": "The worker prepares themes/assets and launcher registrations. The expanded flag permits individually tracked media outside that asset tree.",
+    "exclude": "Keep development tools and archives that have already been expanded out of the managed installation.",
+    "example": "Selecting Themes makes rtd-theme-studio available and registers verified wallpapers. It does not choose a look for the user.",
+    "maintenance": "Keep paths relative to the checkout. Change the worker and this plan together when moving assets."
+  },
   "version": 1,
   "prefix": "themes",
   "required": [

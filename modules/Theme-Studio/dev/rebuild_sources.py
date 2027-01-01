@@ -36,6 +36,13 @@ import zipfile
 STUDIO = Path(__file__).resolve().parents[1]
 ROOT = STUDIO.parents[1]
 CATALOG = STUDIO / 'catalog.json'
+SOURCE_NOTES = {
+    'purpose': 'Match each buildable theme or icon family to its verified offline source archive.',
+    'used_by': 'studio.py uses family_source() to look up a selection by its catalog.json ID.',
+    'how_it_works': 'The repository and revision must match the catalog. Studio verifies the local .tar.xz against sha256 before extracting it.',
+    'example': 'orchis describes payload/gtk/orchis.tar.xz. Icon archives live under payload/icon/. Bundled styles use packs.json instead.',
+    'maintenance': 'Generated with the archives. From the Themes checkout run python3 modules/Theme-Studio/dev/rebuild_sources.py --jobs 2 and review both outputs.',
+}
 
 
 def keep(path, entry):
@@ -205,5 +212,5 @@ if __name__ == '__main__':
         raise SystemExit(0)
     with ProcessPoolExecutor(args.jobs) as pool:
         sources = (entry for entry in json.loads(CATALOG.read_text()) if entry['method'] != 'bundled')
-        manifest = dict(pool.map(pack, sources))
+        manifest = {'_documentation': SOURCE_NOTES, **dict(pool.map(pack, sources))}
     (STUDIO / 'sources.json').write_text(json.dumps(manifest, indent=2) + '\n')

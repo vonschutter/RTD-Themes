@@ -1,4 +1,12 @@
 {
+  "_documentation": {
+    "purpose": "Locate bundled desktop styles, icon sets and media and verify the archives before extracting them.",
+    "used_by": "Theme Studio reads this through theme_archives.py. modules/installer/install.py also checks the bundled icons and expands media during setup.",
+    "how_it_works": "The archives table maps paths relative to payload/ to SHA-256 digests. The GTK and icon tables pair each visible name with its archive and member directory.",
+    "example": "Selecting Windows-95 loads the Windows-95 directory inside the legacy compatibility pack rather than installing every style in it.",
+    "media": "The media table records ZIP digests and file counts. Display-specific wallpaper archives use payload/wallpaper/manifest.json instead.",
+    "maintenance": "Review archive paths, member names, hashes and counts together when replacing a pack."
+  },
   "archives": {
     "gtk/packs/Legacy-OS-UI-Compatability-Pack.7z": "646ea0882dbba6b656ec92aa0fccdeaa43281d2e300b1d4b4c0bfe28e9050f0a",
     "icon/Arc-icon-theme.7z": "1b9bc5d675b3eec91d3f31eec4e436f0930a4ff54c53bac0d1c365af483b470e",

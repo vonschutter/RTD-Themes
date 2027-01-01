@@ -1,4 +1,17 @@
 {
+  "_documentation": {
+    "purpose": "Select and verify the wallpaper archives for one display instead of downloading every resolution.",
+    "used_by": "modules/installer/install.py stages backgrounds for both installation modes. Theme Studio also reads this file when browsing a source checkout.",
+    "how_it_works": "modules/Theme-Studio/wallpapers.py chooses the closest size by aspect ratio and pixel dimensions, separately for RTD backgrounds and the gallery.",
+    "rtd": "rtd.count is the expected number of RTD backgrounds. Each rtd.variants entry verifies one RTD.7z archive and its extracted images.",
+    "packs": "Each packs entry maps gallery archive names to SHA-256 digests. All Collection-*.7z parts for the selected size are needed.",
+    "categories": "Expected number of extracted gallery pictures per folder. A missing or unexpected category fails verification.",
+    "images_sha256": "Per-resolution digest of the extracted image inventory. Matching files can be reused on update without fetching the archives again.",
+    "example": "For RTD_WALLPAPER_SIZE=1920x1080, look under variants/1920x1080/ for RTD.7z and the Collection parts listed below.",
+    "result": "The installer publishes RTD backgrounds in /opt/rtd/themes/wallpaper and the gallery in /opt/rtd/themes/assets/wallpapers. It does not set the active wallpaper.",
+    "maintenance": "For RTD backgrounds run python3 modules/Theme-Studio/dev/rebuild_sources.py --wallpapers /path/to/RTD.zip from the Themes checkout. This does not rebuild the gallery.",
+    "verification": "Update gallery archives, counts and digests together. Run RTD_TEST_ARCHIVES=1 python3 -m unittest discover -s modules/Theme-Studio/tests -p test_wallpapers.py."
+  },
   "categories": {
     "Animals": 61,
     "Gaming": 2,
