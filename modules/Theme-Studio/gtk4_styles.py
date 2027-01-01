@@ -4,6 +4,8 @@ Use rtd-theme-studio apply-plus jazz --tint-only or clear-plus-colors. Python 3 
 8% tint on windows, 4% on content; no elevation or additional prompts. Managed markers preserve
 unrelated CSS on normal look changes. Explicit reset suspends user CSS and
 filters theme keys in GTK 3/4 settings; Studio snapshots originals for Undo.
+Full Looks and OS presets such as apply-os win10-light add Files surfaces
+after the GTK import, using the same colors as the gallery.
 """
 import hashlib
 from pathlib import Path
@@ -82,6 +84,19 @@ def stylesheet(theme_dir, name, cache):
     text = theme_css(theme_dir, name, cache)
     if theme_dir == HERE or theme_dir.parent.name in COMPACT:
         text += '\n' + (HERE / 'compact.css').read_text() + (HERE / 'compact-controls.css').read_text()
+    if theme_dir.parent.name.startswith('Graphite'):
+        # Graphite paints the inverse surface on the modern Files sidebar,
+        # even when selected directly from Themes rather than as a full Look.
+        text += """
+window.background.nautilus-window .sidebar-pane toolbarview > scrolledwindow,
+window.background.nautilus-window .sidebar-pane toolbarview > placessidebar > scrolledwindow {
+  background: @theme_bg_color; color: @theme_fg_color;
+}
+window.background.nautilus-window .sidebar-pane .navigation-sidebar > row label,
+window.background.nautilus-window .sidebar-pane .navigation-sidebar > row image {
+  color: @theme_fg_color;
+}
+"""
     return text
 
 
@@ -96,6 +111,15 @@ def theme_css(theme_dir, name, cache):
         resources = unpack_resources(bundle, cache)
         text = source.read_text().replace('resource:///', resources.as_uri() + '/')
         return f'{MARKER}\n/* {source.as_uri()} */\n{text}\n'
+    if theme_dir.parent.name.startswith('Orchis'):
+        # GTK named colors cannot contain CSS var(). Fix the user import
+        # without modifying the installed family or breaking relative URLs.
+        text = source.read_text()
+        cleaned = re.sub(r'(@define-color theme_(?:unfocused_)?selected_bg_color )var\(--accent-bg-color\);',
+                         r'\1@accent_color;', text)
+        if cleaned != text:
+            cleaned = cleaned.replace('url("assets/', f'url("{theme_dir.as_uri()}/assets/')
+            return f'{MARKER}\n/* {source.as_uri()} */\n{cleaned}\n'
     if theme_dir.parent.name in LEGACY:
         text = source.read_text()
         if '-UnityDecoration-' in text or text.startswith(CLEANED):
@@ -258,3 +282,161 @@ def highlight_css(path, text=''):
     if path.parent.is_symlink() or path.is_symlink():
         raise ValueError(f'Cannot edit a linked GTK style: {path}')
     return managed_block(path, PLUS_START, PLUS_END, text)
+
+
+def look_surfaces(dark):
+    """Files surface, foreground, sidebar and header used by both the card and GTK."""
+    return (('#27272b', '#f7f7fa', '#343438', '#3c3c40') if dark else
+            ('#ffffff', '#28282d', '#eff0f3', '#fafafa'))
+
+
+def os_surfaces(style, dark):
+    """Match the OS previews without replacing each family's window controls."""
+    if style == 'classic':
+        return (('#232529', '#f5f5f5', '#373b40', '#183a92') if dark else
+                ('#ffffff', '#111111', '#c0c0c0', '#000080'))
+    if style == 'win10':
+        return (('#202020', '#ffffff', '#292929', '#191919') if dark else
+                ('#ffffff', '#171717', '#f3f3f3', '#ffffff'))
+    return (('#242424', '#dedede', '#333333', '#333333') if dark else
+            ('#ffffff', '#252525', '#f2f2f2', '#fafafa'))
+
+
+def look_css(look):
+    """Finish the family import at user priority, including modern Adwaita split views."""
+    style = look['id'].split('-')[0] if 'layout' in look else None
+    dark = look['mode'] == 'dark'
+    bg, ink, side, head = os_surfaces(style, dark) if style else look_surfaces(dark)
+    title_ink = '#ffffff' if style == 'classic' else ink
+    accent = look['color']
+    contrast = palette_ink(accent)
+    controls = ('window.background headerbar windowcontrols > '
+                'button:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)')
+    # GTK 4.16+ uses CSS variables for Libadwaita widgets. Older GTK4
+    # understands named colors only, so never feed it variable declarations.
+    try:
+        import gi
+        gi.require_version('Gtk', '4.0')
+        from gi.repository import Gtk
+        variables = Gtk.get_minor_version() >= 16
+    except (ImportError, ValueError):
+        variables = False
+    modern = f"""
+:root {{
+  --window-bg-color: {bg}; --window-fg-color: {ink};
+  --view-bg-color: {bg}; --view-fg-color: {ink};
+  --headerbar-bg-color: {head}; --headerbar-fg-color: {title_ink};
+  --headerbar-backdrop-color: {head};
+  --sidebar-bg-color: {side}; --sidebar-fg-color: {ink};
+  --sidebar-backdrop-color: {side};
+  --accent-bg-color: {accent}; --accent-fg-color: {contrast};
+}}
+""" if variables else ''
+    surfaces = f"""
+/* RTD Look: {look['id']} */
+@define-color accent_bg_color {accent};
+@define-color accent_fg_color {contrast};
+@define-color theme_selected_bg_color {accent};
+@define-color theme_selected_fg_color {contrast};
+@define-color sidebar_bg_color {side};
+@define-color sidebar_fg_color {ink};
+@define-color sidebar_backdrop_color {side};
+@define-color headerbar_bg_color {head};
+@define-color headerbar_fg_color {title_ink};
+@define-color view_bg_color {bg};
+@define-color view_fg_color {ink};
+@define-color window_bg_color {bg};
+@define-color window_fg_color {ink};
+{modern}
+window.background.nautilus-window,
+window.background.nautilus-window .content-pane,
+window.background.nautilus-window .content-pane toolbarview,
+window.background.nautilus-window .content-pane .view,
+window.background.nautilus-window .content-pane scrolledwindow {{
+  background: {bg}; color: {ink};
+}}
+window.background .sidebar-pane,
+window.background .sidebar-pane toolbarview > scrolledwindow,
+window.background .sidebar-pane toolbarview > placessidebar > scrolledwindow,
+window.background .sidebar-pane toolbarview > stacksidebar.sidebar > scrolledwindow,
+window.background .sidebar-pane .navigation-sidebar,
+window.background.nautilus-window .sidebar-pane scrolledwindow {{
+  background: {side}; color: {ink}; box-shadow: none; border-radius: 0;
+}}
+window.background .sidebar-pane .navigation-sidebar > row,
+window.background.nautilus-window .sidebar-pane row {{
+  color: {ink}; background: transparent;
+}}
+window.background.nautilus-window .sidebar-pane row:hover {{
+  background: alpha({ink}, .08);
+}}
+window.background.nautilus-window .sidebar-pane placessidebar .navigation-sidebar > row label.sidebar-label,
+window.background.nautilus-window .sidebar-pane placessidebar .navigation-sidebar > row image.sidebar-icon,
+window.background.nautilus-window .sidebar-pane .navigation-sidebar > row label,
+window.background.nautilus-window .sidebar-pane .navigation-sidebar > row image {{
+  color: {ink};
+}}
+window.background.nautilus-window .sidebar-pane placessidebar .navigation-sidebar > row:selected,
+window.background.nautilus-window .sidebar-pane row:selected {{
+  background: alpha({accent}, .28); color: {ink}; border-radius: 8px;
+}}
+window.background.nautilus-window headerbar,
+window.background.nautilus-window toolbarview > .top-bar {{
+  background: {head}; color: {title_ink}; box-shadow: none;
+}}
+window.background.nautilus-window headerbar button:not(.suggested-action):not(.destructive-action) {{
+  color: {title_ink};
+}}
+window.background.nautilus-window .content-pane gridview > child:selected,
+window.background.nautilus-window .content-pane listview > row:selected {{
+  background: {accent}; color: {contrast};
+}}
+
+"""
+    if style == 'mac':
+        # Keep WhiteSur's own traffic lights on the left.
+        return surfaces
+    if style in ('classic', 'win10'):
+        classic = style == 'classic'
+        face = side if classic else 'transparent'
+        border = f'2px outset {side}' if classic else '0'
+        return surfaces + f"""
+window.background.nautilus-window headerbar button.image-button:not(.suggested-action):not(.destructive-action) {{
+  color: {ink}; background-color: {face}; border-radius: 0;
+}}
+{controls}, {controls} > image {{
+  background: none; color: {ink}; opacity: 1;
+  box-shadow: none; border: 0; border-radius: 0;
+  margin: 0; padding: 0; -gtk-icon-filter: none;
+  -gtk-icon-size: {'14px' if classic else '16px'};
+}}
+{controls} {{
+  background: {face}; border: {border};
+  min-width: {'18px' if classic else '40px'}; min-height: {'16px' if classic else '30px'};
+}}
+{controls}:hover {{ background: alpha({ink}, .15); }}
+{controls}.close:hover {{ background: #c42b1c; }}
+{controls}.close:hover > image {{ color: white; }}
+"""
+    return surfaces + f"""
+/* Several themes hide the real glyph and paint a bitmap on its parent.
+   Restore the symbolic controls as a unit, including focus/backdrop states. */
+{controls},
+{controls} > image {{
+  background: none; border: 0; box-shadow: none; color: {ink};
+  min-width: 16px; min-height: 16px; padding: 0; margin: 0;
+  opacity: 1; -gtk-icon-size: 16px; -gtk-icon-transform: none;
+}}
+{controls} {{
+  min-width: 26px; min-height: 26px; margin: 0 3px; border-radius: 50%;
+}}
+{controls}.close {{
+  background: alpha({ink}, .12);
+}}
+{controls}:hover {{
+  background: alpha({ink}, .22);
+}}
+{controls}:active {{
+  background: alpha({ink}, .32);
+}}
+"""

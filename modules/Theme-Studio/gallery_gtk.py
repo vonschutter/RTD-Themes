@@ -18,14 +18,14 @@ from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
 import presets
 import wallpapers
 from studio import INTERFACE, SHELL, StudioError
+from gtk4_styles import look_surfaces
 
 VERTICAL = Gtk.Orientation.VERTICAL
 
 
 def window_art(dark, color, *, desktop=False, classic=False, palette=None):
     """Illustrate a Files window, rather than loading foreign CSS into Studio."""
-    bg, ink, side, head = (('#27272b', '#f7f7fa', '#343438', '#3c3c40') if dark else
-                           ('#ffffff', '#28282d', '#eff0f3', '#fafafa'))
+    bg, ink, side, head = look_surfaces(dark)
     palette = palette or {}
     bg = palette.get('view_bg_color', palette.get('theme_base_color', bg))
     ink = palette.get('theme_fg_color', ink)
@@ -36,12 +36,12 @@ def window_art(dark, color, *, desktop=False, classic=False, palette=None):
     if classic:
         head, bg, side = color, '#d4d0c8', '#eeeeee'
     folders = ''
-    for i, label in enumerate(('Home', 'Music', 'Pictures', 'Videos', 'Projects', 'Files')):
+    samples = [('Desktop', 'user-desktop'), ('Documents', 'folder-documents'), ('Downloads', 'folder-download'),
+               ('Music', 'folder-music'), ('Pictures', 'folder-pictures'), ('Videos', 'folder-video')]
+    for i, (label, symbol) in enumerate(samples):
         x, y = 172 + i % 3 * 84, 76 + i // 3 * 74
         folders += f'''<g transform="translate({x} {y})">
-          <path fill="{color}" d="M-21 2q0-5 5-5h11l6 6h15q5 0 5 5v21h-42Z"/>
-          <rect x="-21" y="6" width="42" height="26" rx="4" fill="white" opacity=".23"/>
-          <path stroke="white" opacity=".6" stroke-width="2" d="M-18 7h36"/>
+          {presets.look_folder(color, symbol)}
           <text y="47" text-anchor="middle" fill="{ink}">{label}</text></g>'''
     sidebar = ''.join(f'<text x="32" y="{80+i*27}" fill="{ink}">{label}</text>'
                       for i, label in enumerate(('Home', 'Recent', 'Starred', 'Music', 'Pictures')))
@@ -77,7 +77,9 @@ def window_art(dark, color, *, desktop=False, classic=False, palette=None):
       <path d="M0 49h400M120 49v181" stroke="{ink}" opacity=".12"/>
       <g fill="{'white' if classic else head_ink}"><text x="18" y="32" font-size="24">‹   ›</text>
       <text x="185" y="30" font-size="15" font-weight="bold">Home</text>
-      <text x="321" y="30" font-size="16">≡</text><circle cx="374" cy="24" r="12" opacity=".12"/>
+      <text x="272" y="30" font-size="16">≡</text>
+      <path d="M304 27h10m20-8h9v9h-9z" fill="none" stroke="{'white' if classic else head_ink}" stroke-width="1.6"/>
+      <circle cx="374" cy="24" r="12" opacity=".12"/>
       <text x="368" y="30" font-size="16">×</text></g>
       <rect x="8" y="63" width="104" height="25" rx="6" fill="{color}" opacity=".28"/>
       <circle cx="21" cy="75" r="5" fill="{color}"/>{sidebar}{folders}</g></svg>'''
@@ -131,7 +133,7 @@ def theme_sample(name, directory=''):
 def icon_sample(directory):
     """Read four representative files, not a complete icon index for each variant."""
     base = Path(directory)
-    locations = [base / pattern.format(size) for size in ('scalable', '64', '64x64', '48', '48x48', '96', '32')
+    locations = [base / 'places'] + [base / pattern.format(size) for size in ('scalable', '64', '64x64', '48', '48x48', '96', '32')
                  for pattern in ('places/{}', '{}/places')]
     locations = [p for p in locations if p.is_dir()]
     row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER, margin_top=16, margin_bottom=16)
@@ -219,12 +221,19 @@ class Installed:
                 spec = {'icons': name}
                 card.append(icon_sample(self.inventory['icons'][name]))
                 detail = 'Desktop icons'
-            card.append(Gtk.Label(label=name, xalign=0, ellipsize=3, max_width_chars=26,
+            display_name = name
+            if not themes:
+                base = presets.inherited_icons(self.studio, name)
+                if base:
+                    display_name = name.removeprefix('RTD-Look-').rsplit('-', 1)[0].replace('-', ' ').title()
+                    detail = f'Look folders · {base}'
+            card.append(Gtk.Label(label=display_name, xalign=0, ellipsize=3, max_width_chars=26,
                                   tooltip_text=name, css_classes=['title-3']))
             active = all(self.current.get(k) == v for k, v in spec.items() if k != 'mode')
             card.append(Gtk.Label(label=detail, xalign=0, css_classes=['dim-label']))
-            self.window.button(card, 'In Use' if active else 'Apply', lambda values=spec: self.studio.apply(**values),
-                               suggested=not active).set_sensitive(not active)
+            label = ('Reapply' if themes else 'In Use') if active else 'Apply'
+            self.window.button(card, label, lambda values=spec: self.studio.apply(**values),
+                               suggested=not active).set_sensitive(themes or not active)
             self.installed.append(card)
 
     def update(self, inventory, registry):
@@ -324,7 +333,7 @@ class Wallpapers:
             if all(p.is_file() for p in pair):
                 groups['Mojave · Day and Night'] = pair
             GLib.idle_add(self.ready, groups)
-            return 'Choose a collection to rotate, or browse to set a single picture.'
+            return 'Wallpaper collections ready.'
         self.window.perform(load)
 
     def ready(self, groups):

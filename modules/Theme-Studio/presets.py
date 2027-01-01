@@ -4,6 +4,8 @@ Use rtd-theme-studio apply-plus jazz --tint-only for a soft, reversible window t
 --tint with artwork, or apply-os win10-dark for a layout change.
 Full Plus! and OS presets include GNOME sounds and login; --no-sounds preserves audio.
 Plus! tints bundled Win11 folder and file-manager artwork and inherits app logos.
+Full Looks such as apply-look lagoon-light share their folder vectors with
+the gallery and inherit other icons from the selected family.
 Use install win11 --profile all-colors to prepare every folder palette. A checkout can install its verified
 Win11 archive locally; a missing archive reader may require approval.
 Requires Python 3, GTK and GNOME; user-local assets persist after Undo.
@@ -228,6 +230,7 @@ def apply(studio, group, key, *, tint_shell=False, colors='accent', parts=None, 
         values.update({k: item[k] for k in ('gtk', 'shell', 'icons', 'mode', 'layout')})
         values['cursor'] = pointer(studio, item['mode'] == 'dark', item['layout'] == 'dock')
         values['desktop_style'] = key.split('-')[0]
+        values['look'] = item
         if not values['cursor']:
             notices.append('Using the default pointer.')
     else:
@@ -395,3 +398,73 @@ def palette_icons(studio, item, *, pack=None):
                 shutil.copyfile(path, stage / notice)
         stage.rename(target)
     return name
+
+
+# Only full-color folder artwork is overridden. Leave symbolic sidebar icons,
+# application logos, file types and devices to the Look's selected family.
+LOOK_MARKS = {
+    'user-desktop': 'M-10 12h20v12h-20z M-5 27H5 M0 24v3',
+    'user-home': 'M-9 19l9-8 9 8 M-6 17v9h12v-9',
+    'folder-documents': 'M-6 11h8l5 5v11H-6z M-3 19h7m-7 4h7',
+    'folder-download': 'M0 11v11m-5-5 5 5 5-5 M-8 26H8',
+    'folder-music': 'M-4 23V13l11-2v10 M-4 23a3 2 0 1 1-6 0a3 2 0 1 1 6 0 M7 21a3 2 0 1 1-6 0a3 2 0 1 1 6 0',
+    'folder-pictures': 'M-9 12H9v14H-9z M-8 24l6-6 4 4 3-3 4 4 M4 16h1',
+    'folder-video': 'M-9 12H9v14H-9z M-2 16l5 3-5 3z',
+    'folder-publicshare': 'M-8 26v-4h16v4 M0 12a4 4 0 1 1 0 8a4 4 0 1 1 0-8',
+    'folder-templates': 'M-7 11H3l4 4v12H-7z M3 11v5h4',
+}
+
+
+def look_folder(color, symbol):
+    """Render the same original vector in a Look preview and its scalable icon theme."""
+    if not re.fullmatch('#[0-9a-fA-F]{6}', color):
+        raise ValueError('Invalid Look color.')
+    mark = LOOK_MARKS.get(symbol, '')
+    return f'''<path fill="{color}" d="M-21 2q0-5 5-5h11l6 6h15q5 0 5 5v21h-42Z"/>
+<rect x="-21" y="6" width="42" height="26" rx="4" fill="white" opacity=".23"/>
+<path stroke="white" opacity=".6" stroke-width="2" d="M-18 7h36"/>
+<path d="{mark}" fill="none" stroke="#101624" stroke-opacity=".72" stroke-width="2.1"
+ stroke-linecap="round" stroke-linejoin="round"/>'''
+
+
+def look_icons(studio, look, base):
+    """Keep overlays immutable so changing a palette cannot invalidate older Undo entries."""
+    import hashlib
+    if not re.fullmatch(r'[\w .+-]+', base):
+        raise ValueError('Invalid icon family name.')
+    artwork = {symbol: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -10 48 48" width="64" height="64">'
+               + look_folder(look['color'], symbol) + '</svg>' for symbol in ('folder', 'folder-open', *LOOK_MARKS)}
+    version = hashlib.sha256((base + ''.join(artwork.values())).encode()).hexdigest()[:10]
+    name = f"RTD-Look-{look['id']}-{version}"
+    target = studio.safe(studio.data / 'icons' / name)
+    index = (f'[Icon Theme]\nName={name}\nInherits={base},Adwaita,hicolor\nX-RTD-Base={base}\n'
+             'Directories=places\n\n[places]\nType=Scalable\nSize=64\nMinSize=16\nMaxSize=512\nContext=Places\n')
+    files = {'index.theme': index, **{f'places/{key}.svg': value for key, value in artwork.items()}}
+    if target.is_symlink() or (target / 'places').is_symlink():
+        raise ValueError(f'Cannot use redirected icon theme: {target}')
+    if target.exists():
+        for relative, expected in files.items():
+            path = target / relative
+            if path.is_symlink() or not path.is_file() or path.read_text() != expected:
+                raise ValueError(f'Changed Look icons at {target}. Move the folder aside and retry.')
+        return name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        stage = Path(tmp) / name
+        (stage / 'places').mkdir(parents=True)
+        for relative, text in files.items():
+            (stage / relative).write_text(text)
+        stage.rename(target)
+    return name
+
+
+def inherited_icons(studio, name):
+    """Identify the protected base family for removal checks and saved looks."""
+    if not name or not re.fullmatch(r'RTD-Look-[a-z0-9-]+', name):
+        return None
+    index = studio.safe(studio.data / 'icons' / name / 'index.theme')
+    if index.is_file():
+        match = re.search(r'^X-RTD-Base=(.+)$', index.read_text(), re.M)
+        if match:
+            return match[1]
+    return None

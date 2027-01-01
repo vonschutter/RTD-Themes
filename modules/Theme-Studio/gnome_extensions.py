@@ -4,6 +4,7 @@ Use rtd-theme-studio shell-status or rtd-theme-studio apply --shell Orchis-Dark.
 Python 3, PyGObject and GNOME tools run as the user; interactive installation
 asks permission. RTD_NONINTERACTIVE=1 uses verified staging without opening
 Shell's confirmation dialog. A new login may be needed after staging.
+OS looks set visible dock/panel preferences through the same Undo journal.
 """
 import json
 import os
@@ -551,7 +552,10 @@ def desktop_settings(settings, style, mode, icon_path):
     if mac:
         schema = 'org.gnome.shell.extensions.dash-to-dock'
         values = {'dock-position': "'BOTTOM'", 'extend-height': 'false',
-                  'dock-fixed': 'true', 'dash-max-icon-size': '52', 'show-apps-at-top': 'false'}
+                  'dock-fixed': 'true', 'dash-max-icon-size': '52', 'show-apps-at-top': 'false',
+                  'manualhide': 'false', 'autohide': 'false', 'intellihide': 'false',
+                  'show-favorites': 'true', 'show-running': 'true', 'show-show-apps-button': 'true',
+                  'transparency-mode': "'FIXED'", 'background-opacity': '0.8'}
     else:
         schema = 'org.gnome.shell.extensions.dash-to-panel'
         # Empty per-monitor maps use the single bottom/size defaults on all
@@ -560,6 +564,12 @@ def desktop_settings(settings, style, mode, icon_path):
             '#181818' if mode == 'dark' else '#ededed')
         values = {'panel-position': "'BOTTOM'", 'panel-positions': "'{}'", 'panel-element-positions': "'{}'",
                   'panel-sizes': "'{}'", 'panel-size': '32' if classic else '40',
+                  'panel-lengths': "'{}'", 'panel-anchors': "'{}'", 'intellihide': 'false',
+                  'stockgs-keep-dash': 'false', 'stockgs-keep-top-panel': 'false',
+                  'show-favorites': 'true', 'show-running-apps': 'true',
+                  'trans-use-dynamic-opacity': 'false', 'trans-use-custom-gradient': 'false',
+                  'group-apps-label-font-color': "'#ffffff'" if mode == 'dark' else "'#111111'",
+                  'group-apps-label-font-color-minimized': "'#dddddd'" if mode == 'dark' else "'#333333'",
                   'group-apps': 'false' if classic else 'true',
                   'trans-use-custom-bg': 'true', 'trans-bg-color': repr(background),
                   'trans-use-custom-opacity': 'true', 'trans-panel-opacity': '1.0'}

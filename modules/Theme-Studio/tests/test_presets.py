@@ -1,4 +1,4 @@
-"""Test independent Plus! choices, reversible changes and tinted Win11 folders without elevation or online builds.
+"""Test reversible Looks, OS layouts, folder artwork and independent Plus! choices without elevation or online builds.
 Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
 temporary homes and mock settings keep the host desktop unchanged.
 """
@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gnome_extensions as ext
 import presets
 import sound_themes as audio
-from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND, SHELL, PANEL_ICON, quote
+from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND, SHELL, PANEL_ICON, quote, looks
 
 
 class Settings:
@@ -356,6 +356,10 @@ errors = []
 provider.connect('parsing-error', lambda _, loc, error: errors.append(str(error)))
 for item in presets.plus_themes():
     provider.load_from_data(gtk4_styles.plus_css(item['color'], item['tint']).encode())
+if sys.argv[1] == '4.0':
+    import studio
+    for item in studio.looks() + presets.os_looks():
+        provider.load_from_data(gtk4_styles.look_css(item).encode())
 assert not errors, errors
 """
         for version in ('3.0', '4.0'):
@@ -417,6 +421,51 @@ assert not errors, errors
         self.studio.clear_gtk4()
         self.assertEqual(self.css.read_text(), '/* independent styling */')
 
+    def test_look_folders_match_preview_inherit_apps_and_protect_edits(self):
+        for look in looks():
+            name = presets.look_icons(self.studio, look, 'Base')
+            path = self.studio.data / 'icons' / name
+            self.assertEqual(presets.inherited_icons(self.studio, name), 'Base')
+            self.assertIn('Inherits=Base,Adwaita,hicolor', (path / 'index.theme').read_text())
+            self.assertIn(presets.look_folder(look['color'], 'folder-pictures'),
+                          (path / 'places/folder-pictures.svg').read_text())
+            self.assertFalse((path / 'apps').exists())
+        (path / 'places/folder.svg').write_text('personal')
+        with self.assertRaisesRegex(ValueError, 'Changed Look icons'):
+            presets.look_icons(self.studio, look, 'Base')
+        self.assertEqual((path / 'places/folder.svg').read_text(), 'personal')
+
+    def test_ember_dark_files_and_saved_look_survive_switch_and_undo(self):
+        theme = self.studio.data / 'themes/Graphite-Dark/gtk-4.0/gtk.css'
+        theme.parent.mkdir(parents=True)
+        theme.write_text('.sidebar-pane { background-color: #e0e0e0; }')
+        (self.studio.data / 'icons/default/cursors').mkdir(parents=True)
+        base = self.studio.data / 'icons/Papirus-Dark'
+        base.mkdir(parents=True)
+        (base / 'index.theme').touch()
+        registry = {'graphite': {'paths': [str(theme.parent.parent)]}, 'papirus': {'paths': [str(base)]}}
+        with patch.object(Studio, 'install'), patch.object(Studio, 'registry', return_value=registry):
+            self.studio.apply_look('ember-dark')
+            for path in (self.css, self.css.with_name('gtk-dark.css')):
+                text = path.read_text()
+                self.assertLess(text.index('@import'), text.index('/* RTD Look: ember-dark */'))
+                self.assertIn('background: #343438; color: #f7f7fa;', text)
+                self.assertIn('windowcontrols', text)
+            self.assertEqual(self.settings.get(WM, 'button-layout'), "':minimize,maximize,close'")
+            with self.assertRaisesRegex(StudioError, 'current Look'):
+                self.studio.check_unused(base)
+            self.studio.save_look('workday')
+            saved = json.loads((self.studio.assets / 'looks.json').read_text())['workday']
+            self.assertEqual(saved['icon_base'], 'Papirus-Dark')
+            self.assertIn('papirus', saved['families'])
+            self.studio.recover(True)
+            self.assertEqual(self.css.read_text(), '/* independent styling */')
+            self.studio.apply_look('workday')
+            self.assertIn('RTD Look: ember-dark', self.css.read_text())
+            self.studio.apply(gtk='Graphite-Dark')
+            self.assertNotIn('RTD Look:', self.css.read_text())
+            self.assertIn('background: @theme_bg_color', self.css.read_text())
+
     def test_all_os_layouts_and_undo(self):
         items = presets.os_looks()
         self.assertEqual(len(items), 6)
@@ -433,6 +482,13 @@ assert not errors, errors
                 self.assertTrue(audio.login_entry(self.studio).is_file())
                 self.assertEqual(self.settings.get(audio.SCHEMA, 'event-sounds'), 'true')
                 mac = item['layout'] == 'dock'
+                text = self.css.read_text()
+                self.assertIn('RTD Look: ' + item['id'], text)
+                self.assertNotIn('Restore the symbolic controls', text)
+                if mac:
+                    self.assertEqual(self.settings.get('org.gnome.shell.extensions.dash-to-dock', 'autohide'), 'false')
+                else:
+                    self.assertEqual(self.settings.get('org.gnome.shell.extensions.dash-to-panel', 'panel-lengths'), "'{}'")
                 layout = [ext.DOCK] if mac else [ext.PANEL, ext.APPS_MENU]
                 ensure.assert_called_once_with(self.studio.data, [ext.USER_THEMES, *layout])
                 self.assertEqual(self.settings.get(INTERFACE, 'gtk-theme'), repr(item['gtk']))
@@ -447,6 +503,7 @@ assert not errors, errors
 
     def test_mac_to_community_look_restores_layout_across_processes(self):
         dock = 'org.gnome.shell.extensions.dash-to-dock'
+        self.settings.values[dock, 'background-opacity'] = '0.5'
         self.settings.values[dock, 'dock-position'] = "'LEFT'"
         self.settings.values[INTERFACE, 'cursor-theme'] = "'custom'"
         studio = self.studio
@@ -466,8 +523,10 @@ assert not errors, errors
             self.assertEqual(self.settings.get(dock, 'dock-position'), "'BOTTOM'")
             self.assertEqual(self.settings.get(WM, 'button-layout'), "'close,minimize,maximize:'")
             self.settings.values[ext.SHELL, 'enabled-extensions'] = repr([ext.DOCK, 'new@example', ext.USER_THEMES])
+            self.settings.values[dock, 'background-opacity'] = '0.80000000000000004'
             studio = Studio(settings=self.settings)
             studio.apply_look('aurora-light')
+            self.assertEqual(self.settings.get(dock, 'background-opacity'), '0.5')
             self.assertEqual(self.settings.get(WM, 'button-layout'), "':minimize,maximize,close'")
             self.assertEqual(self.settings.get(INTERFACE, 'cursor-theme'), "'default'")
             self.assertEqual(self.settings.get(dock, 'dock-position'), "'LEFT'")

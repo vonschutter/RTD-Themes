@@ -73,6 +73,16 @@ The following 18 examples show a real GNOME Shell 50.1 desktop at 1600 × 900 wi
 
 [![Aurora Light applied in GNOME with blue folders and the Paper terminal palette](image/README/aurora-light.jpg)](image/README/aurora-light.jpg)
 
+### Files window checks
+
+These are actual Files windows from a disposable Debian 13 session, not the gallery illustrations. Each was opened after applying the corresponding Look. Folder artwork follows the accent; the selected icon theme continues to supply other icons.
+
+| Light | Dark |
+| --- | --- |
+| ![Aurora Light](image/README/files-aurora-light.png) | ![Aurora Dark](image/README/files-aurora-dark.png) |
+| ![Graphite Light](image/README/files-graphite-light.png) | ![Graphite Dark](image/README/files-graphite-dark.png) |
+| ![Lagoon Light](image/README/files-lagoon-light.png) | ![Ember Dark](image/README/files-ember-dark.png) |
+
 ## Titus prompts
 
 These are live Bash sessions with **GNOME Dark** and **DroidSansM Nerd Font, 10 pt**. Both prompts show the same information. Only the ends of the bar change.
@@ -105,4 +115,4 @@ The [Titus examples above](#titus-prompts) use **GNOME Dark**. The other six pal
 | --- | --- |
 | ![Paper: cream background with dark text](image/README/terminal/paper.png) | ![Classic: black background and traditional ANSI colors](image/README/terminal/classic.png) |
 
-See [all ten Theme Studio tabs](../modules/Theme-Studio/README.md).
+See [all ten Theme Studio sections](../modules/Theme-Studio/README.md).

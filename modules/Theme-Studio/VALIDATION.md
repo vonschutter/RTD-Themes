@@ -69,16 +69,17 @@ Check that the receipt lists 40 icon variants, 87 original wallpapers and a sele
 
 ### Screenshots and manual checks
 
-The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all ten Studio tabs.
+The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all ten sidebar pages. Files was checked separately with isolated homes and real Nautilus windows on Debian 13 (48.3) and Ubuntu 26.04 (50.2.2). These X11 checks use private D-Bus sessions and do not test live Shell extension activation.
 
 **To check a release in a disposable GNOME session:**
 
-1. Start with a personal app folder and the distribution’s usual dock. Apply **Mac · Light**, then **Windows 95 Classic · Light**. Check the button side, dock versus panel and title-bar height in a newly opened window.
-2. Switch from **Mac · Dark** to **Aurora Light**. Check that the ordinary layout and pointer return. The categorized app overview should still contain the personal folder.
-3. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.
-4. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](../../doc/GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
-5. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
-6. Apply **Orchis-Dark** under **Customize → GNOME Shell**. Lock and unlock the session. Check that the floating panel returns on the desktop, then reapply the same variant and verify that the dock and wallpaper are unchanged.
+1. Try the sidebar wide and narrow, including switching pages after filtering pictures. Apply Ember Dark and check the sidebar, orange folders, readable controls and **Restart Files…** confirmation. Verify that Undo restores the previous appearance.
+2. Start with a personal app folder and the distribution’s usual dock. Apply **Mac · Light**, then **Windows 95 Classic · Light**. Check the button side, dock versus panel and title-bar height in a newly opened window.
+3. Switch from **Mac · Dark** to **Aurora Light**. Check that the ordinary layout and pointer return. The categorized app overview should still contain the personal folder.
+4. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.
+5. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](../../doc/GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
+6. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
+7. Apply **Orchis-Dark** under **Customize → GNOME Shell**. Lock and unlock the session. Check that the floating panel returns on the desktop, then reapply the same variant and verify that the dock and wallpaper are unchanged.
 
 ### What was verified separately
 

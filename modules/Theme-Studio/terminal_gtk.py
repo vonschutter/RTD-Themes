@@ -1,4 +1,10 @@
-"""Native Terminal tab. Read controls on the main thread, apply on Studio's worker."""
+"""Theme Studio terminal editor, with stacked controls on narrow displays.
+
+Run rtd-theme-studio and choose Terminal to preview colors, fonts and prompts.
+GTK4 and PyGObject are required. The worker applies only explicit user choices;
+package installation and elevation require confirmation. For unattended use
+run rtd-theme-studio --noninteractive list terminal or apply-terminal instead.
+"""
 from gi.repository import Gdk, GLib, Gtk
 import terminal_assets as assets
 import terminal_themes as themes
@@ -42,7 +48,7 @@ def build(window, studio):
     heading.append(title)
     window.button(heading, 'Undo terminal change', lambda: themes.undo(studio))
     page.append(heading)
-    split = Gtk.Box(spacing=24, homogeneous=True)
+    window.terminal_columns = split = Gtk.Box(spacing=24, homogeneous=True)
     page.append(split)
     options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
     right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)

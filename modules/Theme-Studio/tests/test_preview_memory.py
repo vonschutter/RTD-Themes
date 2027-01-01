@@ -1,4 +1,4 @@
-"""Check GTK memory, installed-first galleries, custom slideshows and Plus! choices.
+"""Check GTK memory, sidebar navigation, installed galleries, slideshows and Plus! choices.
 
 Run python3 -B -m unittest discover -s tests -p test_preview_memory.py with
 GTK 4, PyGObject and Libadwaita. Temporary homes and in-memory settings avoid
@@ -77,7 +77,18 @@ with tempfile.TemporaryDirectory() as home:
         window = app.get_active_window()
         states = [window.plus_checks['sounds'].get_active(), window.os_sound.get_active(),
                   len(window.sound_rows['os']) == 6, len(window.sound_rows['plus']) == 19]
+        states.append(len(window.nav_rows) == 10)
+        window.navigation.emit('row-activated', window.nav_rows['manage'])
+        states.append(window.stack.get_visible_child_name() == 'manage')
+        states.append(window.page_title.get_label() == 'Library')
         window.stack.set_visible_child_name('icons')
+        states.append(window.navigation.get_selected_row() == window.nav_rows['icons'])
+        if hasattr(window, 'split'):
+            window.split.set_collapsed(True)
+            window.sidebar_toggle.set_active(True)
+            window.navigation.emit('row-activated', window.nav_rows['looks'])
+            states.append(not window.split.get_show_sidebar())
+            window.split.set_collapsed(False)
         for name in ('theme', 'icons'):
             window.stack.set_visible_child_name(name)
             browser = window.browsers[name]

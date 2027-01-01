@@ -4,6 +4,8 @@
 
 Theme Studio Plus! is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **Theme Studio Plus!**, or open **RTD → Theme Studio Plus!** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
 
+Use the left sidebar to switch sections. The top-left button hides the sidebar for a larger gallery. In a narrow window it opens over the page and closes when you select a section. Search filters only the current page.
+
 | I want to… | Open |
 | --- | --- |
 | Apply a coordinated theme, icons and wallpaper | [Looks](#looks) |
@@ -21,19 +23,21 @@ The [palette and brush](Media_files/rtd-theme-studio.svg) identify Studio in bot
 
 ## Looks
 
-Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card illustrates a Files window, dock, wallpaper and color palette and names the GTK and icon families. It is not a screenshot of the resulting desktop.
+Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card illustrates a Files window, dock, wallpaper and color palette and names the GTK and icon families. The card and the installed folder icons use the same artwork. Application and file-type icons still come from the selected family. The illustration shows the three right-hand window controls and the Files palette, not a live copy of your desktop.
 
-![Looks tab with Aurora, Graphite and Lagoon in light and dark versions](Media_files/preview.png)
+**If Files is already open**, finish transfers and select **Restart Files…**. Confirm to close all Files windows and open Home, or quit and reopen Files later. Open applications can keep the previous GTK stylesheet until they restart. Sandboxed applications may not use the system theme. [Compare six actual Files windows](../../doc/GALLERY.md#files-window-checks).
+
+![Looks sidebar and light and dark desktop previews](Media_files/preview.png)
 
 The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent or family. For example, search for **Aurora** to find its two versions. [See Aurora Light applied to GNOME](../../doc/GALLERY.md#a-community-look).
 
 ## OS Look and Plus!
 
-**OS Look** changes the desktop layout. **Plus!** changes the colors and artwork on top of it. You can use either tab by itself.
+**OS Look** changes the desktop layout. **Plus!** changes the colors and artwork on top of it. You can use either page by itself.
 
-**Sound theme** starts checked on both tabs. Leave **Match each theme** selected to hear the paired sound scheme. Press ▶ on a card to audition its sign-in sound, or pick another set from the list. Uncheck **Sound theme** to keep your current audio settings. [See the pairings and customize events](#sounds).
+**Sound theme** starts checked on both pages. Leave **Match each theme** selected to hear the paired sound scheme. Press ▶ on a card to audition its sign-in sound, or pick another set from the list. Uncheck **Sound theme** to keep your current audio settings. [See the pairings and customize events](#sounds).
 
-![OS Look tab showing all three desktop styles in light and dark versions](Media_files/os-look.png)
+![OS Look with Windows and Mac layout choices](Media_files/os-look.png)
 
 | OS Look | Applications and icons | What changes |
 | --- | --- | --- |
@@ -83,13 +87,13 @@ Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and W
 
 ### Switching full looks
 
-A full look replaces the previous look in one undoable change. Leaving an OS layout restores the dock and panel preferences Studio changed. Mac moves the window controls to the left; other full looks put them on the right. When a full look omits a cursor or accent, the desktop default is used. Your existing app folders and custom names remain in the GNOME overview alongside RTD categories.
+A full look replaces the previous look in one undoable change. Leaving an OS layout restores the dock and panel preferences Studio changed. Mac moves the traffic-light controls to the left and uses a visible bottom dock. Windows uses a full-width bottom panel and right-hand controls. Classic keeps raised buttons and a compact title bar. Other full looks restore right-hand controls. When a full look omits a cursor or accent, the desktop default is used. Your existing app folders and custom names remain in the GNOME overview alongside RTD categories.
 
 Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra toolbar controls, subtitles or larger fonts can increase their height. Switching away removes the compact rules. Reopen applications to reload styles.
 
 ## Wallpapers
 
-![The Wallpapers tab](Media_files/wallpapers.png)
+![The Wallpapers page](Media_files/wallpapers.png)
 
 - **Set one picture:** search by subject or category, or select **Browse**, then **Set Wallpaper**. Setting one picture stops rotation for the selected appearance.
 - **Rotate a collection:** choose a 1–1,440 minute interval, instant changes or a fade, and **Both modes**, **Light only** or **Dark only**. Select **Start Slideshow** on a category. The fade is included in each interval. **Shuffle** randomizes the order once when applied. **Mojave · Day and Night** switches at 06:00 and 18:00 instead.
@@ -131,7 +135,7 @@ All 16 GTK and 16 buildable icon families have [local, checksum-verified source 
 
 ## Sounds
 
-![Sounds tab](Media_files/sounds.png)
+![Sounds page](Media_files/sounds.png)
 
 ### Try a sound scheme
 
@@ -199,7 +203,7 @@ Both standalone installation and RTD Setup verify and unpack the [296-clip archi
 
 [Compare live prompts](../../doc/GALLERY.md#titus-prompts) · [Install fonts](#fonts) · [Troubleshooting](#terminal-troubleshooting)
 
-![Terminal tab with GNOME Dark, Starship · Titus Rounded and DroidSansM Nerd Font](Media_files/terminal.png)
+![Terminal page with prompt, font and color controls](Media_files/terminal.png)
 
 1. Select the terminal. **Ptyxis**, **GNOME Terminal** and **Tilix** use their default profile. Ptyxis shares the font across profiles. For other terminals, choose **Other terminal · shell colors (OSC)**. The emulator must support OSC 4/10/11/12; set its font in the emulator itself.
 2. Select **Bash** or **Zsh**, then choose the **Prompt** before editing colors or fonts. The [Titus prompts](#titus-prompts) set both controls when selected. **Starship · Developer** shows user, host, directory and Git status. **Starship · Compact** shows the path and a prompt symbol. **Classic user@host** and **Minimal path** work without Starship.
@@ -262,7 +266,7 @@ Studio reuses a working Starship installation. Otherwise it offers an account-on
 
 ## Customize
 
-![Customize with Orchis Light, Tela, Adwaita, light mode and a blue accent selected](Media_files/customize.png)
+![Customize with independent theme, icon and wallpaper choices](Media_files/customize.png)
 
 Choose an application theme, Shell theme, icon set, cursor, appearance or accent. Use **Browse…** for your own wallpaper. **Keep current** leaves that component alone. Choose **GNOME default** to clear a custom Shell theme. Select **Apply selected elements** when ready. If another tool installed a theme while Studio was open, use **Refresh installed variants**.
 

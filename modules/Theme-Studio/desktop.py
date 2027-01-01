@@ -2,6 +2,7 @@
 
 Used by rtd-theme-studio apply-os win10-light and reset as the GNOME user.
 Requires PyGObject; no elevation, prompts or writes outside appearance settings.
+Compare the stored and current GVariant values, including rounded dock opacity.
 """
 from gnome_extensions import APPS_MENU, DOCK, PANEL, SHELL, UBUNTU_DOCK, USER_THEMES
 
@@ -26,7 +27,8 @@ def transition(settings, changes, previous, layout):
     for schema, key, before, applied in previous.get('preferences', []):
         if schema not in DASH_SCHEMAS or not settings.has(schema, key):
             continue
-        if settings.get(schema, key) == applied:
+        # GLib prints doubles such as 0.8 as 0.80000000000000004.
+        if unpack(settings.get(schema, key)) == unpack(applied):
             original[schema, key] = before
     # Return settings we no longer own (including inactive dock/panel settings).
     restore = [(schema, key, value) for (schema, key), value in original.items()

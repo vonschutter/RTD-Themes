@@ -8,6 +8,8 @@ Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
 undo restores them. Only the current account changes; no elevation required.
 Use install win11 --profile all-colors to prepare variants without applying them.
 Full Plus! and OS looks include matching sounds unless --no-sounds is selected.
+Use apply-look ember-dark to match Files surfaces and folder accents to a card.
+Quit and reopen Files after finishing transfers to reload user GTK4 styles.
 Use apply-sounds nature --login, preview-sound nature, or reset-sounds.
 Use slideshow --category Nature --minutes 15 to rotate wallpapers with GNOME;
 list wallpapers shows installed choices. No timer service or elevation is needed.
@@ -631,6 +633,10 @@ class Studio:
                             (INTERFACE, 'cursor-theme'), (SHELL, 'name')):
             if self.settings.has(schema, key) and self.settings.get(schema, key) == quote(path.name):
                 raise StudioError('This family is active. Apply another look or reset before removing it.')
+        if path.parent == self.data / 'icons' and self.settings.has(INTERFACE, 'icon-theme'):
+            active = self.settings.get(INTERFACE, 'icon-theme').strip("'")
+            if presets.inherited_icons(self, active) == path.name:
+                raise StudioError('The current Look uses this icon family. Switch icons before removing it.')
         css = self.config / 'gtk-4.0/gtk.css'
         if css.is_file() and path.as_uri() in css.read_text():
             raise StudioError('GTK4 styling still uses this family. Reset styling before removal.')
@@ -780,7 +786,7 @@ class Studio:
                 baseline[key] = [item for item in items if item in DASH]
         return baseline
 
-    def transaction(self, changes, gtk4=None, reset_gtk4=False, plus_style=None, compact=None, defaults=False,
+    def transaction(self, changes, gtk4=None, reset_gtk4=False, look=None, plus_style=None, compact=None, defaults=False,
                     complete=False, layout=None, controllers=(), required_extensions=(),
                     success='Appearance applied. Restart open applications to pick up the new styles.', owner=None, login=None):
         from desktop import ensure_overview, transition
@@ -817,7 +823,7 @@ class Studio:
                   and (compact is not None or complete)):
                 existing = gtk3.read_bytes() if gtk3.is_file() else b''
                 edit_gtk3 = bool(compact or COMPACT_START.encode() in existing or PLUS_START.encode() in existing)
-            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4),
+            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or look),
                                    include_gtk3=edit_gtk3, layout=previous, defaults=overrides, plus=plus, login=login)
             atomic_json(pending, {'snapshot': folder.name})
             try:
@@ -831,8 +837,8 @@ class Studio:
                         compact_gtk3(gtk3, compact)
                     if complete or gtk4:
                         highlight_css(gtk3)
-                if gtk4:
-                    from gtk4_styles import stylesheet
+                if gtk4 or look:
+                    from gtk4_styles import MARKER, look_css, stylesheet
                     baseline = self.gtk4_baseline()
                     if not baseline.exists():
                         shutil.copytree(folder, baseline, symlinks=True)
@@ -841,7 +847,8 @@ class Studio:
                     for name in ('gtk.css', 'gtk-dark.css'):
                         css = target / name
                         css.unlink(missing_ok=True)
-                        css.write_text(stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')))
+                        text = stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')) if gtk4 else MARKER
+                        css.write_text(text + (look_css(look) if look else ''))
                 for version in plus:
                     highlight_css(self.config / version / 'gtk.css', plus_style)
                 if reset_gtk4:
@@ -892,7 +899,7 @@ class Studio:
 
     def gtk4_baselines(self):
         # Older releases kept a private original; the successor shared it
-        # with Theme Manager. Both can exist after an upgrade.
+        # with an earlier release. Both can exist after an upgrade.
         return (self.state / 'gtk4-original', self.state.parent / 'rtd-themes/gtk4-original')
 
     def gtk4_baseline(self):
@@ -950,7 +957,7 @@ class Studio:
 
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
               wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, plus_style=None, complete=False,
-              sounds=None, sound_directory=None, login=None, sound_files=None):
+              sounds=None, sound_directory=None, login=None, sound_files=None, look=None):
         if gtk:
             from theme_archives import Library
             Library(self).prepare({'gtk': gtk})
@@ -1026,7 +1033,7 @@ class Studio:
                 gtk4_path = compatibility
             elif gtk4 or gtk4_theme:
                 raise StudioError('Choose an installed theme with GTK4 CSS.')
-            else:
+            elif not look:
                 # A GTK3-only theme must not leave the previous RTD look pinned.
                 css = self.config / 'gtk-4.0/gtk.css'
                 reset_gtk4 = css.is_file() and not css.is_symlink() and '/* RTD ' in css.read_text()
@@ -1063,7 +1070,7 @@ class Studio:
             from shortcut_icons import install_fallbacks
             install_fallbacks(self, icons)
         from gtk4_styles import COMPACT
-        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, plus_style=plus_style,
+        message = self.transaction(changes, gtk4=gtk4_path, reset_gtk4=reset_gtk4, look=look, plus_style=plus_style,
                                    compact=gtk in COMPACT if gtk else None, complete=complete, layout=layout,
                                    controllers=controllers, required_extensions=requested, login=login)
         if sounds:
@@ -1076,6 +1083,8 @@ class Studio:
             if not any((gtk, icons, wallpaper, shell, complete, accent, cursor, plus_style)):
                 return detail
             message += ' ' + detail
+        if gtk4_path or look or reset_gtk4:
+            notice += ' Finish any transfers, then quit and reopen Files.'
         return message + notice
 
     def apply_look(self, look_id):
@@ -1098,6 +1107,14 @@ class Studio:
             if values.get('wallpaper'):
                 wallpapers, _ = moved_media()
                 values['wallpaper'] = str(wallpapers.get(Path(values['wallpaper']), values['wallpaper']))
+            style = next((item for item in looks() + presets.os_looks() if item['id'] == look.get('style')), None)
+            if style:
+                values['look'] = style
+                base = look.get('icon_base')
+                if base:
+                    if not isinstance(base, str) or base not in self.installed()['icons']:
+                        raise StudioError('The saved icon family is missing. Reinstall it in Icons and retry.')
+                    values['icons'] = presets.look_icons(self, style, base)
             return self.apply(complete=True, **values)
         for family in (look['theme_family'], look['icon_family']):
             self.install(family)
@@ -1115,11 +1132,11 @@ class Studio:
                 return (opposite, not matches, 'compact' in lowered, len(name), name)
             return sorted(available, key=score)[0]
         gtk = variant(look['theme_family'], 'gtk')
-        icons = variant(look['icon_family'], 'icons')
+        icons = presets.look_icons(self, look, variant(look['icon_family'], 'icons'))
         shell = gtk if gtk in inventory['shell'] else ''
         accent = look['accent'] if self.settings.has(INTERFACE, 'accent-color') else None
         message = self.apply(gtk=gtk, shell=shell, icons=icons, mode=look['mode'],
-                             accent=accent, wallpaper=str(self.wallpaper(look)), complete=True)
+                             accent=accent, wallpaper=str(self.wallpaper(look)), complete=True, look=look)
         if accent is None:
             message += ' Native accent unchanged: this GNOME version has no accent-color setting.'
         return message
@@ -1153,11 +1170,18 @@ class Studio:
         values['mode'] = 'dark' if 'prefer-dark' in self.settings.get(INTERFACE, 'color-scheme') else 'light'
         registry = self.registry()
         selected = {values.get(k) for k in ('gtk', 'icons', 'cursor', 'shell', 'gtk4_theme')}
+        base = presets.inherited_icons(self, values.get('icons'))
+        selected.add(base)
+        style = re.search(r'/\* RTD Look: ([a-z0-9-]+) \*/', contents)
         families = [key for key, entry in registry.items() if any(Path(p).name in selected for p in entry['paths'])]
         with self.lock():
             saved = read_json(self.assets / 'looks.json', {})
             saved[name] = {'settings': values, 'families': families,
                            'profiles': {f: registry[f].get('profile', 'default') for f in families}}
+            if style:
+                saved[name]['style'] = style[1]
+                if base and values['icons'].startswith('RTD-Look-' + style[1] + '-'):
+                    saved[name]['icon_base'] = base
             atomic_json(self.assets / 'looks.json', saved)
         return f'Saved {name}.'
 

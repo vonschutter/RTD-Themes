@@ -7,6 +7,8 @@ changes before elevation. Reset confirms before setting aside personal GTK
 styles and offers to quit Files; Undo restores the previous appearance.
 Plus! previews full desktops and tinted Win11 folders without installation. Check
 only the appearance components you want to apply in one undoable change.
+Select a page in the collapsible sidebar. Restart Files only after confirming
+that transfers are complete; this closes all Files windows and opens Home.
 Use Wallpapers to browse or rotate pictures; choose installed Themes or Icons
 first, then Add or Remove to manage families. Library groups saved looks and recovery.
 Full Plus! and OS cards pair event sounds with GNOME login audio by default.
@@ -23,7 +25,7 @@ import presets
 import sound_themes
 
 from studio import ACCENTS, INTERFACE, StudioError, catalog, looks, read_json
-from gtk4_styles import tint_sample
+from gtk4_styles import os_surfaces, tint_sample
 
 
 def plus_preview(item, dark):
@@ -99,10 +101,8 @@ def desktop_preview(item):
     mac = item['layout'] == 'dock'
     classic = item['id'].startswith('classic-')
     dark = item['mode'] == 'dark'
-    paper = '#28292c' if dark else '#fafafa'
-    bar = ('#383c41' if dark else '#c0c0c0') if classic else paper
-    ink = '#eeeeee' if dark else '#333333'
-    strip = item['color'] if classic else bar
+    paper, ink, side, strip = os_surfaces(item['id'].split('-')[0], dark)
+    bar = side if classic else strip
     buttons = ''.join(f'<circle cx="{162+i*17}" cy="78" r="6" fill="{c}"/>'
                       for i, c in enumerate(('#ff605c', '#ffbd44', '#00ca4e')))
     if not mac:
@@ -115,7 +115,7 @@ def desktop_preview(item):
 <rect x="131" y="69" width="300" height="167" rx="8" fill="#000" opacity=".18"/>
 <rect x="132" y="56" width="296" height="170" rx="{12 if mac else 0}" fill="{paper}" stroke="{bar}" stroke-width="5"/>
 <rect x="134" y="58" width="292" height="39" rx="{10 if mac else 0}" fill="{strip}"/>{buttons}
-<path d="M138 98h90v122h-90z" fill="{ink}" opacity=".09"/>
+<path d="M138 98h90v122h-90z" fill="{side}"/>
 <rect x="144" y="112" width="78" height="19" rx="3" fill="{item['color']}"/>
 <path d="M153 148h57m-57 18h43m-43 18h55m44-59h131m-131 18h92m-92 18h110" stroke="{ink}" opacity=".37" stroke-width="5"/>
 <rect x="342" y="185" width="68" height="25" rx="{7 if mac else 0}" fill="{item['color']}"/>
@@ -143,43 +143,50 @@ def create_application(studio):
 
     class Window(Adw.ApplicationWindow):
         def __init__(self, app):
-            super().__init__(application=app, title='Theme Studio Plus!', default_width=1120, default_height=800)
+            super().__init__(application=app, title='Theme Studio Plus!', default_width=1240, default_height=820)
             Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(str(presets.MEDIA))
             self.set_icon_name('rtd-theme-studio')
             self.busy = False
             provider = Gtk.CssProvider()
-            provider.load_from_data(b'.studio-card { padding: 14px; } .plus-preview { padding: 0; } .studio-tabs button { padding: 5px 8px; min-width: 0; }')
+            provider.load_from_data(b'.studio-card { padding: 14px; } .plus-preview { padding: 0; } .studio-nav row { padding: 10px 12px; }')
             Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             self.connect('close-request', lambda *_: self.busy)
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.set_content(root)
             header = Adw.HeaderBar()
-            header.set_title_widget(Adw.WindowTitle(title='Theme Studio Plus!', subtitle='Your desktop, composed by you'))
+            header.set_title_widget(Adw.WindowTitle(title='Theme Studio Plus!'))
+            self.sidebar_toggle = Gtk.ToggleButton(icon_name='sidebar-show-symbolic',
+                                                   tooltip_text='Show or hide the sidebar', active=True)
+            header.pack_start(self.sidebar_toggle)
             root.append(header)
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, vexpand=True)
             self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
                                    margin_start=24, margin_end=24, margin_top=12, margin_bottom=16)
-            root.append(self.content)
+            body.append(self.content)
             from gallery_gtk import Wallpapers, Installed, theme_sample
             self.search = Gtk.SearchEntry(placeholder_text='Search looks, themes, icons and wallpapers…')
             self.search.connect('search-changed', self.filter_items)
-            # Keep the tabs in place when switching to the longer event list.
+            # Each page keeps its own content; navigation never rebuilds the window.
             self.event_search = Gtk.SearchEntry(placeholder_text='Find a sound event or clip…')
             searches = Gtk.Stack()
             searches.add_named(self.search, 'looks')
             searches.add_named(self.event_search, 'events')
-            self.content.append(searches)
-            self.stack = Gtk.Stack(vexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
-            switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER)
-            switcher.add_css_class('studio-tabs')
-            tabs = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
-                                       vscrollbar_policy=Gtk.PolicyType.NEVER)
-            tabs.set_child(switcher)
-            self.content.append(tabs)
+            heading = Gtk.Box(spacing=16)
+            self.page_title = Gtk.Label(xalign=0, hexpand=True, css_classes=['title-1'])
+            heading.append(self.page_title)
+            searches.set_size_request(250, -1)
+            heading.append(searches)
+            self.content.append(heading)
+            self.stack = Gtk.Stack(vexpand=True, hhomogeneous=False, vhomogeneous=False, transition_type=Gtk.StackTransitionType.CROSSFADE)
             self.content.append(self.stack)
             def switch_search(stack, _):
                 events = stack.get_visible_child_name() == 'sounds'
                 searches.set_visible_child_name('events' if events else 'looks')
                 name = stack.get_visible_child_name()
+                title = stack.get_page(stack.get_visible_child()).get_title()
+                self.page_title.set_label(title)
+                self.search.props.placeholder_text = f'Search {title.lower()}…'
+                self.navigation.select_row(self.nav_rows[name])
                 searches.set_visible(name not in ('manage', 'terminal', 'elements'))
                 self.search.set_text('')
                 self.filter_items()
@@ -304,8 +311,9 @@ def create_application(studio):
             self.sound_page()
             self.elements()
             self.manage()
-            switcher.get_layout_manager().set_homogeneous(False)
+            self.build_sidebar(root, body)
             self.stack.connect('notify::visible-child-name', switch_search)
+            switch_search(self.stack, None)
             status = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10,
                              margin_start=24, margin_end=24, margin_bottom=16)
             self.spinner = Gtk.Spinner()
@@ -317,8 +325,91 @@ def create_application(studio):
                                                 propagate_natural_height=True, hexpand=True)
             message_scroll.set_child(self.message)
             status.append(message_scroll)
-            root.append(status)
+            self.restart = Gtk.Button(label='Restart Files…', visible=False, valign=Gtk.Align.CENTER)
+            self.restart.connect('clicked', self.restart_files)
+            status.append(self.restart)
+            body.append(status)
             self.refresh()
+
+        def build_sidebar(self, root, body):
+            icons = {'looks': 'applications-graphics-symbolic', 'os': 'computer-symbolic',
+                     'plus': 'starred-symbolic', 'wallpapers': 'preferences-desktop-wallpaper-symbolic',
+                     'theme': 'color-select-symbolic', 'icons': 'view-grid-symbolic',
+                     'terminal': 'utilities-terminal-symbolic', 'sounds': 'audio-volume-high-symbolic',
+                     'elements': 'preferences-system-symbolic', 'manage': 'folder-saved-search-symbolic'}
+            self.navigation = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE,
+                                          css_classes=['navigation-sidebar', 'studio-nav'])
+            self.nav_rows = {}
+            for page in self.stack.get_pages():
+                name = page.get_name()
+                row = Gtk.ListBoxRow()
+                line = Gtk.Box(spacing=13)
+                line.append(Gtk.Image(icon_name=icons[name], pixel_size=18))
+                line.append(Gtk.Label(label=page.get_title(), xalign=0))
+                row.set_child(line)
+                self.nav_rows[name] = row
+                self.navigation.append(row)
+                if name in ('wallpapers', 'elements'):
+                    row.set_header(Gtk.Separator(margin_top=10, margin_bottom=10))
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_width=195)
+            scroll.set_child(self.navigation)
+            if hasattr(Adw, 'OverlaySplitView'):
+                self.split = Adw.OverlaySplitView(sidebar=scroll, content=body, min_sidebar_width=200,
+                                                  max_sidebar_width=246, sidebar_width_fraction=.2)
+                root.append(self.split)
+                self.set_size_request(620, 560)
+                narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 960px'))
+                narrow.add_setter(self.split, 'collapsed', True)
+                narrow.add_setter(self.terminal_columns, 'orientation', Gtk.Orientation.VERTICAL)
+                narrow.add_setter(self.terminal_columns, 'homogeneous', False)
+                self.add_breakpoint(narrow)
+                # Keep a rooted focus target while the overlay takes focus,
+                # even if a gallery just replaced its last focused thumbnail.
+                def focus_toggle(toggle, _):
+                    if toggle.get_active() and self.split.get_collapsed():
+                        toggle.grab_focus()
+
+                self.sidebar_toggle.connect('notify::active', focus_toggle)
+                target, prop = self.split, 'show-sidebar'
+            else:
+                # Libadwaita before 1.4 has no overlay split view.
+                target = Gtk.Revealer(child=scroll, transition_type=Gtk.RevealerTransitionType.SLIDE_RIGHT)
+                panes = Gtk.Box(vexpand=True)
+                panes.append(target)
+                panes.append(body)
+                root.append(panes)
+                prop = 'reveal-child'
+            from gi.repository import GObject
+            self.sidebar_toggle.bind_property('active', target, prop,
+                GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+
+            def activate(_list, row):
+                self.stack.set_visible_child_name(next(k for k, v in self.nav_rows.items() if v == row))
+                if hasattr(self, 'split') and self.split.get_collapsed():
+                    self.split.set_show_sidebar(False)
+
+            self.navigation.connect('row-activated', activate)
+
+        def restart_files(self, _button):
+            def restart():
+                executable = requirements.system_tool('nautilus')
+                if not executable:
+                    raise StudioError('Files is not installed. Reopen your file manager to reload the theme.')
+                if not self.confirm_requirement('This closes all Files windows and opens Home. Finish any file '
+                                                'transfers first.', title='Restart Files?', action='Restart Files'):
+                    return 'Files left open. Quit it when ready to reload the new styles.'
+                if not quit_files(executable):
+                    raise StudioError('Files is still running. Finish transfers and quit it manually.')
+                Gio.Subprocess.new([executable, '--new-window', str(studio.home)], Gio.SubprocessFlags.NONE)
+                return 'Files restarted with the new styles.'
+            self.perform(restart)
+
+        def style_version(self):
+            try:
+                status = (studio.config / 'gtk-4.0/gtk.css').lstat()
+                return status.st_ino, status.st_mtime_ns
+            except OSError:
+                return None
 
         def preset_grid(self, group, title, items, description):
             page = self.page(group, title)
@@ -497,7 +588,7 @@ def create_application(studio):
                                row_spacing=12, column_spacing=12, valign=Gtk.Align.START)
 
         def grid(self, name, title):
-            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
             flow = self.flow()
             scroll.set_child(flow)
             self.stack.add_titled(scroll, name, title)
@@ -515,7 +606,10 @@ def create_application(studio):
             if self.busy:
                 return
             self.busy = True
+            self.previous_style = self.style_version()
             self.content.set_sensitive(False)
+            self.navigation.set_sensitive(False)
+            self.restart.set_sensitive(False)
             self.spinner.start()
             self.message.set_label('Playing preview…' if preview else
                                    'Preparing your selection… Please keep this window open.')
@@ -561,6 +655,11 @@ def create_application(studio):
         def finished(self, message, failed=False, preview=False):
             self.busy = False
             self.content.set_sensitive(True)
+            self.navigation.set_sensitive(True)
+            self.restart.set_sensitive(True)
+            if not failed and not preview:
+                self.restart.set_visible(self.previous_style != self.style_version()
+                                         and bool(requirements.system_tool('nautilus')))
             self.spinner.stop()
             self.message.set_label(message)
             if not preview:
@@ -585,7 +684,7 @@ def create_application(studio):
                 child.set_visible(query in text)
 
         def page(self, name, title):
-            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=12,
                           margin_bottom=16, margin_start=12, margin_end=12)
             scroll.set_child(box)
