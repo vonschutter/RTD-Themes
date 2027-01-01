@@ -1,10 +1,11 @@
 #!/bin/bash
 #::                         RTD THEMES // Linux
 #:: Author(s):    SLS and the RTD team
-#:: Version:      1.03
+#:: Version:      1.04
 #:: Purpose:      Bootstrap Theme Studio Plus! or dispatch appearance and legacy asset tasks.
 #:: Value:        Both modes install Studio and generated assets together in /opt/rtd/themes.
 #:: Usage:        Install system-wide with consent. Open Studio without sudo.
+#::               Stage only the closest wallpaper size, not the complete archive set.
 #:: Examples:     bash plus-themes.sh --install
 #::               bash plus-themes.sh --install --root /absolute/test-root (unattended, no sudo)
 #::               bash plus-themes.sh --studio list os
@@ -13,7 +14,7 @@
 #:: Dependencies: Bash, Git, Python 3.10+ and modules/installer/install.py from main.
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 PUBLICATION=$(basename "$0" .sh | cut -c 1-3 | tr '[:lower:]' '[:upper:]'); PUBLICATION="${PUBLICATION} Simple Global Theme Install"
-VERSION="1.03"
+VERSION="1.04"
 
 # This part must work without a checkout or RTD Core. With curl | bash, $0 is
 # bash and stdin contains the script, not a terminal or a file we can reopen.
@@ -99,13 +100,14 @@ theme::install() (
     trap 'rm -rf -- "$stage"' EXIT
     checkout=$stage/themes
     echo "Downloading RTD Themes from main..."
-    git -c transfer.fsckObjects=true clone --depth 1 --no-local --single-branch --no-tags --branch main -- \
+    export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=''
+    git -c credential.helper= -c transfer.fsckObjects=true clone --filter=blob:none --sparse --depth 1 --no-local --single-branch --no-tags --branch main -- \
         https://github.com/vonschutter/RTD-Themes.git "$checkout"
     revision=$(git -C "$checkout" rev-parse --verify 'refs/remotes/origin/main^{commit}')
     [[ $(git -C "$checkout" rev-parse HEAD) == "$revision" ]] || { echo "Invalid main checkout." >&2; exit 1; }
     # Keep the standalone Git receipt but omit maintainer tools and tests.
-    git -C "$checkout" sparse-checkout set --no-cone '/*' '!/AGENTS.md' '!**/tests/' \
-        '!/modules/Theme-Studio/dev/' '!/modules/installer/install.json'
+    git -c credential.helper= -C "$checkout" sparse-checkout set --no-cone '/*' '!/AGENTS.md' '!**/tests/' \
+        '!/modules/Theme-Studio/dev/' '!/modules/installer/install.json' '!/modules/installer/payloads/'
     python3 -I -B "$checkout/modules/installer/install.py" "${root:-/}" "$revision"
 )
 
