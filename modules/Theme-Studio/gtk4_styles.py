@@ -5,12 +5,16 @@ Use rtd-theme-studio apply-plus jazz --tint-only or clear-plus-colors. Python 3 
 unrelated CSS on normal look changes. Explicit reset suspends user CSS and
 filters theme keys in GTK 3/4 settings; Studio snapshots originals for Undo.
 Full Looks and OS presets such as apply-os win10-light add Files surfaces
-after the GTK import, using the same colors as the gallery.
+after the GTK import, using the same colors as the gallery. The optional
+Files extension reuses this renderer for live light/dark and accent changes.
 """
 import hashlib
 from pathlib import Path
 import re
 import tempfile
+
+ACCENTS = ('blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'slate')
+COLORS = ('#3584e4', '#2190a4', '#3a944a', '#c88800', '#ed5b00', '#e62d42', '#d56199', '#9141ac', '#6f8396')
 
 HERE = Path(__file__).resolve().parent / 'gtk4'
 MARKER = '/* RTD Theme Studio */'
@@ -440,3 +444,30 @@ window.background.nautilus-window headerbar button.image-button:not(.suggested-a
   background: alpha({ink}, .32);
 }}
 """
+
+
+def live_palette(text, scheme, accent):
+    """Follow separate GNOME preference changes without rewriting a saved Look."""
+    match = re.search(r'/\* RTD Look: ([a-z0-9-]+)-(dark|light) \*/', text)
+    if not match or not scheme:
+        return ''
+    family, initial = match.groups()
+    mode = 'dark' if scheme == 'prefer-dark' else 'light'
+    color = re.search(r'@define-color accent_bg_color (#[0-9a-fA-F]{6});', text[match.end():])
+    if not color:
+        return ''
+    original = color[1]
+    selected = COLORS[ACCENTS.index(accent)] if accent in ACCENTS else original
+    layout = family in ('win10', 'classic', 'mac')
+    if layout and accent == 'blue':
+        selected = original  # Preserve the specific blue used by each OS.
+    if mode == initial and selected == original:
+        return ''
+    look = dict(id=f'{family}-{mode}', mode=mode, color=selected)
+    if layout:
+        look['layout'] = 'dock' if family == 'mac' else 'panel'
+    overlay = look_css(look)
+    # A Plus! wash must remain above the changed base surfaces.
+    if PLUS_START in text and PLUS_END in text:
+        overlay += text.partition(PLUS_START)[2].partition(PLUS_END)[0]
+    return overlay

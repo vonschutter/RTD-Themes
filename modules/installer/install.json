@@ -10,6 +10,7 @@
     "modules/Theme-Studio/install_support.py",
     "modules/Theme-Studio/studio.py",
     "modules/Theme-Studio/studio_gtk.py",
+    "modules/Theme-Studio/rtd_live_files.py",
     "modules/Theme-Studio/wallpapers.py",
     "modules/Theme-Studio/gallery_gtk.py",
     "modules/Theme-Studio/theme_archives.py",

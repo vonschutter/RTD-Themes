@@ -7,7 +7,8 @@ changes before elevation. Reset confirms before setting aside personal GTK
 styles and offers to quit Files; Undo restores the previous appearance.
 Plus! previews full desktops and tinted Win11 folders without installation. Check
 only the appearance components you want to apply in one undoable change.
-Select a page in the collapsible sidebar. Restart Files only after confirming
+Library offers optional live Files styling through nautilus-python. A single
+restart loads the extension. Restart Files only after confirming
 that transfers are complete; this closes all Files windows and opens Home.
 Use Wallpapers to browse or rotate pictures; choose installed Themes or Icons
 first, then Add or Remove to manage families. Library groups saved looks and recovery.
@@ -967,6 +968,7 @@ def create_application(studio):
 
         def manage(self):
             from gnome_extensions import enable_recovery
+            from desktop import live_files
             box = self.page('manage', 'Library')
             clamp = Adw.Clamp(maximum_size=760)
             groups = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
@@ -1001,6 +1003,10 @@ def create_application(studio):
             self.saved = Gtk.DropDown(enable_search=True)
             self.apply_saved_button = action('Apply', self.apply_saved)
             self.saved_row = row(saved, 'Apply a Saved Look', '', self.saved, self.apply_saved_button)
+            integration = group('GNOME Files')
+            self.live_files_button = action('Enable…', lambda *_: self.perform(
+                lambda: live_files(studio, 'off' if live_files(studio, 'status') == 'on' else 'on')))
+            self.live_files_row = row(integration, 'Live Theme Updates', '', self.live_files_button)
             recovery = group('Undo &amp; Recovery')
             self.undo_button = action('Undo', lambda *_: self.perform(lambda: studio.recover(True)))
             self.recover_button = action('Recover', lambda *_: self.perform(studio.recover))
@@ -1086,6 +1092,11 @@ def create_application(studio):
             try:
                 from theme_archives import Library
                 self.update_sound_status()
+                from desktop import live_files
+                enabled = live_files(studio, 'status') == 'on'
+                self.live_files_button.set_label('Disable…' if enabled else 'Enable…')
+                self.live_files_row.set_subtitle('Enabled for your account. Restart Files once after setup.' if enabled
+                    else 'Apply Studio styles in open Files windows without closing them.')
                 inventory = studio.installed()
                 bundled_gtk = Library(studio).catalog['gtk']
                 for kind, selector in self.selectors.items():

@@ -1,7 +1,9 @@
 """Preserve original layout and menu settings across Theme Studio Plus! changes.
 
 Used by rtd-theme-studio apply-os win10-light and reset as the GNOME user.
-Requires PyGObject; no elevation, prompts or writes outside appearance settings.
+Use rtd-theme-studio live-files on|off|status to manage the optional per-user
+Files extension. Requires PyGObject and Nautilus 43+. Only installing the
+loader needs admin consent. --noninteractive uses the normal unattended policy.
 Compare the stored and current GVariant values, including rounded dock opacity.
 """
 from gnome_extensions import APPS_MENU, DOCK, PANEL, SHELL, UBUNTU_DOCK, USER_THEMES
@@ -115,3 +117,42 @@ def ensure_overview(settings):
     if result != existing:
         grid.set_strv('folder-children', result)
     settings.Gio.Settings.sync()
+
+
+def live_files(studio, action):
+    """Manage only our extension link. Never run or replace an unrelated module."""
+    from pathlib import Path
+    from studio import StudioError
+    import theme_requirements as requirements
+
+    source = Path(__file__).resolve().with_name('rtd_live_files.py')
+    target = studio.data / 'nautilus-python/extensions' / source.name
+    owned = target.is_symlink() and target.readlink() == source
+    if action == 'status':
+        return 'on' if owned and source.is_file() else 'off'
+    studio.safe(target.parent)
+    if not owned and (target.exists() or target.is_symlink()):
+        raise StudioError(f'Another extension exists at {target}. Move it aside before retrying.')
+    if action == 'off':
+        if owned:
+            if not requirements.confirm('Remove only the Theme Studio extension link for this account? '
+                                        'The system package will stay installed.',
+                                        title='Disable live themes in Files?', action='Disable'):
+                raise requirements.Cancelled('Live updates left enabled.')
+            target.unlink()
+        return 'Live updates disabled. Quit and reopen Files once to unload the extension.'
+    if action != 'on' or not source.is_file():
+        raise StudioError('The Files extension is missing. Update RTD Themes before retrying.')
+    if not requirements.system_tool('nautilus'):
+        raise StudioError('Live updates require GNOME Files (Nautilus 43 or newer).')
+    if not owned and not requirements.confirm(
+            'Load Theme Studio’s stylesheet monitor in Files for your account? It watches completed theme '
+            'changes, not your documents. Restart Files once after enabling. No windows will close now.',
+            title='Enable live themes in Files?', action='Enable'):
+        raise requirements.Cancelled('Live updates left disabled.')
+    requirements.require('nautilus-python')
+    with studio.lock():
+        if not owned:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.symlink_to(source)
+    return 'Live updates enabled. Finish transfers, then quit and reopen Files once to load the extension.'

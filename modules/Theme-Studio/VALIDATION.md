@@ -81,6 +81,10 @@ The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Way
 6. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
 7. Apply **Orchis-Dark** under **Customize → GNOME Shell**. Lock and unlock the session. Check that the floating panel returns on the desktop, then reapply the same variant and verify that the dock and wallpaper are unchanged.
 
+### Live Files updates
+
+In a disposable desktop profile, enable **Library → GNOME Files → Live Theme Updates** before opening Files. Keep the same window open. Apply Ember Dark, change Appearance to light, choose a green accent, apply Aurora Light and use Undo. Verify that the surfaces and selection change without the Nautilus PID changing. Disable the extension and restart Files once to test removal. [Automated checks](tests/test_live_files.py) also cover cancelled installation, unrelated links, in-progress transactions and provider replacement.
+
 ### What was verified separately
 
 - All 33 source families installed with the default build profile in disposable homes with Python network downloads blocked. The automated digest test alone does not build every family or profile.

@@ -1,6 +1,7 @@
 """Resolve a selected theme's requirements without running the theme as root.
 
 Called by Studio or directly: python3 theme_requirements.py bsdtar.
+Use nautilus-python instead of bsdtar to prepare the optional Files extension.
 Requires Python 3 and a supported system package manager. In unattended
 mode (RTD_NONINTERACTIVE=1) dependency repairs use sudo -n, never a dialog.
 Only distro package-manager commands and the package names listed here cross
@@ -9,6 +10,7 @@ existing workflow, so successful setup resumes the exact selection.
 """
 
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -24,6 +26,7 @@ class Cancelled(Exception):
 
 # Executable -> package provider for APT, DNF/Yum and Zypper, respectively.
 PROVIDERS = {
+    'nautilus-python': ('python3-nautilus', 'nautilus-python', 'nautilus-extension-python'),
     'canberra-gtk-play': ('gnome-session-canberra', 'libcanberra-gtk3', 'libcanberra-gtk3-0'),
     **{tool: ('fontconfig',) * 3 for tool in ('fc-list', 'fc-cache', 'fc-scan')},
     **{tool: (tool,) * 3 for tool in ('starship', 'bash', 'zsh', 'xterm', 'gnome-terminal', 'tilix', 'ptyxis')},
@@ -87,8 +90,23 @@ def confirm(message, *, title='Install theme requirements?', action='Install and
     raise ValueError(message + ' Open Theme Studio Plus! in a desktop session or terminal to confirm.')
 
 
+def available(command):
+    if command != 'nautilus-python':
+        return bool(shutil.which(command))
+    # This package is a shared library, not a command on PATH. Ensure the
+    # Nautilus 4 introspection bindings and extension loader are both present.
+    libraries = ('lib*', 'lib/*-linux-*')
+    if not any(path.is_file() for folder in libraries for path in
+               Path('/usr').glob(folder + '/nautilus/extensions-4/libnautilus-python.so')):
+        return False
+    return subprocess.run(['/usr/bin/python3', '-I', '-B', '-c',
+                           'import gi; from gi.repository import Nautilus; '
+                           'assert Nautilus._version.startswith("4.") and Nautilus.MenuProvider'],
+                          stderr=subprocess.DEVNULL, check=False).returncode == 0
+
+
 def require(*commands):
-    missing = [cmd for cmd in dict.fromkeys(commands) if not shutil.which(cmd)]
+    missing = [cmd for cmd in dict.fromkeys(commands) if not available(cmd)]
     if not missing:
         return
     if any(cmd not in PROVIDERS for cmd in missing):
@@ -117,7 +135,7 @@ def require(*commands):
                             text=True, errors='replace', check=False)
     if result.returncode == 126:
         raise Cancelled('Authorization cancelled. Your selection is unchanged.')
-    if result.returncode or any(not shutil.which(cmd) for cmd in missing):
+    if result.returncode or any(not available(cmd) for cmd in missing):
         details = (result.stdout or '').strip()[-800:]
         raise ValueError(f'Could not prepare {names}. Check authorization and the package repositories, '
                          f'then retry the same selection.\n{details}')

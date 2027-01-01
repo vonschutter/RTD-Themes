@@ -25,7 +25,7 @@ The [palette and brush](Media_files/rtd-theme-studio.svg) identify Studio in bot
 
 Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card illustrates a Files window, dock, wallpaper and color palette and names the GTK and icon families. The card and the installed folder icons use the same artwork. Application and file-type icons still come from the selected family. The illustration shows the three right-hand window controls and the Files palette, not a live copy of your desktop.
 
-**If Files is already open**, finish transfers and select **Restart Files…**. Confirm to close all Files windows and open Home, or quit and reopen Files later. Open applications can keep the previous GTK stylesheet until they restart. Sandboxed applications may not use the system theme. [Compare six actual Files windows](../../doc/GALLERY.md#files-window-checks).
+**To switch Looks without closing Files**, enable [Live Theme Updates](#live-theme-updates-in-files) once. Otherwise, finish transfers and select **Restart Files…**. Confirm to close all Files windows and open Home, or quit and reopen Files later. Open applications can keep the previous GTK stylesheet until they restart. Sandboxed applications may not use the system theme. [Compare six actual Files windows](../../doc/GALLERY.md#files-window-checks).
 
 ![Looks sidebar and light and dark desktop previews](Media_files/preview.png)
 
@@ -296,6 +296,22 @@ A saved look records the appearance components, local wallpaper path, mode, acce
 **If Files still shows the previous style**, finish any file transfers, then select **Also quit Files** in the reset dialog. Reopen Files after reset. Closing just a window may leave Nautilus running with the old stylesheet. From a terminal, use `nautilus --quit` after reset. Restart any other affected applications too.
 
 For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop and terminal Undo leave installed assets in place.
+
+### Live theme updates in Files
+
+Open **Library → GNOME Files → Live Theme Updates → Enable…**. This optional extension is for native Nautilus 43 and later. Studio checks for [nautilus-python](https://gnome.pages.gitlab.gnome.org/nautilus-python/) and offers to install the loader if missing (`python3-nautilus` on Debian and Ubuntu). Only the package installation needs administrator authorization.
+
+If Files is running, finish transfers and **quit and reopen it once** to load the extension. Closing a window may leave Files running. After that, applying a Studio stylesheet or using Undo refreshes open Files windows in place. With a Studio Look, changes to GNOME’s color scheme and accent also update Files. The extension watches Studio’s transaction markers and GNOME preferences, not your personal documents. It never stops a process.
+
+```bash
+rtd-theme-studio live-files status  # reports the per-account registration
+rtd-theme-studio live-files on
+rtd-theme-studio live-files off
+```
+
+**Disable…** removes only Studio’s extension link from `~/.local/share/nautilus-python/extensions`. Quit Files once to unload it. If running Studio from a checkout, keep it in place while enabled.
+
+GTK loads a user stylesheet when the application starts. When removing a theme or resetting to system defaults, a style loaded at startup may remain beneath the live layer until the next restart. Other apps and sandboxed copies of Files do not load this extension and may still need to restart.
 
 ### Shell theme after unlock
 

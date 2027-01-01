@@ -9,7 +9,8 @@ undo restores them. Only the current account changes; no elevation required.
 Use install win11 --profile all-colors to prepare variants without applying them.
 Full Plus! and OS looks include matching sounds unless --no-sounds is selected.
 Use apply-look ember-dark to match Files surfaces and folder accents to a card.
-Quit and reopen Files after finishing transfers to reload user GTK4 styles.
+Use live-files on to enable in-process updates for Files after one restart.
+Other applications may need to reopen to reload user GTK4 styles.
 Use apply-sounds nature --login, preview-sound nature, or reset-sounds.
 Use slideshow --category Nature --minutes 15 to rotate wallpapers with GNOME;
 list wallpapers shows installed choices. No timer service or elevation is needed.
@@ -42,6 +43,7 @@ import uuid
 
 import theme_requirements as requirements
 import presets
+from gtk4_styles import ACCENTS, COLORS
 
 HERE = Path(__file__).resolve().parent
 SOURCE_INDEX = HERE / 'sources.json'
@@ -51,8 +53,6 @@ PANEL_ICON = ('org.gnome.shell.extensions.dash-to-panel', 'show-apps-icon-file')
 WALLPAPERS = ((BACKGROUND, 'picture-uri'), (BACKGROUND, 'picture-uri-dark'))
 SHELL = 'org.gnome.shell.extensions.user-theme'
 WM = 'org.gnome.desktop.wm.preferences'
-ACCENTS = ('blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'slate')
-COLORS = ('#3584e4', '#2190a4', '#3a944a', '#c88800', '#ed5b00', '#e62d42', '#d56199', '#9141ac', '#6f8396')
 
 
 def moved_media():
@@ -788,7 +788,7 @@ class Studio:
 
     def transaction(self, changes, gtk4=None, reset_gtk4=False, look=None, plus_style=None, compact=None, defaults=False,
                     complete=False, layout=None, controllers=(), required_extensions=(),
-                    success='Appearance applied. Restart open applications to pick up the new styles.', owner=None, login=None):
+                    success='Appearance applied. Reopen any apps that still show the previous style.', owner=None, login=None):
         from desktop import ensure_overview, transition
         with self.lock():
             pending = self.state / 'pending.json'
@@ -1084,7 +1084,11 @@ class Studio:
                 return detail
             message += ' ' + detail
         if gtk4_path or look or reset_gtk4:
-            notice += ' Finish any transfers, then quit and reopen Files.'
+            from desktop import live_files
+            if live_files(self, 'status') == 'on':
+                notice += ' Files can update in place once its live extension is loaded.'
+            else:
+                notice += ' For live updates in Files, enable them in Library or reopen Files after transfers.'
         return message + notice
 
     def apply_look(self, look_id):
@@ -1389,6 +1393,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog='rtd-theme-studio', description=__doc__)
     parser.add_argument('--terminal', action='store_true', help='Open the interactive terminal interface')
     sub = parser.add_subparsers(dest='command')
+    live = sub.add_parser('live-files', help='Manage live GTK style updates in GNOME Files')
+    live.add_argument('action', choices=('on', 'off', 'status'))
     sub.add_parser('shell-status', help='Check the selected GNOME Shell stylesheet and User Themes copies')
     sub.add_parser('enable-shell-recovery', help='Enable the optional per-user Shell theme check after unlock')
     listing = sub.add_parser('list', help='List catalog, looks, installed components, or managed families')
@@ -1467,6 +1473,10 @@ def main(argv=None):
         if os.geteuid() == 0:
             raise StudioError('Run Theme Studio Plus! as your logged-in desktop user, without sudo.')
         studio = Studio()
+        if args.command == 'live-files':
+            from desktop import live_files
+            print(live_files(studio, args.action))
+            return 0
         if args.command == 'shell-status':
             from gnome_extensions import shell_status
             print(json.dumps(shell_status(studio, include_log=True), indent=2))
