@@ -73,7 +73,7 @@ Check that the receipt lists 40 icon variants, 87 original wallpapers and a sele
 
 The [OS Look examples](../../doc/GALLERY.md#os-look) were captured using a private Debian GNOME Shell 48.7 session, its own D-Bus and temporary settings. All six modes were applied in sequence, reopening Files between captures. Check the Apps menu, clock, task labels and Quick Settings in Classic Light and Dark. Switch from Classic Light to Orchis Dark via **GNOME Shell Themes**, then Undo. The taskbar should remain in place, but its colors must not stay fixed to the previous Shell theme.
 
-The community and Plus! comparisons use GNOME Shell 50.1. The sidebar has eleven pages. Check both separators in a mapped window and apply a same-named widget and Shell style independently. Files was also checked in isolated Debian and Ubuntu profiles; live updates require the optional Files integration.
+The guide’s window captures, the Aurora Light desktop and the Mac Dark/Falling Leaves comparison use Debian GNOME Shell 48.7. The 18 original Plus! preview pairs use GNOME Shell 50.1. The sidebar has eleven pages. When refreshing screenshots, verify the installed revision first. Capture unmodified windows in a disposable profile. Check every linked image, control label, caption and alt description against the visible state, including selections and the status line. Never use a preview as evidence of an applied change. Check both separators in a mapped window and apply a same-named widget and Shell style independently. Files was also checked in isolated Debian and Ubuntu profiles; live updates require the optional Files integration.
 
 **To check a release in a disposable GNOME session:**
 

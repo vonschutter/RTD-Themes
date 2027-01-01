@@ -14,7 +14,7 @@ RTD Theme Studio is an independent implementation. The references below describe
 
 ### Plus! 98 window colors
 
-The [18 tints](presets.py) are inspired by the colors in the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905). See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
+The [18 original tints](presets.py) are inspired by the colors in the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905). See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
 
 Instead of reproducing separate Windows title, button and document colors, each preset uses one related hue. The GTK overlay uses 8% opacity for window and sidebar surfaces and 4% for content and inputs. It does not choose a light or dark background, so the results depend on the application's own style. Card previews use representative light and dark surfaces.
 
@@ -44,6 +44,8 @@ Instead of reproducing separate Windows title, button and document colors, each 
 | Theme/icon catalog | 16 GTK and 16 buildable icon families with immutable source commits in [catalog.json](catalog.json) |
 | OS Look | Six light and dark presets with GNOME Shell layouts, window controls and reversible dock or panel settings |
 | Plus! | 19 separate wallpaper and accent palettes, matching folder and desktop icons, and available cursors |
+| Wallpapers | Search, single backgrounds, custom selections, timed category slideshows and the Mojave day/night pair |
+| Sounds | Preview and replace individual events, apply complete schemes and control sign-in playback |
 | Terminal | Seven editable palettes, native profile or portable shell colors, Starship and built-in prompts, independent Undo |
 | Fonts | Ten local Nerd Font Mono families, checked online downloads and optional distribution-managed Microsoft Core Fonts |
 | Build profiles | Family-specific options and installed variants detected from disk |
@@ -51,11 +53,11 @@ Instead of reproducing separate Windows title, button and document colors, each 
 | Shell themes | Installed Shell discovery and explicit User Themes extension checks |
 | GTK4/Libadwaita | Automatic CSS imports when available with original-file preservation, transactional rollback and reset |
 | Visual discovery | Wallpaper/palette cards, family search, upstream preview links, installed-variant selectors |
-| Local and reversible | User directories only, isolated source builds, settings preflight, snapshot/undo/recovery |
+| Local and reversible | User-level styling, isolated source builds, settings preflight, snapshot/undo/recovery |
 | Removal | Managed-family ownership manifest and active-use protection |
 | Ubuntu reset | Yaru selection and default appearance keys, without resetting unrelated GNOME state |
 | Graphical and terminal access | GTK4/Libadwaita GUI, interactive terminal menu, scriptable CLI using one backend |
-| App-grid entry | Per-user desktop file, no system installation |
+| App-grid entry | Shared launcher in both installation modes; optional per-user shortcut for checkouts |
 | Licenses and sources | Repository/revision/digest in manifest; upstream README/license/notice files retained locally |
 
 ## Asset provenance and source adaptations
@@ -66,4 +68,4 @@ The built-in wallpaper generator and UI are original repository code. No paid Li
 
 Fausto-Korpsvart repositories build from their `themes` directory; unrelated bundled icon trees are omitted during GTK-source extraction. BeautyLine's pinned archive contains absolute links to its author's `/home/kde` directory. An explicit catalog mapping rewrites only that known prefix to the corresponding files inside the downloaded BeautyLine tree. Unknown external symlinks remain rejected. Dangling upstream links are omitted rather than copied as broken user assets.
 
-The OS Look cards illustrate layout, while Looks and Plus! show wallpaper previews. The [desktop gallery](../../doc/GALLERY.md) shows actual GNOME captures. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.
+The OS Look and Plus! cards use desktop screenshots. Looks and Widget Themes use window illustrations. GNOME Shell Themes samples panel and menu colors from installed stylesheets. The [desktop gallery](../../doc/GALLERY.md) shows actual GNOME captures. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.

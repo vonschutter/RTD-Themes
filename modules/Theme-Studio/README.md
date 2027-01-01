@@ -1,174 +1,297 @@
-# Theme Studio Plus!
+# Theme Studio Plus! illustrated guide
 
-[RTD Themes](../../README.md) · [Desktop screenshots](../../doc/GALLERY.md) · [Sources](REFERENCES.md) · [Validation](VALIDATION.md)
+[Install or update](../../README.md#install-rtd-themes) · [Compare desktops](../../doc/GALLERY.md) · [Troubleshooting](#troubleshooting) · [Command reference](../../doc/COMMANDS.md)
 
-Theme Studio Plus! is the GTK 4 and Libadwaita app for changing your GNOME desktop and terminal. [Install RTD Themes on its own](../../README.md#install-rtd-themes) and search for **Theme Studio Plus!**, or open **RTD → Theme Studio Plus!** with full RTD. Run `rtd-theme-studio` as your desktop user, without sudo. From a checkout, use `./plus-themes.sh --studio` instead.
-
-Use the left sidebar to switch sections. The top-left button hides the sidebar for a larger gallery. In a narrow window it opens over the page and closes when you select a section. Search filters only the current page.
+**What do you want to keep?** If you like your current layout, use **Plus!** or change a single component. If you want the taskbar, dock and window controls to move, use **OS Look**. The steps in each section below work independently.
 
 | I want to… | Open |
 | --- | --- |
-| Apply a coordinated theme, icons and wallpaper | [Looks](#looks) |
-| Use a Windows taskbar or a Mac-style dock | [OS Look](#os-look-and-plus) |
-| Change colors and wallpaper without rearranging my desktop | [Plus!](#plus-palettes) |
-| Set or rotate backgrounds and mix in personal pictures | [Wallpapers](#wallpapers) |
-| Apply one component or manage shared families | [Widget Themes, GNOME Shell Themes and Icons](#widget-themes-gnome-shell-themes-and-icons) |
-| Change terminal colors, the prompt or fonts | [Terminal](#terminal) |
-| Set up a segmented Starship prompt | [Titus Rounded and Titus Sharp](#titus-prompts) |
-| Mix installed components or use my own wallpaper | [Customize](#customize) |
-| Preview login sounds or set event sounds | [Sounds](#sounds) |
-| Save, undo, reset, recover or remove a theme | [Library & Recovery](#library-and-recovery) |
+| Try a coordinated desktop | [Looks](#looks) |
+| Use a Windows-style taskbar or Mac-style dock | [OS Look](#os-look-and-plus) |
+| Change selected colors, folders, artwork or sounds | [Plus!](#plus-palettes) |
+| Set a picture, rotate a collection or use my photos | [Wallpapers](#wallpapers) |
+| Change buttons, headers and other application controls | [Widget Themes](#widget-themes) |
+| Change the panel, menus and Quick Settings | [GNOME Shell Themes](#gnome-shell-themes) |
+| Change folders and app icons | [Icons](#icons) |
+| Set up a prompt, pick colors or install fonts | [Terminal](#terminal) |
+| Preview alerts and customize sign-in sounds | [Sounds](#sounds) |
+| Mix components without choosing a preset | [Customize](#customize) |
+| Save a look, undo, recover, reset or enable live updates | [Library](#library-and-recovery) |
 
-The [palette and brush](Media_files/rtd-theme-studio.svg) identify Studio in both install modes. The application icon is independent of the desktop icon packs you can install and apply. [RTD icon family](https://github.com/vonschutter/RTD-Core-Admin-Tools/blob/main/docs/ICON_DESIGN.md)
+## First steps
+
+The Studio window screenshots show GNOME on Debian. Available styles and terminals vary by system. A wider window fits more cards in a row.
+
+1. Press **Super** (often the Windows key), type `Theme Studio` and select the palette-and-brush icon. You can also run `rtd-theme-studio` as your normal desktop user. If it’s missing, [install RTD Themes](../../README.md#install-rtd-themes).
+2. Pick a page in the left sidebar. The top-left button hides or reveals the sidebar. On narrow windows, select a page to close the overlay. Where available, search filters the current page. Clear the search to see everything again.
+3. For a small first change, open **Wallpapers**, search for `Yosemite` and click **Set Wallpaper** under one picture. Wait for the message at the bottom of Studio.
+4. To reverse it, open **Library → Last Appearance Change → Undo**. Do this before applying another desktop change.
+
+[![GNOME overview search for Theme Studio Plus, with the palette-and-brush launcher centered below the search field](../../doc/image/guide/gnome-search.png)](../../doc/image/guide/gnome-search.png)
+
+**Before trying several changes:** [Save your current combination](#save-and-reuse-a-look) if you want to use it later. Desktop Undo remembers **one** change, including wallpaper and sound changes. Terminal changes have a separate Undo. Neither removes installed assets.
 
 ## Looks
 
-Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card illustrates a Files window, dock, wallpaper and color palette and names the GTK and icon families. The card and the installed folder icons use the same artwork. Application and file-type icons still come from the selected family. The illustration shows the three right-hand window controls and the Files palette, not a live copy of your desktop.
+1. Open **Looks**. Search by name, accent or family. Try `Aurora` to compare the light and dark cards.
+2. Check the names under the preview. The first is the application theme family and the second supplies the base icons. The preview illustrates the palette; it does not predict your current panel layout.
+3. Click **Apply Look**. Review any requests for missing tools or extensions. Studio installs missing families and applies the matching style, folders, wallpaper and, where available, Shell theme.
+4. Open **Files** to check the result. If it retains an older style, [refresh Files](#live-theme-updates-in-files). To reverse the change, use **Library → Last Appearance Change → Undo**.
 
-**Light and dark mode:** A Look selects an initial mode. Afterward, GNOME’s Appearance switch changes native app surfaces without changing your wallpaper, folders or Shell selection. [See the same Files window in both modes](../../doc/GALLERY.md#files-window-checks). No extension is needed for this toggle. An explicit GTK 4 import in **Themes** or **Customize** can still impose its own palette.
+| Choose a card | See the result |
+| --- | --- |
+| [![Looks page with Aurora Light and Aurora Dark, the theme and icon family names, and Apply Look buttons](Media_files/preview.png)](Media_files/preview.png) | [![Aurora Light applied: blue folders, a pale blue Files window and a floating top panel](../../doc/image/README/aurora-light.jpg)](../../doc/image/README/aurora-light.jpg) |
 
-**To switch Looks without closing Files**, enable [Live Theme Updates](#live-theme-updates-in-files) once. Otherwise, finish transfers and select **Restart Files…**. Confirm to close all Files windows and open Home, or quit and reopen Files later. Open applications can keep the previous GTK stylesheet until they restart. Sandboxed applications may not use the system theme. [Compare six actual Files windows](../../doc/GALLERY.md#files-window-checks).
-
-![Looks sidebar and light and dark desktop previews](Media_files/preview.png)
-
-The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent or family. For example, search for **Aurora** to find its two versions. [See Aurora Light applied to GNOME](../../doc/GALLERY.md#a-community-look).
+A full Look replaces prior styling. Leaving an OS Look also restores the previous panel or dock preferences and moves window controls back to the right. A Look without a sound pairing returns an active Studio sound scheme to system defaults. To keep your current layout and sounds, [apply selected parts instead](#plus-palettes).
 
 ## OS Look and Plus!
 
-**OS Look** changes the desktop layout. **Plus!** changes the colors and artwork on top of it. You can use either page by itself.
+### Change the layout with OS Look
 
-**Sound theme** starts checked on both pages. Leave **Match each theme** selected to hear the paired sound scheme. Press ▶ on a card to audition its sign-in sound, or pick another set from the list. Uncheck **Sound theme** to keep your current audio settings. [See the pairings and customize events](#sounds).
+1. Open **OS Look** and choose a light or dark version. The six cards show real GNOME desktops. [Compare them at full size](../../doc/GALLERY.md#os-look).
+2. **Sound theme** starts checked. Press ▶ on a card to hear the sign-in clip. Leave **Match each theme** selected, choose a different scheme for all cards, or uncheck **Sound theme** to preserve your existing audio.
+3. Click **Apply OS Look** on your chosen card. Review any extension requests. Let Studio switch the taskbar or dock; don’t enable both yourself.
+4. Check the placement of the window controls and open the menu or dock. To return to the previous desktop, select **Undo last change**.
 
-![OS Look with Windows and Mac layout choices](Media_files/os-look.png)
+![OS Look showing Windows 95 Classic Light and Windows 10 Light with the sound selector, preview buttons and Apply OS Look actions](Media_files/os-look.png)
 
-| OS Look | Applications and icons | What changes |
-| --- | --- | --- |
-| Windows 95 Classic | B00merang Windows 95 and [Chicago95](../../doc/ICONS.md) | Compact navy title bars, raised controls, square Files navigation, a matching Apps menu and a bottom taskbar with separate windows. RTD supplies the dark variant. |
-| Windows 10 | B00merang Windows 10 and We10X | Flat caption buttons on the right, an outlined address bar in Files and a bottom taskbar with grouped windows. |
-| Mac | WhiteSur GTK and icons | Controls on the left, a centered bottom dock and Mojave wallpaper. |
-
-The OS cards show real GNOME desktops, not the wallpaper alone. Select **Apply OS Look** on a light or dark card. Studio checks the extensions for your selection every time you apply it. [Compare all six applied desktops](../../doc/GALLERY.md#os-look).
-
-| Selection | Required GNOME extensions |
+| Layout | What to expect |
 | --- | --- |
-| Windows 95 Classic or Windows 10 | User Themes, Dash to Panel and Apps Menu |
-| Mac | User Themes and Dash to Dock |
-| A custom GNOME Shell theme without a layout change | User Themes only |
+| Windows 95 Classic | Navy title bars, raised buttons on the right, [Chicago95 icons](../../doc/ICONS.md), a categorized Apps menu and a bottom taskbar with separate window titles. |
+| Windows 10 | Flat controls on the right, an outlined address bar in Files and grouped apps on the bottom taskbar. |
+| Mac | Red, yellow and green controls on the left, WhiteSur icons, a centered dock and Mojave wallpaper. |
 
-Studio reuses compatible extensions, repairs missing or damaged user settings schemas when possible, and requests approval to install missing extensions. It enables the required extensions and verifies activation. Switching layouts turns off the competing dock or panel, not unrelated extensions. Standard **Plus!**, wallpaper-only and terminal changes do not require a Shell extension.
+![Windows 95 Classic Light applied on Debian: the Apps menu and taskbar have dark labels on silver, and Files has a blue title bar and yellow folders](Media_files/classic-menu.png)
 
-Windows looks use a Studio-generated Shell stylesheet alongside the original GTK and icon themes. The Apps button opens GNOME’s categorized menu. Files keeps its GNOME commands and layout; the Classic look styles the toolbar, sidebar, address field and window controls rather than replacing the file manager.
-
-![Classic Light with the Apps menu and taskbar on Debian GNOME](Media_files/classic-menu.png)
+*These are GNOME layouts. Files still uses GNOME’s commands and navigation. The Apps menu is a GNOME extension, not a Windows Start menu.*
 
 ### Plus! palettes
 
-**Avengers** uses the existing pack’s artwork and a red accent, folder recoloring and optional window tint. Like other Plus! themes it preserves your layout, light/dark mode and GTK theme. For the original GTK 3 style choose **Customize → Applications / GTK → Avengers** explicitly. Pop and Pop-dark are available there too. GTK 4 applications need not honor GTK 3 styles.
+1. Open **Plus!**. Click the **picture** on a card to inspect **Light**, **Dark** or **Wallpaper**. Close the preview to return. This only changes the preview; it does not switch your desktop mode.
+2. Check the parts you want. Unchecked parts stay as they are. At least one box must be checked.
+3. If **Sound theme** is checked, use ▶ to preview the pairing or choose another scheme. [See the pairings](#plus-pairings).
+4. Click **Apply selected**. With only one box checked, the button names that action instead, for example **Apply window tint**.
+5. Use **Undo last change** to reverse the whole selection, or **Remove Plus! colors** to remove only Studio’s window color layer. The latter does not undo wallpaper, icons, native accent or Shell changes.
 
-![Plus! with independent checkboxes, desktop previews, folder icons and light/dark swatches](Media_files/plus-gallery.png)
+![Plus! showing the seven checkboxes above Architecture, Avengers and Cathy; each card includes folder and tint samples and an Apply selected button](Media_files/plus-gallery.png)
 
-Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, **Pointer**, **Shell tint** and **Sound theme**, then apply a card. Unchecked parts stay as they are. At least one choice is required. **Undo last change** restores the whole selection in one step.
-
-- **Icons** uses the [bundled Win11 pack](../../doc/ICONS.md#win11-and-plus). Each card shows the folder you’ll get. Studio tints the folder faces, the Files launcher and device accents while keeping the badges, shading and application logos. **Window tint** shows light and dark swatches. The tint follows the surface underneath it without styling the title bar, buttons, text or selections separately.
-- **Accent** uses GNOME’s native accent setting when available. **Pointer** uses an installed matching cursor. **Shell tint** is optional: it changes the panel and menu theme through User Themes.
-- Click a screenshot to compare **Light**, **Dark** and **Wallpaper**. The [38 desktop screenshots](../../doc/GALLERY.md#plus-98-palettes) show complete examples, not a live simulation of your checkboxes. Only the original wallpaper is ever applied as a background.
-
-| World Traveler · Light | World Traveler · Dark |
+| Option | What changes |
 | --- | --- |
-| [![Light jade desktop with Files](Media_files/plus-previews/world-traveler-light.jpg)](Media_files/plus-previews/world-traveler-light.jpg) | [![Dark jade desktop with Files](Media_files/plus-previews/world-traveler-dark.jpg)](Media_files/plus-previews/world-traveler-dark.jpg) |
-
-**Black wallpaper after a managed update?** At login or desktop refresh, Studio repairs old RTD wallpaper and Start icon paths without reapplying your look. To run that check immediately, use `rtd-theme-studio migrate-launchers` as your desktop user. It also checks personal RTD shortcuts. Saved looks and Undo resolve the moved files when used; the originals stay intact.
-
-**Upgrading an existing Plus! palette?** Check only **Icons** and reapply your card to get tinted Win11 icons without changing the wallpaper, GTK style or window tint. The previous icon set stays available for Undo. Fully quit and reopen Files if icons are cached. No reset is needed.
-
-**Remove Plus! colors** (`rtd-theme-studio clear-plus-colors`) removes the marked GTK layer without changing the rest of your styling. Studio skips linked stylesheets. Apps with custom or sandboxed styles can look different. See the [tint references](REFERENCES.md#plus-98-window-colors).
-
-For the command line, use `rtd-theme-studio apply-plus jazz --tint-only` for burgundy windows, `--tint` for tint and artwork, or no flag for artwork and accent highlights. Add `--tint-shell` to an artwork command for Shell styling. The older `--colors-only` and `--classic-colors` flags still work.
+| Icons | Tinted Win11 folder and file-manager artwork. The underlying icon family still supplies application logos. |
+| Window tint | A subtle wash over compatible windows and content. It follows light and dark surfaces. |
+| Wallpaper | The original background image, never the desktop screenshot. |
+| Accent | GNOME’s highlight color on supported desktops. |
+| Pointer | A matching installed cursor when available. |
+| Shell tint | Panel and menu colors through User Themes. Leave this off to keep your current Shell style. |
+| Sound theme | Desktop events and sign-in playback. Leave this off to keep your current sounds. |
 
 #### Falling Leaves
 
-![Falling Leaves wallpaper with red, orange and gold autumn leaves](../../doc/image/README/plus98/falling-leaves.jpg)
+To recreate the [landing page](../../README.md), start with **OS Look → Mac · Dark**. Skip this step if you want to keep your current layout.
 
-Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and Window tint checked. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 19 wallpapers and IDs](../../doc/GALLERY.md#plus-98-palettes).
+1. In **Plus!**, search for `orange` and locate **Falling Leaves**.
+2. Check only **Icons**, **Window tint** and **Wallpaper**.
+3. Click **Apply selected**. The folders turn orange and the wallpaper changes. The dock, control positions and sound settings stay put.
+
+| Preview before applying | Apply just three parts |
+| --- | --- |
+| [![Falling Leaves full look preview with Dark selected in the top menu](../../doc/image/guide/falling-preview.png)](../../doc/image/guide/falling-preview.png) | [![Orange search results with Icons, Window tint and Wallpaper checked; an applied message and Restart Files button appear below](../../doc/image/guide/falling-leaves-applied.png)](../../doc/image/guide/falling-leaves-applied.png) |
+
+[Compare before and after](../../doc/GALLERY.md#keep-the-layout-change-the-colors) · [Browse all 19 palettes](../../doc/GALLERY.md#plus-98-palettes)
 
 ### Switching full looks
 
-Applying a full Look, OS Look or saved look backs up active GTK 3 and GTK 4 user styles and removes previous overrides before applying the selection. This includes both `gtk.css` and `gtk-dark.css`, along with appearance keys in `settings.ini`. Other preferences, linked source files and bookmarks are left alone. **Library → Undo** restores the previous settings and files in one step.
+There is no need to reset manually between full looks. Studio backs up the active styles, sets aside the previous overrides and applies the new combination as a single change. Your personal app folders and the RTD overview categories remain. **Undo** restores the previous appearance, not an intermediate reset.
 
-Community Looks use a translucent tint, not a global GTK 4 theme import. OS Looks add scoped GTK 4 rules for window controls and Files. GTK 3 applications use the selected theme family. Switching to another full look replaces the previous styling and restores any layout preferences no longer needed. Plus! and individual controls remain selective.
+A Look selects an initial light or dark preference. You can switch it later in **GNOME Settings → Appearance**. An explicitly applied widget theme may impose its own palette, and some apps draw their own controls. [Compare the same Files window in both modes](../../doc/GALLERY.md#files-window-checks).
 
-**Upgrading from an older version?** Reapply the Look once. Finish transfers and restart Files and any other applications that loaded the old stylesheet at startup. Future GNOME light/dark switches should take effect in running applications that follow the system setting.
-
-Leaving an OS layout restores the dock and panel preferences Studio changed. Mac moves the traffic-light controls to the left and uses a visible bottom dock. Windows uses a full-width bottom panel and right-hand controls. Classic keeps raised buttons and a compact title bar. Other full looks restore right-hand controls. When a full look omits a cursor or accent, the desktop default is used. Your existing app folders and custom names remain in the GNOME overview alongside RTD categories.
-
-Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra toolbar controls, subtitles or larger fonts can increase their height. Switching away removes the compact rules. Reopen applications to reload styles.
+[↑ All tasks](#theme-studio-plus-illustrated-guide) · [Next: Wallpapers](#wallpapers)
 
 ## Wallpapers
 
-![The Wallpapers page](Media_files/wallpapers.png)
+### Set one picture
 
-- **Set one picture:** search by subject or category, or select **Browse**, then **Set Wallpaper**. Setting one picture stops rotation for the selected appearance.
-- **Rotate a collection:** choose a 1–1,440 minute interval, instant changes or a fade, and **Both modes**, **Light only** or **Dark only**. Select **Start Slideshow** on a category. The fade is included in each interval. **Shuffle** randomizes the order once when applied. **Mojave · Day and Night** switches at 06:00 and 18:00 instead.
-- **Mix your own:** tick **Select** on individual pictures across categories. **Get More Wallpapers** adds pictures or a folder to the selection, or opens [Unsplash](https://unsplash.com/wallpapers) to find more. Download any online choices first. Open **My Selection** to review or untick pictures, then start the rotation. The selection is assembled for this session. Keep the original files available.
-- **Undo:** use **Library → Undo**. GNOME reads the generated XML under `$XDG_DATA_HOME/rtd-theme-studio/slideshows` (normally `~/.local/share/rtd-theme-studio/slideshows`). No background process, Shell extension or administrator rights are needed for playback.
+1. Open **Wallpapers**. Choose **Both modes**, **Light only** or **Dark only**. If you pick a mode you aren’t currently using, the result appears when you switch to it.
+2. Search across collections, or click **Browse** on a category to search just that collection. Use the page arrows for more results and the back arrow to return to collections.
+3. Click **Set Wallpaper** beneath a picture. That stops any slideshow for the chosen mode. **Select** only adds a picture to a list.
 
-![Browsing Nature and selecting individual pictures](Media_files/wallpaper-browser.png)
+![Wallpaper collections with Browse and Start Slideshow under each cover; interval, fade, shuffle and appearance controls are above the grid](Media_files/wallpapers.png)
 
-The original 87 RTD wallpapers and Plus! artwork are joined by **846 pictures**: Animals, Gaming, Nature, OS, Roman, SciFi, Ships of the Line, Studio Ghibli, Things, Travel and Ubuntu. The [archive index](../../payload/wallpaper/manifest.json) contains SHA-256 checksums for ten supplied resolutions. The staging copies are optimized JPEGs or PNGs in 7-Zip Ultra packs; each resolution has the same category and picture names.
+### Rotate a collection
 
-The installer prefers the primary monitor's physical mode, then XRandR or a connected display's advertised mode, falling back to 1920×1080 without a display. It balances size and aspect ratio, verifies and reuses an existing match or downloads only the needed set, and stages the result to `/opt/rtd/themes/assets/wallpapers/<category>/`. Run the usual update after changing monitors. For a test root, use `RTD_WALLPAPER_SIZE=3440x1440 bash plus-themes.sh --install --root /absolute/test-root`. A full source checkout instead unpacks its selected set on first use into the user cache.
+1. Set **Change every** to a value from 1 to 1,440 minutes. Choose **Instant** or a fade. The fade is included in the interval.
+2. Check **Shuffle** for a randomized order. The order is shuffled once when you apply it.
+3. Click **Start Slideshow** on the collection card or inside the collection. You can close Studio; GNOME continues playback.
 
-GNOME Settings also lists the new images and 15-minute category slideshows. Browse the category folders through `/usr/share/backgrounds/RTD Collections` or `/usr/share/wallpapers/RTD Collections`. The original collection remains under `/usr/share/backgrounds/RTD`.
+**Search does not shorten a collection slideshow.** If the search shows only two Yosemite pictures in Nature, **Start Slideshow** still rotates all of Nature. Use **My Selection** to rotate just those two.
 
-```bash
-rtd-theme-studio list wallpapers --search forest
-rtd-theme-studio slideshow --category 'Ships of the Line' --minutes 30 --fade 5
-rtd-theme-studio slideshow --appearance dark --shuffle ~/Pictures/*.jpg
-```
+### Mix collections and personal photos
+
+1. Browse **Nature**, search for `Yosemite`, then tick **Select** under the pictures you want. Use the back arrow and add a picture from **Travel**, such as **Amsterdam Canal**.
+2. To include your own files, choose **Get More Wallpapers → Choose Pictures…** or **Add a Folder…**. Folder import reads pictures directly in the chosen folder. **Find Wallpapers Online ↗** opens a website; download the files first, then choose them in Studio.
+3. Open **My Selection**. The number in parentheses is the picture count. Untick a picture to remove it. With one picture, the action is **Set Wallpaper**; with two or more it is **Start Slideshow**.
+4. Choose the interval and mode, then apply. The selection list lasts for this Studio session, but the applied slideshow continues after you close it. Keep the original files in place.
+
+| Select across categories | Review before applying |
+| --- | --- |
+| [![Nature filtered to Yosemite Blue and Yosemite Stillness, both checked, with My Selection showing two](Media_files/wallpaper-browser.png)](Media_files/wallpaper-browser.png) | [![My Selection with two Yosemite pictures and Amsterdam Canal, a 30-minute interval, five-second fade and Shuffle checked](../../doc/image/guide/my-selection.png)](../../doc/image/guide/my-selection.png) |
+
+![Get More Wallpapers menu showing Choose Pictures, Add a Folder and Find Wallpapers Online](../../doc/image/guide/wallpaper-import-menu.png)
+
+### Mojave day and night
+
+1. Find **Mojave · Day and Night**. Select **Day and Night** on its card, or **Browse → Use Day and Night**.
+2. The day picture starts at 06:00 and the night picture at 18:00. The timer, fade and shuffle controls are unavailable for this schedule.
+3. To stop the schedule, click **Set Wallpaper** under either image, or use **Library → Undo** immediately after starting it.
+
+[![Mojave Day and Night with the two desert pictures, fixed schedule and Use Day and Night button](../../doc/image/guide/mojave-day-night.png)](../../doc/image/guide/mojave-day-night.png)
+
+[↑ All tasks](#theme-studio-plus-illustrated-guide) · [Next: Widget Themes, GNOME Shell Themes and Icons](#widget-themes-gnome-shell-themes-and-icons)
 
 ## Widget Themes, GNOME Shell Themes and Icons
 
-Choose **Apply** on an installed card. A family can supply several components with the same name. Applying one never automatically selects the others.
+These pages open on installed choices. **Apply** changes one component. Installing a family and applying a variant are separate actions, even when two pages show the same name.
 
-| Page | What changes |
+### Widget Themes
+
+1. Open **Widget Themes** and search for a window style. Each card lists the GTK versions it supplies.
+2. Click **Apply** or **Reapply**. This changes GTK 3 widgets and available GTK 4 styling, not the panel, icons, layout or GNOME light/dark preference.
+3. Reopen an application if it still shows the previous style. A GTK 3-only theme clears Studio’s previous GTK 4 override. Use [Customize](#customize) if you want to leave GTK 4 untouched.
+
+![Widget Themes showing separate Adwaita and Adwaita-dark window illustrations, GTK support labels and the Add or Remove Widget Themes button](Media_files/themes.png)
+
+### GNOME Shell Themes
+
+1. Open **GNOME Shell Themes**. Compare the panel, clock, menus and Quick Settings in the thumbnails. They illustrate colors and shapes from the installed styles; extensions and transparency can affect the final result.
+2. Click **Apply** on a variant. Approve User Themes if needed. Studio keeps the layout and application style, and releases panel colors it previously set so the new theme can take effect.
+3. Open Quick Settings to check the result. Use **Reapply** to reload a selected style, or **GNOME default → Apply** to clear the custom Shell theme. If it changes after locking, see [unlock recovery](#shell-theme-after-unlock).
+
+![GNOME Shell Themes with GNOME default in use and an Arc preview showing a light Quick Settings menu under a dark panel](Media_files/shell-themes.png)
+
+### Icons
+
+1. Open **Icons** and compare the folder samples. Search for `Chicago95` to find the classic yellow folders.
+2. Click **Apply**. The button changes to **In Use**. This does not select a matching widget or Shell theme.
+3. Open Files to see the result. If an app caches old icons, quit and reopen it after transfers finish.
+
+![Installed icon themes showing Adwaita in use alongside Arc, Chicago95 and Flatery variants](Media_files/icons.png)
+
+### Install, replace or remove a family
+
+A **family** is a collection such as Orchis. A **variant** is an installed choice such as Orchis-Dark.
+
+1. On the relevant page, click **Add or Remove Widget Themes**, **Add or Remove GNOME Shell Themes** or **Add or Remove Icons**.
+2. Search for the family. Choose **Standard build** or one of its offered profiles, such as compact, solid or all colors. Some families come with all variants and have no profile choice.
+3. Click **Install family** and review any requests for missing tools. Installation adds choices to your account without applying them.
+4. Click **Back to Installed** and apply a variant. If the family supplies both widgets and Shell styles, apply each on its own page.
+5. To switch build profiles, use **Reinstall family**. It replaces managed folders, including local edits. To remove the whole family, change away from any active variants, select **Remove Family…** and confirm. Widget and Shell pages share the same family installation. Studio won’t remove an active family or one it didn’t install.
+
+| Before installation | After installation |
 | --- | --- |
-| [Widget Themes](Media_files/themes.png) | GTK 3 application styling and GTK 4 CSS where supplied. A GTK 3-only theme clears the previous Studio GTK 4 override. Your GNOME light/dark preference, accent, icons, Shell and layout stay as they are. |
-| [GNOME Shell Themes](Media_files/shell-themes.png) | The panel, menus and Quick Settings. Select **GNOME default** to clear a custom Shell theme. The taskbar or dock stays in place. Studio releases its own fixed taskbar colors so the new theme can paint the panel. |
-| [Icons](Media_files/icons.png) | The desktop icon theme, without changing application or Shell styling. |
+| [![Orchis in the Shell catalog with the Standard build selector and Install family button](../../doc/image/guide/shell-catalog.png)](../../doc/image/guide/shell-catalog.png) | [![An already installed Dracula family in the widget catalog with Reinstall family and Remove Family actions](../../doc/image/guide/widget-family-installed.png)](../../doc/image/guide/widget-family-installed.png) |
 
-| Widget Themes | GNOME Shell Themes |
+**Windows 11 folder colors:** In **Icons → Add or Remove Icons**, search for `Win11`. Choose **Shared icon pack** for the base icons or **All Plus! folder colors** for the 19 palettes. Click **Install family**, then choose the result in **Icons** or **Customize → Icon pack**.
+
+| Icon family catalog | Shared Win11 artwork |
 | --- | --- |
-| [![Installed GTK styles](Media_files/themes.png)](Media_files/themes.png) | [![Panel and Quick Settings previews](Media_files/shell-themes.png)](Media_files/shell-themes.png) |
+| [![Icon catalog with Tela, Tela Circle, WhiteSur Icons and Colloid Icons and build profile selectors](Media_files/icon-catalog.png)](Media_files/icon-catalog.png) | [![Win11 search result with Shared icon pack selected and an Install family action](Media_files/win11-family.png)](Media_files/win11-family.png) |
 
-Widget and Shell previews illustrate the installed stylesheet’s colors when available. They do not execute theme code. Extensions, transparency and system accents can affect the result. Icon cards sample actual artwork where available. To mix several components in one step, use **Customize**.
+[↑ All tasks](#theme-studio-plus-illustrated-guide) · [Next: Terminal](#terminal)
 
-1. Select **Add or Remove** on the relevant page, then search for a family. Widget and Shell pages manage the same family installations. Removing a family removes both kinds of variant, not just the one shown on the current page. Active families are protected.
-2. Cards show sample files from the bundled sources. **Standard build** runs the original installer without extra options; prebuilt families include all shipped variants. If multiple builds are supported, choose a profile. Options vary by family and can include compact, all colors, solid and high definition.
-3. Select **Install family**. This adds variants to your account **without applying them**.
-4. Choose **Back to Installed** to apply a variant. **Remove Family…** is available for Studio-managed families only and asks for confirmation.
+## Terminal
 
-![Icon family manager](Media_files/icon-catalog.png)
+### Choose colors, a prompt and a font
 
-**[Windows 11 icons](Media_files/win11-family.png):** Search **Icons → Add or Remove Icons** for `win`, `win11` or `Windows 11`. Choose **Shared icon pack** for the base icons or **All Plus! folder colors** for tinted variants, then select **Install family**. Studio reuses the verified Win11 pack instead of downloading another copy. Select the result under **Customize → Icon pack**. Installing a family does not change your current desktop.
+1. Open **Terminal**. Choose **GNOME Terminal**, **Tilix** or **Ptyxis** if it’s available. Studio changes the default profile; Ptyxis shares its font across profiles. For another emulator, see [portable colors](#portable-colors).
+2. Choose the **Shell** you actually use: Bash or Zsh. Pick **Prompt** before fine-tuning the other controls, because the two Titus prompts also suggest colors and a font.
+3. Choose a **Colors** palette. Click a swatch to change the background, text, cursor or one of the 16 normal and bright colors. **Reset colors** reloads the selected palette in the preview; it doesn’t undo a change you already applied.
+4. Choose a **Font** and **Font size**. For any part you don’t want to change, select **Keep current**. The preview uses example commands, not your personal files.
+5. Click **Apply terminal theme**. Review any installation requests, then **open a new terminal window**. A prompt change affects new interactive sessions of that shell, even in a different terminal app.
 
-All 16 GTK and 16 buildable icon families have [local, checksum-verified source archives](../../doc/SOURCES.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
+![Terminal settings for GNOME Terminal and Bash with Titus Rounded, GNOME Dark, DroidSansM Nerd Font at 10 pt, live preview, color swatches and Install fonts](Media_files/terminal.png)
+
+| If you want… | Choose under Prompt |
+| --- | --- |
+| Username, host, path and Git status | **Starship · Developer** |
+| A short path and prompt symbol | **Starship · Compact** |
+| A segmented bar with a clock and project details | **Starship · Titus Rounded** or **Starship · Titus Sharp** |
+| No Starship installation | **Classic user@host** or **Minimal path** |
+| To stop using Studio’s prompt | **Remove Studio prompt**; set **Colors** and **Font** to **Keep current**, then apply |
+
+[Compare all seven palettes](../../doc/GALLERY.md#terminal-palettes). To reverse the last terminal change or recover an interrupted one, select **Undo terminal change** and open another window. This leaves your desktop Undo, installed fonts and Starship in place.
+
+### Titus prompts
+
+1. Choose **Starship · Titus Rounded** or **Starship · Titus Sharp**. Both show the same information. Only the ends of the bar differ.
+2. For the example below, keep **GNOME Dark** and **DroidSansM Nerd Font** at **10 pt**. To change only the prompt, set **Colors** and **Font** back to **Keep current** after choosing Titus.
+3. Apply and open a new window. At home you’ll see your name, location and time. Enter a Git project to see its branch and status. Language versions appear when the project and tools support them.
+
+| Rounded | Sharp |
+| --- | --- |
+| [![Live Bash prompt with rounded ends showing the home directory, then the main branch and a staged file in a Node.js project](../../doc/image/README/terminal/bash-titus-rounded.png)](../../doc/image/README/terminal/bash-titus-rounded.png) | [![Same Git example with pointed ends around the username and clock](../../doc/image/README/terminal/bash-titus-sharp.png)](../../doc/image/README/terminal/bash-titus-sharp.png) |
+
+[Read the status symbols in these examples](../../doc/GALLERY.md#titus-prompts).
+
+### Portable colors
+
+1. Choose **Other terminal · shell colors (OSC)** and your shell. This works only if your emulator accepts color changes from the shell.
+2. Pick the palette and prompt, then apply. Set the font in the terminal’s own preferences; Studio’s font controls are disabled for this target.
+3. Start a new shell. If colors do not change, use the emulator’s own color settings. Applying native profile colors later removes Studio’s portable color override for the selected shell.
+
+### Fonts
+
+1. In **Terminal**, scroll to **Install fonts**. Search the lower list for a family. This list installs fonts; the upper **Font** field chooses what the terminal will use.
+2. Read the source note below the list and click **Install…**. Studio reuses installed fonts and asks before installing missing ones.
+3. To use the result, select it in the upper **Font** field, set a size and apply. Set **Prompt** and **Colors** to **Keep current** if you only want a font change.
+
+| Online, for this account | System package, for all users |
+| --- | --- |
+| [![Cascadia Code marked Online in Install fonts, with a separate Violet terminal preview above](../../doc/image/guide/fonts-online.png)](../../doc/image/guide/fonts-online.png) | [![Microsoft Core Fonts marked System package with the Debian and Ubuntu license and administrator notice](../../doc/image/guide/fonts-microsoft.png)](../../doc/image/guide/fonts-microsoft.png) |
+
+- **Bundled:** Choose one family or **All 10 bundled Nerd Font families**. The regular DroidSansM face used in the Titus example is listed separately from the Mono set.
+- **Online:** Cascadia Code, Cascadia Mono, MesloLGS, CaskaydiaCove and Iosevka are available as verified personal downloads.
+- **Microsoft Core Fonts:** On supported Debian and Ubuntu systems, review the administrator and license prompts in the terminal. If you don’t have administrator access, choose a per-user alternative. For terminal use, try Courier New from the Microsoft package.
+
+### Terminal troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| Boxes instead of separators | Choose a Nerd Font in the active terminal profile. For Titus, use **DroidSansM Nerd Font**, not the similarly named Mono variant. |
+| No branch or language version | Try a project directory. A short prompt at home is normal. |
+| The old prompt is still visible | Open a new window and check that the shell you selected is the one you use. Check the active terminal profile as well. |
+| No Titus choices | Close Studio, [update it](../../README.md#getting-started), then reopen **Terminal**. |
+
+[↑ All tasks](#theme-studio-plus-illustrated-guide) · [Next: Sounds](#sounds)
 
 ## Sounds
 
-![Sounds page](Media_files/sounds.png)
+### Preview and apply a scheme
 
-### Try a sound scheme
+1. Open **Sounds**. The status at the top shows the **active** scheme and whether events and login playback are on. Choosing another scheme in the list lets you inspect it without applying it.
+2. Choose **Nature** to try the sounds paired with Falling Leaves. Search by event or filename, or use **All events** to filter by Session, Windows, Alerts, Controls, Devices or Edited.
+3. Press ▶ beside an event to hear its clip. **System fallback** means the scheme has no assigned clip for that event.
+4. Choose **Keep login setting**, **Play on login** or **Remove login sound**. Keeping the setting preserves whether playback is enabled, not the old clip. To enable playback, the new scheme needs a sign-in clip.
+5. Click **Apply sound theme**. The status updates. Applying a scheme enables event sounds and input feedback, but doesn’t change your volume. Applications decide which events to play.
 
-1. Choose **Sounds**. The status shows the active set and whether GNOME event and Studio login playback are on. Pick a set to inspect it without changing your desktop.
-2. Search by event or filename, or filter by session, windows, alerts, controls, devices or edits. Use ▶ to preview individual clips. A system fallback means the set has no specific clip for that event.
-3. Use the folder button on a row to choose a WAV or Ogg Vorbis clip (up to 16 MiB). The undo arrow resets just that assignment. **Custom folder** also recognizes standard event filenames such as `desktop-login.ogg`, `dialog-error.wav` and `device-added.oga`, and older names such as `Windows XP Error.wav`. It starts at `~/bin/LegacyCustomSounds`. Enter a path and press Enter or use **Choose folder**.
-4. Choose **Play on login**, **Keep login setting** or **Remove login sound**, then **Apply sound theme**. The login player resolves the active clip at sign-in. A recognized older RTD startup action is suspended so it cannot play a second sound; Undo restores it. Unrecognized personal login files are protected.
+![Sounds with Nature selected for preview, Play on login chosen, the active system status and individual play, folder and undo buttons](Media_files/sounds.png)
 
-**System defaults** clears Studio’s active sound associations and login action. **Undo last change** restores the last combined desktop and sound snapshot. A full look without a sound pairing returns an active RTD scheme to system defaults. Partial changes, **Window tint only** and an unchecked sound option preserve your current audio.
+### Change one alert or use your own folder
+
+1. Choose the scheme you want to edit. Click the **folder icon** beside an event, then choose a local WAV or Ogg Vorbis file up to 16 MiB.
+2. Choose **Edited** to review replacements. The curved arrow on a row clears that assignment; **Undo last change** reverses the last applied desktop change instead.
+3. To start from a folder, select **Custom folder**, then **Choose folder…** or enter a path and press Enter. Use names such as `desktop-login.ogg`, `dialog-error.wav` or `device-added.oga`. Some legacy names, including `Windows XP Error.wav`, are recognized too.
+4. Check your login choice again and select **Apply sound theme**. To return to the desktop’s own sounds and remove Studio’s login action, use **System defaults**.
+
+| Keep the login choice | Review one override | Import a folder |
+| --- | --- | --- |
+| [![Session filter showing sign-in, sign-out and service events with Keep login setting selected](../../doc/image/guide/sound-login.png)](../../doc/image/guide/sound-login.png) | [![Edited filter showing the single Dialog error replacement and its enabled reset arrow](../../doc/image/guide/sound-overrides.png)](../../doc/image/guide/sound-overrides.png) | [![Custom folder pointing to Music/Notifications, with desktop-login.ogg recognized for Sign in](../../doc/image/guide/custom-sounds.png)](../../doc/image/guide/custom-sounds.png) |
 
 ### Plus! pairings
 
-These are RTD pairings by subject, not a reconstruction of the original retail combinations. All 18 sets are selectable separately. Where a set lacks a clip, Studio uses a related sound from the same set. The complete scheme replaces the previous association in one switch, never by merging it with the old files.
+The 19 palette cards share 18 themed sound sets. These are RTD’s suggested matches. You can substitute another scheme or uncheck **Sound theme** before applying a palette.
+
+<details>
+<summary>Show all 19 palette and sound pairings</summary>
 
 | Plus! theme | Sound scheme |
 | --- | --- |
@@ -192,242 +315,98 @@ These are RTD pairings by subject, not a reconstruction of the original retail c
 | Windows 98 | Windows 98 |
 | World Traveler | Travel |
 
+</details>
+
 ### OS Look pairings
 
-Light and dark modes share the same audio. **Windows 95 Classic** uses The Microsoft Sound and Windows NT logoff. **Windows 10** uses the supplied Windows logon and logoff clips. Both use the Windows 98 set for other events. **Mac** uses Utopia as a stylistic match; no original Mac sound set was supplied. Choose another scheme from the menu if preferred.
+Light and dark variants use the same sounds. **Windows 95 Classic** pairs The Microsoft Sound with Windows NT logoff. **Windows 10** uses the supplied Windows logon and logoff clips. Both use the Windows 98 scheme for other events. **Mac** uses Utopia as a stylistic match.
 
-Studio enables GNOME event sounds and input feedback. The 70 event IDs cover sign-in/out, window actions, menus, alerts, buttons, trash, messages and devices. Applications and the desktop decide which events to emit. For example, not every toolkit plays window sounds or sends a sign-out event. Studio does not raise volume, unmute the device or install a background event monitor.
-
-### From the terminal
-
-```bash
-rtd-theme-studio list sounds
-rtd-theme-studio preview-sound mystery --event menu-popup
-rtd-theme-studio apply-plus falling-leaves --tint
-rtd-theme-studio apply-plus jazz --no-sounds
-rtd-theme-studio apply-os win10-light --sounds robotz
-rtd-theme-studio apply-sounds nature --login
-rtd-theme-studio apply-sounds classic --clip dialog-error "$HOME/bin/LegacyCustomSounds/DS9 ERROR.WAV"
-rtd-theme-studio apply-sounds local --directory "$HOME/bin/LegacyCustomSounds"
-rtd-theme-studio reset-sounds
-rtd-theme-studio undo
-```
-
-On **Plus!** and **OS Look**, `--sounds ID` overrides the pairing and `--no-sounds` preserves the current scheme. For `apply-sounds`, omitting `--login` or `--no-login` preserves the existing login setting.
-
-### Where sounds are stored
-
-Both standalone installation and RTD Setup verify and unpack the [296-clip archive](../../payload/sound/Plus!-Sound-Themes.zip) to `/opt/rtd/themes/assets/sounds` during staging. A direct source checkout uses its private XDG cache. No extra download is needed. The account’s named freedesktop sound themes live under `~/.local/share/sounds`; only one is selected at a time. Previous sets remain available for Undo. The per-user login action lives at `~/.config/autostart/rtd-studio-sound.desktop`. Custom XDG locations are honored.
-
-## Terminal
-
-[Compare live prompts](../../doc/GALLERY.md#titus-prompts) · [Install fonts](#fonts) · [Troubleshooting](#terminal-troubleshooting)
-
-![Terminal page with prompt, font and color controls](Media_files/terminal.png)
-
-1. Select the terminal. **Ptyxis**, **GNOME Terminal** and **Tilix** use their default profile. Ptyxis shares the font across profiles. For other terminals, choose **Other terminal · shell colors (OSC)**. The emulator must support OSC 4/10/11/12; set its font in the emulator itself.
-2. Select **Bash** or **Zsh**, then choose the **Prompt** before editing colors or fonts. The [Titus prompts](#titus-prompts) set both controls when selected. **Starship · Developer** shows user, host, directory and Git status. **Starship · Compact** shows the path and a prompt symbol. **Classic user@host** and **Minimal path** work without Starship.
-3. Keep the suggested colors or [pick a palette](../../doc/GALLERY.md#terminal-palettes). Select a swatch to change the background, text, cursor or any of the 16 ANSI colors. **Reset colors** reloads the chosen palette in the preview.
-4. Pick a font and size. Set any component you don’t want to change to **Keep current**. Click **Apply terminal theme**, review any installation prompts, then open a **new terminal window**.
-
-The prompt applies to new interactive sessions of the selected shell, even in other terminals. Studio uses marked sections in `.bashrc` or `.zshrc` and its own Starship configuration. It does not replace your existing Starship configuration or write through linked startup files. Switching from portable colors to a native palette removes Studio’s portable color section for that shell.
-
-**Remove Studio prompt** removes the managed prompt when you apply. **Undo terminal change** restores the previous terminal settings or recovers an interrupted terminal update. It preserves edits outside the marked sections and does not consume your desktop Undo. Installed fonts, Starship and generated palettes remain available.
-
-**OEM Tweaks → Terminal** uses this same engine for the **RTD prompt and terminal theme** switch. To use the preset directly, run `rtd-theme-studio oem-terminal on` as your normal user. It chooses the detected terminal and Bash or Zsh, GNOME Dark, Titus Rounded and (for native profiles) DroidSansM Nerd Font 10. Run `rtd-theme-studio oem-terminal status` to check without requesting installation, or `rtd-theme-studio oem-terminal off` to restore the previous settings. The switch only undoes its own unchanged preset, not a later manual adjustment or a new Studio theme. The separate message-of-the-day switch belongs to Core and does not require Studio.
-
-### Titus prompts
-
-**Starship · Titus Rounded** uses [RTD’s Chris Titus-inspired configuration](titus.toml). **Starship · Titus Sharp** changes only the two ends of the bar. [Compare both in a running Bash session](../../doc/GALLERY.md#titus-prompts).
-
-| What you want | After choosing the prompt |
-| --- | --- |
-| Match the screenshot | Keep **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Studio offers to install the matching regular face from RTD’s local archive if needed. |
-| Change only the prompt | Set **Colors** and **Font** to **Keep current**. Your terminal needs a Nerd Font to draw the separators and icons. |
-| Use portable shell colors | Studio offers the bundled font if it finds no Nerd Font. Select the font in your terminal’s own preferences. |
-
-**From the command line**, specify the palette and font explicitly to match the screenshot. This example uses Ptyxis and Bash:
-
-```bash
-rtd-theme-studio apply-terminal --target ptyxis --shell bash \
-  --prompt titus-rounded --palette gnome-dark --font droid-regular --size 10
-```
-
-To switch to pointed ends without changing your current colors or font:
-
-```bash
-rtd-theme-studio apply-terminal --shell bash --prompt titus-sharp
-```
-
-Replace `bash` with `zsh` if needed. Open a new shell after each change. To reverse the most recent terminal change, run `rtd-theme-studio undo-terminal` and open a new shell again.
-
-### Terminal troubleshooting
-
-| What you see | What to check |
-| --- | --- |
-| No Titus choices | Close Studio and [update your installation](../../README.md#getting-started). Run `rtd-theme-studio list terminal --search titus`. Look for `titus-rounded` and `titus-sharp` before reopening Studio. |
-| Boxes instead of arrows or icons | Select a Nerd Font in the active terminal profile and reopen the terminal. To match the screenshot, install and select **DroidSansM Nerd Font** (`droid-regular`). The similarly named **DroidSansM Nerd Font Mono** (`droid`) scales the symbols differently. |
-| Only the username, path and time | This is normal at home. Enter a Git repository to see its branch. Status symbols appear when there are changes. Language versions and Docker context depend on the project and available tools. |
-| The old prompt is still visible | In a new terminal run `ps -p $$ -o comm=` to check which shell is running. Apply the prompt to that shell. For Starship, `printenv STARSHIP_CONFIG` should show Studio’s managed TOML file. |
-
-### Fonts
-
-Use **Install fonts → Install…** to add fonts without changing your terminal. Fontconfig checks what is already installed. You can also choose a catalog font while applying a theme and approve installation if needed.
-
-| Source | Choices |
-| --- | --- |
-| [Local Nerd Fonts archive](../../payload/font/oem-nerd-fonts-selection.7z) | FiraCode, Hack, JetBrainsMono, SauceCodePro, DroidSansM, LiterationMono, NotoMono, NotoSansM, OpenDyslexicM and UbuntuMono. Choose one Mono family or all ten (about 222 MiB installed). The regular DroidSansM Nerd Font face for the Titus prompts is available separately from the same archive. |
-| [Online, per user](terminal_fonts.json) | Microsoft Cascadia Code and Cascadia Mono, plus MesloLGS, CaskaydiaCove and Iosevka Nerd Font Mono. Studio verifies the downloads, keeps license files and checks that Fontconfig sees the family. |
-| Microsoft Core Fonts, system-wide | Optional Debian/Ubuntu package including Courier New, Arial and Times New Roman. Requires contrib or multiverse, Internet access and sudo. Review any license prompt yourself in the terminal. |
-
-Studio reuses a working Starship installation. Otherwise it offers an account-only copy of the bundled x86-64 executable or a verified release on supported architectures.
-
-> `rtd-theme-studio --terminal` opens the interactive text menu. From a checkout, use `./plus-themes.sh --studio --terminal`. The top-level `./plus-themes.sh --terminal` installs shared Nerd Fonts and Starship. As a normal user it then applies a reversible Bash prompt through Studio. As root it leaves individual accounts and the skeleton untouched.
+[↑ All tasks](#theme-studio-plus-illustrated-guide) · [Next: Customize](#customize)
 
 ## Customize
 
-![Customize with independent theme, icon and wallpaper choices](Media_files/customize.png)
+Use this page when you want several independent changes in one Undo step. For example, to change folders and highlights without changing windows or the panel:
 
-Choose an application theme, Shell theme, icon set, cursor, appearance or accent. Use **Browse…** for your own wallpaper. **Keep current** leaves that component alone. Choose **GNOME default** to clear a custom Shell theme. Select **Apply selected elements** when ready. If another tool installed a theme while Studio was open, use **Refresh installed variants**.
+1. Open **Customize**. Choose **Chicago95** under **Icon pack** and **orange** under **Accent**. Leave **Applications / GTK**, **GNOME Shell**, **Cursor** and **Appearance** on **Keep current**.
+2. Leave the wallpaper field blank to keep your background, or choose **Browse…** for a personal image.
+3. If you picked an application theme, leave **Apply GTK4 / Libadwaita CSS when available** checked to include compatible modern apps. Uncheck it to leave GTK 4 styling alone.
+4. Click **Apply selected elements**. If an installed choice is missing, click **Refresh installed variants** and try again. **GNOME default** clears a custom Shell theme; **Keep current** doesn’t.
 
-The GTK 4 checkbox applies available CSS. With it checked, switching to a GTK 3-only theme clears the previous RTD GTK 4 override. Uncheck it to leave GTK 4 styling untouched. On the command line, `--gtk4` requires compatible CSS, `--no-gtk4` leaves it alone and `--gtk4-theme` selects a different GTK 4 variant.
+![Customize with the Chicago95 icon pack and orange accent selected, all other dropdowns set to Keep current and no wallpaper path](Media_files/customize.png)
 
 ## Library and recovery
 
-Library follows GNOME’s [boxed list guidance](https://developer.gnome.org/hig/patterns/containers/boxed-lists.html): related controls are grouped with short descriptions, and reset actions are separate from regular use.
+### Save and reuse a look
 
-![Library with grouped actions](Media_files/library.png)
+1. Set the combination you want to remember. Use a wallpaper file you’ll keep in place.
+2. Open **Library → Save Current Look**, type a name such as `workday-blue` and click **Save**. Use up to 64 lowercase letters, digits or hyphens, starting with a letter or digit. Confirm before replacing an existing name.
+3. Under **Apply a Saved Look**, choose the name and click **Apply**. Studio restores the appearance combination and can reinstall missing families it managed.
 
-Open **Library** and enter a name such as `workday`. Use lowercase letters, numbers and hyphens, starting with a letter or number, up to 64 characters. Select **Save**. Replacing an existing look asks for confirmation. To reuse it, select the saved name and click **Apply**.
+![Library with workday-blue saved and selected, an Apply button, Live Theme Updates and desktop recovery actions](Media_files/library.png)
 
-A saved look records the appearance components, local wallpaper path, mode, accent, recognized GTK 4 theme and managed family profiles. It is not a backup of the entire desktop, extensions or terminal. Keep personal wallpapers in place. Studio reinstalls missing managed families when applying the saved look.
+A saved look remembers appearance choices such as the widget and Shell styles, icon pack, pointer, mode, accent, wallpaper path and recognized family profiles. It is **not** a backup of your dock layout, extensions, personal photos, sounds or terminal. Applying it is a full appearance change.
 
-| What happened? | What to use |
+### Undo, recover or reset
+
+| Situation | Steps |
 | --- | --- |
-| You want the previous Studio desktop back | **Last Appearance Change → Undo** or **Undo last change** on OS Look or Plus!. This is one step, not a history browser. |
-| Studio stopped during a desktop change | **Recover interrupted change** before applying anything else. Keep the state directory until recovery succeeds. |
-| You want a clean starting point | **Reset to distribution defaults** or **Reset to Ubuntu defaults (Yaru)**. The Ubuntu option needs installed Yaru GTK and icon themes. |
-| You want to remove a downloaded family | Switch away from it first, then **Remove a Family → Remove…**. Studio refuses to remove active or unmanaged themes. |
-| The top bar loses its style after unlocking | [Check the saved theme and enable optional recovery](#shell-theme-after-unlock). |
-| You started from a checkout | **Add Shortcut** creates a personal launcher. Keep the checkout in place so the launcher still works. |
+| You just changed the desktop, wallpaper or sounds | Choose **Last Appearance Change → Undo**. This restores one previous state, not a list of earlier changes. |
+| Studio closed during an operation | Choose **Interrupted Change → Recover** before trying again. It’s disabled when there is no unfinished change. |
+| You changed the terminal | Choose **Terminal → Undo terminal change**. This also handles interrupted terminal changes. |
+| You want to remove a family | Switch away from its active variants. Under **Installed Families → Remove a Family**, choose the name, click **Remove…** and review the confirmation. |
+| You need a personal launcher | Choose **Theme Studio Plus! → Add Shortcut**. If you started from a checkout, keep it in place. |
 
-**Reset is different from Undo.** Both reset buttons and `rtd-theme-studio reset` set aside personal `gtk.css` and `gtk-dark.css` files for GTK 3 and 4, including styles saved before Studio was installed. They clear theme, icon, cursor, dark-mode and window-button overrides in the GTK settings files without removing bookmarks or unrelated preferences. Older saved styles are archived with the reset snapshot so they cannot return when switching looks. **Last Appearance Change → Undo** restores the pre-reset files and settings.
+![Lower Library page showing Undo, disabled Recover, unlock recovery, Dracula removal, Add Shortcut and two distinct reset actions](../../doc/image/guide/library-recovery.png)
 
-**If Files still shows the previous style**, finish any file transfers, then select **Also quit Files** in the reset dialog. Reopen Files after reset. Closing just a window may leave Nautilus running with the old stylesheet. From a terminal, use `nautilus --quit` after reset. Restart any other affected applications too.
+**Reset is different from Undo.** It starts from desktop defaults rather than the previous combination.
 
-For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop and terminal Undo leave installed assets in place.
+1. Scroll to **Reset Appearance**. Select **Reset…** beside **Distribution Defaults**, or choose **Ubuntu Defaults (Yaru)** if the Yaru widgets and icons are installed.
+2. Review the confirmation. Reset sets aside personal GTK styles and clears appearance preferences, including button placement, background and any active Studio sound scheme. Installed themes and bookmarks stay in place.
+3. If **Also quit Files** is offered, finish transfers before checking it. Select **Reset**, then reopen affected apps. To reverse the reset, use **Last Appearance Change → Undo** before another change.
+
+![Distribution reset confirmation explaining that personal GTK styles are set aside, with Cancel and Reset choices](../../doc/image/guide/reset-dialog.png)
 
 ### Live theme updates in Files
 
-Open **Library → GNOME Files → Live Theme Updates → Enable…**. This optional extension is for native Nautilus 43 and later. Studio checks for [nautilus-python](https://gnome.pages.gitlab.gnome.org/nautilus-python/) and offers to install the loader if missing (`python3-nautilus` on Debian and Ubuntu). Only the package installation needs administrator authorization.
+1. If Files still shows an old style, finish file transfers. Click **Restart Files…** when it appears after applying a style, or quit and reopen Files completely. Restarting closes all Files windows and opens Home.
+2. For future changes, select **Library → GNOME Files → Live Theme Updates → Enable…**. Review the prompt. Studio may offer to install a missing Files integration package.
+3. Quit and reopen Files once to load the extension. Later Studio changes and Undo can then update open Files windows. To stop, click **Disable…** and quit Files once more.
 
-If Files is running, finish transfers and **quit and reopen it once** to load the extension. Closing a window may leave Files running. After that, applying a Studio stylesheet or using Undo refreshes open Files windows in place. GNOME itself handles changes to the light/dark setting and native accents. The optional extension refreshes the tint and decorations when Studio changes them. The extension watches Studio’s transaction markers and GNOME preferences, not your personal documents. It never stops a process.
+![Enable live themes in Files confirmation: the monitor watches completed Studio changes, not documents, and requires one restart](../../doc/image/guide/live-files.png)
 
-```bash
-rtd-theme-studio live-files status  # reports the per-account registration
-rtd-theme-studio live-files on
-rtd-theme-studio live-files off
-```
-
-**Disable…** removes only Studio’s extension link from `~/.local/share/nautilus-python/extensions`. Quit Files once to unload it. If running Studio from a checkout, keep it in place while enabled.
-
-GTK loads a user stylesheet when the application starts. When removing a theme or resetting to system defaults, a style loaded at startup may remain beneath the live layer until the next restart. Other apps and sandboxed copies of Files do not load this extension and may still need to restart.
+This integration is for native GNOME Files 43 or newer. An older stylesheet loaded at startup may still require a restart after reset. Other applications can also cache styling or draw their own interface.
 
 ### Shell theme after unlock
 
-GNOME uses its own style while locked. If the desktop panel stays black after unlocking, run `rtd-theme-studio shell-status` **in the affected desktop session**, before reapplying a look. This is a read-only check.
+1. GNOME uses its own lock-screen appearance. If the **desktop** panel stays wrong after unlocking, open **GNOME Shell Themes** and select **Reapply** on your chosen style.
+2. If Studio identifies a conflicting extension, review the names. **Disable and apply** disables only those extensions; it doesn’t uninstall them. Cancel if you want the other extension to control the theme.
+3. If the issue continues, select **Library → Shell Theme After Unlock → Enable…**. Review **Install and continue**. Sign out and back in once if GNOME hasn’t discovered the extension.
+4. Lock and unlock to check. To stop the check, disable **RTD Shell Theme Recovery** in GNOME Extensions or use Undo immediately after enabling it.
 
-- **`selected`** is the saved Shell theme, separate from the application theme. An empty string means GNOME default. If a custom name has no **`expected_stylesheet`**, select an installed variant in **Customize → GNOME Shell**.
-- **`conflicting_extensions`** lists enabled extensions known to override User Themes. **Accent user theme** can rewrite the saved name based on the accent and light/dark mode. **User Style** loads its own stylesheet and can restore the default panel even when the saved name is correct.
-- **`shadowed_stylesheets`** lists other files with the same theme name. User Themes searches `~/.themes` before the user and system data directories. Two installed copies of the extension do not mean both run: check **`loaded_extension`**, **`active`** and **`extension_error`**.
-- **`recent_theme_loads`**, when available, shows recent loading messages from GNOME Shell. The expected file is a lookup result, not a measurement of the displayed panel.
+![Optional Shell Theme Recovery confirmation describing the User Themes requirement and the one-time check after unlocking](../../doc/image/guide/shell-unlock-recovery.png)
 
-If Studio reports a conflict, select the desired theme in **GNOME Shell Themes** and click **Apply** or **Reapply**, or run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant. Choose **Disable and apply** to turn off just the listed extensions before applying the theme. They stay installed. **Last Appearance Change → Undo** restores their previous state. Cancel to leave the choice with those extensions instead.
+[↑ All tasks](#theme-studio-plus-illustrated-guide) · [Next: Troubleshooting](#troubleshooting)
 
-If the selection and file are correct, there are no conflicts and the panel still reverts, choose **Library → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
+## Troubleshooting
 
-The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks once, 1.5 seconds after returning to the desktop. It reloads a mismatched stylesheet only when User Themes is active and its current selection points to a file. It does not store a second theme, change the lock screen or run a background service. Disable it in GNOME Extensions or use **Last Appearance Change → Undo** immediately after enabling it.
-
-## Install-time preparation
-
-The [Themes installer](../../modules/installer/install.py) prepares Studio's software and the three supported GNOME layout extensions before first use. The standalone terminal asks before adding missing prerequisites. A live GNOME install checks User Themes, Dash to Panel and Dash to Dock against the local Shell version and settings schemas. Missing extensions use native packages first, then matching GNOME Extensions releases. RTD's fallback copies live under `/usr/local/share/gnome-shell/extensions`. They are not enabled automatically. Current layout, wallpaper and personal extension directories are untouched.
-
-1. Reopen **Settings → Appearance**. The bundled backgrounds are registered in the GNOME gallery. You can also browse `/usr/share/backgrounds/RTD`.
-2. Sign out and back in if newly installed extensions are not yet listed. Do not enable both layout extensions at once.
-3. To retry system prerequisites, run `rtd-theme-studio --setup-dependencies`. If a matching release is not available, Studio also retries for your own account on **Apply**. The optional unlock-recovery extension, user-selected terminal, Nerd Fonts and shell prompts remain opt-in.
-4. To check without changing anything, run `python3 -I -B "$(dirname "$(readlink -f "$(command -v rtd-theme-studio)")")/install_support.py" --check`.
-
-[Illustrated GNOME checks](https://github.com/vonschutter/RTD-Setup/blob/main/docs/GETTING_STARTED.md#verify-theme-studio-after-installation)
-
-## Requirements and troubleshooting
-
-If Studio cannot start, the launcher shows a desktop error with the next step. For automation, prefix a command with `--auto` or `--noninteractive`, for example `rtd-theme-studio --noninteractive list installed`. With no command these flags prepare the GUI runtime without opening a window. System repairs require existing noninteractive sudo authorization. Microsoft Core Fonts still requires interactive license review.
-
-- **Runtime:** GNOME on Linux, Python 3.10+ and PyGObject with Gio/GLib. The graphical interface also needs GTK 4, Libadwaita and a display. Run in your desktop session without sudo.
-- **Missing prerequisites:** Review the named packages and select **Install and continue** to resume the same selection. Only system package installation needs administrator authorization. If you cancel, you can retry the selection later.
-- **Source builds:** Bubblewrap needs unprivileged namespaces. GTK source themes may need Sass, Murrine or GNOME extra themes. WhiteSur also needs `glib-compile-resources` and `xmllint`. On Fedora/RHEL the resource compiler comes from `glib2-devel`.
-- **Shell and layout:** If GNOME’s live installer is unavailable, Studio can download a compatible per-user copy and continue with the same selection. **Extension activation pending** means the settings are saved but Studio could not verify activation. Unlock the desktop or, for a newly installed or updated extension, sign out and back in once. If GNOME rejects activation or reports an extension error, Studio rolls back the appearance change. Check GNOME Extensions for the named extension before retrying.
-- **Colors and borders:** Native accents require GNOME 47+. Older systems can still use Plus! highlights in compatible GTK 4 apps. Flatpaks, Snaps and apps with their own decorations may look different. Studio does not broaden sandbox permissions.
-- **Archive mismatch:** Restore the matching archive or repair the RTD installation. Studio rejects a bad checksum rather than running unverified content.
-
-## Command examples
-
-Use `rtd-theme-studio --help` for the installed commands. In a checkout, replace `rtd-theme-studio` with `./plus-themes.sh --studio`. The list commands return JSON.
-
-```bash
-rtd-theme-studio list looks
-rtd-theme-studio list os
-rtd-theme-studio list plus --search leaves
-rtd-theme-studio list catalog --search orchis
-rtd-theme-studio list installed
-rtd-theme-studio list managed
-rtd-theme-studio list terminal
-rtd-theme-studio list fonts
-```
-
-**Apply a layout, add a palette and undo the palette:**
-
-```bash
-rtd-theme-studio apply-os mac-dark
-rtd-theme-studio apply-plus falling-leaves
-rtd-theme-studio undo
-```
-
-**Install a family and use a variant.** Check `list installed` for the exact names your build produced.
-
-```bash
-rtd-theme-studio install orchis
-rtd-theme-studio apply --gtk Orchis-Light --mode light
-rtd-theme-studio save-look workday
-rtd-theme-studio apply-look workday
-```
-
-**Set up the terminal independently:**
-
-```bash
-rtd-theme-studio install-font jetbrains
-rtd-theme-studio apply-terminal --palette violet --shell bash --prompt starship --font jetbrains --size 12
-rtd-theme-studio undo-terminal
-```
-
-For all ten bundled families use `rtd-theme-studio install-font bundled`. For an interrupted desktop operation use `rtd-theme-studio recover`; for a distribution reset use `rtd-theme-studio reset`.
-
-## Files and recovery
-
-Studio accepts absolute XDG data, config and state paths inside your home. The default locations are:
-
-| Location | Contents |
+| Problem | Try this |
 | --- | --- |
-| `~/.local/share/themes/`, `~/.local/share/icons/` | Installed themes, icons and generated Plus! sets |
-| `~/.local/share/rtd-theme-studio/` | Wallpapers, saved looks, source notices and terminal assets |
-| `~/.local/share/fonts/` | Per-user terminal fonts |
-| `~/.config/gtk-3.0/` | Compact headers, Plus! highlights and GTK 3 appearance preferences |
-| `~/.config/gtk-4.0/` | GTK 4 overrides and Plus! highlights |
-| `~/.local/state/rtd-theme-studio/` | Managed-family registry, desktop snapshots and recovery markers |
-| `~/.local/state/rtd-theme-studio/terminal/` | Separate terminal history and recovery markers |
-| `~/.local/state/rtd-themes/` | Shared dock and panel preferences and original GTK 4 styles |
-| `~/.local/share/applications/rtd-theme-studio.desktop` | Optional personal launcher |
+| Studio asks for a missing tool | Review the named packages. **Install and continue** resumes the selection after a successful repair. You can cancel and try again later. |
+| Extension activation is pending | Unlock the session. If the extension is new, sign out and back in once. Check GNOME Extensions for errors before retrying. |
+| The accent control is unavailable | Native accents require GNOME 47 or later. Try **Plus! → Window tint** on compatible apps instead. |
+| An app ignores the theme | Reopen it. A GTK 3 style alone won’t necessarily affect modern apps. Sandboxed apps and apps with their own controls may look different. |
+| A personal slideshow stops | Check that the originals still exist and are accessible. Rebuild the selection if you moved them. |
+| A background is black after an upgrade | Sign out and back in to refresh old RTD paths. For personal files, select the image again from its current location. |
+| A removed theme is needed for Undo | Install the missing family again, then retry. |
 
-Studio checks archive paths and links, builds with networking disabled and keeps rollback snapshots. A failed appearance change triggers rollback. Undo can refer to an asset you later removed; reinstall the family before retrying.
+## Text menu
 
-[Validation and test commands](VALIDATION.md) · [Upstream projects and asset provenance](REFERENCES.md)
+1. Open a terminal in your GNOME session and run `rtd-theme-studio --terminal` without sudo.
+2. Enter a number, then follow the prompts. For example, **1** lists Looks and asks for a look ID; **5** saves a combination; **13** configures the terminal.
+3. Enter **0** at the main menu to exit. To undo, use **6** for desktop changes or **15** for terminal changes.
+
+![Theme Studio text menu in GNOME Terminal with 15 numbered actions, 0 to exit and the Choose prompt](../../doc/image/guide/text-menu.png)
+
+**Don’t confuse the two commands:** `rtd-theme-studio --terminal` opens this menu. `plus-themes.sh --terminal` installs shared terminal software.
+
+[Back to the guide index](#theme-studio-plus-illustrated-guide) · [Screenshot gallery](../../doc/GALLERY.md) · [Command examples](../../doc/COMMANDS.md) · [Engineering and architecture](../../doc/MAINTENANCE.md)
