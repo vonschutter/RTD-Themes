@@ -1,7 +1,7 @@
 """Check selective staging, GNOME timing and wallpaper-only Undo without desktop writes.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_wallpapers.py.
-Requires Python 3; PyGObject enables the GNOME parser check. Set RTD_TEST_ARCHIVES=1
+Requires Python 3 and Git; PyGObject enables the GNOME parser check. Set RTD_TEST_ARCHIVES=1
 for complete offline 7-Zip verification from a full checkout. Uses no sudo or network.
 """
 from datetime import datetime
@@ -168,7 +168,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
             gallery.materialize(self.home, size, self.manifest['packs'][size], self.home)
         self.assertEqual(get.call_count, 3)
         self.assertEqual(git.call_args.kwargs['env']['GIT_TERMINAL_PROMPT'], '0')
-        self.assertEqual(git.call_args.args[0][-1], f'/{gallery.PAYLOAD}/{size}/')
+        self.assertEqual(git.call_args.args[0][-1], f'{gallery.PAYLOAD}/{size}')
 
     def test_local_sparse_mirror_never_requests_github(self):
         (self.home / '.git/info').mkdir(parents=True)
@@ -177,6 +177,30 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
                 patch('urllib.request.urlopen', side_effect=AssertionError):
             gallery.materialize(self.home, '1920x1200', self.manifest['packs']['1920x1200'], self.home)
         self.assertEqual(git.call_count, 2)
+
+    def test_local_git_fallback_selects_one_size_in_both_sparse_modes(self):
+        # A plain git clone --sparse uses cone mode. Setup uses --no-cone
+        # so that it can omit variant directories from an otherwise full checkout.
+        origin = self.home / 'mirror'
+        subprocess.run(['git', 'init', '-q', '-b', 'main', origin], check=True)
+        for size in ('1920x1200', '3840x2160'):
+            path = origin / gallery.PAYLOAD / size / 'Collection-01.7z'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'local pack')
+        subprocess.run(['git', '-C', origin, 'add', '.'], check=True)
+        subprocess.run(['git', '-C', origin, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        'commit', '-qm', 'fixture'], check=True)
+        for mode in ('cone', 'no-cone'):
+            with self.subTest(mode=mode), patch('urllib.request.urlopen', side_effect=AssertionError):
+                source = self.home / mode
+                subprocess.run(['git', 'clone', '-q', '--sparse', origin, source], check=True)
+                if mode == 'no-cone':
+                    subprocess.run(['git', '-C', source, 'sparse-checkout', 'set', '--no-cone',
+                                    '/*', '!/payload/*/variants/'], check=True)
+                name = 'Collection-01.7z'
+                files = gallery.materialize(source, '1920x1200', {name: file_digest(path)}, self.home)
+                self.assertEqual(files[name].read_bytes(), b'local pack')
+                self.assertFalse((source / gallery.PAYLOAD / '3840x2160').exists())
 
     def test_wrong_digest_aborts_before_extraction(self):
         size = '1920x1080'

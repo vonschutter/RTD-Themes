@@ -157,7 +157,8 @@ def materialize(source, size, archives, scratch):
             print(f'{error}. Trying the staged Git checkout…', file=sys.stderr, flush=True)
 
     try:
-        subprocess.run([*git, 'sparse-checkout', 'add', '/' + (PAYLOAD / size).as_posix() + '/'],
+        # A relative directory works in both Git cone mode and Setup's pattern mode.
+        subprocess.run([*git, 'sparse-checkout', 'add', (PAYLOAD / size).as_posix()],
                        env=env, stdin=subprocess.DEVNULL, check=True, timeout=600)
     except (OSError, subprocess.SubprocessError) as error:
         advice = 'access to github.com and raw.githubusercontent.com' if public else 'the local source mirror'
