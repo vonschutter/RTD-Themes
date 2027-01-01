@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  theme_requirements.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Resolve a selected theme's requirements without running the theme as root.
+#:: Value:        Resume the selected operation after verifying a repaired dependency.
+#:: Usage:        Check a required tool; approved package changes may need sudo.
+#:: Examples:     python3 modules/Theme-Studio/theme_requirements.py bsdtar
+#:: Dependencies: Python 3.10+ and the host package manager.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Resolve a selected theme's requirements without running the theme as root.
 
 Called by Studio or directly: python3 theme_requirements.py bsdtar.
@@ -50,10 +62,12 @@ SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
 
 
 def system_tool(name):
+    """Look up a required host utility."""
     return shutil.which(name, path=SYSTEM_PATH)
 
 
 def confirm(message, *, title='Install theme requirements?', action='Install and continue'):
+    """Ask before changing installed software."""
     if os.getenv('RTD_NONINTERACTIVE') == '1':
         return True
     if hasattr(dialog, 'confirm'):
@@ -62,6 +76,7 @@ def confirm(message, *, title='Install theme requirements?', action='Install and
         print(message, file=sys.stderr)
         return input(f'{action}? [y/N] ').strip().lower() in ('y', 'yes')
     if os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY'):
+
         for name, args in (
             ('zenity', ['--question', '--title=' + title, '--ok-label=' + action,
                         '--cancel-label=Cancel', '--text=' + message]),
@@ -72,6 +87,7 @@ def confirm(message, *, title='Install theme requirements?', action='Install and
             tool = system_tool(name)
             if tool:
                 return subprocess.run([tool, *args], check=False).returncode == 0
+
         # Standalone prompts can fall back to GTK without an external dialog tool.
         try:
             import gi
@@ -92,6 +108,7 @@ def confirm(message, *, title='Install theme requirements?', action='Install and
 
 
 def available(command):
+    """Probe the requested capability."""
     if command != 'nautilus-python':
         return bool(shutil.which(command))
     # This package is a shared library, not a command on PATH. Ensure the
@@ -107,11 +124,13 @@ def available(command):
 
 
 def require(*commands):
+    """Resolve a missing requirement and verify it before continuing."""
     missing = [cmd for cmd in dict.fromkeys(commands) if not available(cmd)]
     if not missing:
         return
     if any(cmd not in PROVIDERS for cmd in missing):
         raise ValueError('No verified package mapping for: ' + ', '.join(missing))
+
     for index, manager in enumerate(MANAGERS):
         if os.access(manager[0], os.X_OK):
             break
@@ -119,6 +138,7 @@ def require(*commands):
         if not system_tool('yum'):
             raise ValueError('No supported package manager for: ' + ', '.join(missing))
         index, manager = 1, (system_tool('yum'), '-y', 'install')
+
     packages = list(dict.fromkeys(pkg for cmd in missing for pkg in PROVIDERS[cmd][index].split()))
     terminal = sys.stdin.isatty() and not hasattr(dialog, 'confirm')
     unattended = os.getenv('RTD_NONINTERACTIVE') == '1'

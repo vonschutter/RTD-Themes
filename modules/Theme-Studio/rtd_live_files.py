@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  rtd_live_files.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Optional per-account GTK 4 style refresh for GNOME Files (Nautilus 43+).
+#:: Value:        Refresh open windows without restarting the desktop session.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Optional per-account GTK 4 style refresh for GNOME Files (Nautilus 43+).
 
 Enable in Theme Studio → Library or run rtd-theme-studio live-files on.
@@ -22,6 +34,7 @@ from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Nautilus
 
 class LiveStyles:
     def __init__(self):
+        """Initialize tracking for the current Files windows."""
         self.state = Path(GLib.get_user_state_dir()) / 'rtd-theme-studio'
         self.css = Path(GLib.get_user_config_dir()) / 'gtk-4.0/gtk.css'
         self.display = Gdk.Display.get_default()
@@ -34,28 +47,34 @@ class LiveStyles:
         app = Gio.Application.get_default()
         if isinstance(app, Gtk.Application):
             app.connect('window-added', self.attach)
+
             for window in app.get_windows():
                 self.attach(app, window)
+
         # GTK now handles light/dark and accent changes natively. Never
         # paint a second, fixed-mode palette over the current stylesheet.
         self.schedule()
 
     @staticmethod
     def attach(_app, window):
+        """Connect a window to appearance notifications."""
         # Exclude the GTK startup copy even after a reset removes our live layer.
         window.add_css_class('rtd-live-files')
 
     def changed(self, _monitor, file, other, _event):
+        """Handle a managed style change."""
         if not any(f and f.get_basename() in ('pending.json', 'last.json') for f in (file, other)):
             return
         self.schedule()
 
     def schedule(self, *_):
+        """Coalesce refresh requests on the main loop."""
         if self.timeout:
             GLib.source_remove(self.timeout)
         self.timeout = GLib.timeout_add(150, self.refresh)
 
     def refresh(self):
+        """Reload managed styles for the active Files session."""
         self.timeout = 0
         if (self.state / 'pending.json').exists():
             return False
@@ -89,6 +108,7 @@ class RTDLiveFiles(GObject.GObject, Nautilus.MenuProvider):
     watcher = None
 
     def __init__(self):
+        """Initialize the Files extension."""
         super().__init__()
         if RTDLiveFiles.watcher is None:
             try:
@@ -97,7 +117,9 @@ class RTDLiveFiles(GObject.GObject, Nautilus.MenuProvider):
                 logging.warning('Cannot watch Theme Studio changes: %s', error)
 
     def get_file_items(self, files):
+        """Provide the file-selection menu integration."""
         return []
 
     def get_background_items(self, current_folder):
+        """Provide the folder background menu integration."""
         return []

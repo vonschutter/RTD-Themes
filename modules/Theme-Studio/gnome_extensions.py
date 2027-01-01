@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  gnome_extensions.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Resolve GNOME extensions for Theme Studio, then verify live activation.
+#:: Value:        Distinguish staged extensions from active Shell features.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio shell-status
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Resolve GNOME extensions for Theme Studio, then verify live activation.
 
 Use rtd-theme-studio shell-status or rtd-theme-studio apply --shell Orchis-Dark.
@@ -44,6 +56,7 @@ SITE = 'https://extensions.gnome.org'
 
 
 def roots(data):
+    """Enumerate the extension search directories."""
     return [base / 'gnome-shell/extensions' for base in
             (data, Path('/usr/local/share'), Path('/usr/share'))]
 
@@ -70,14 +83,19 @@ def shell_inventory(home, data):
     """Preview exactly the file the extension will load, including Shell-only themes."""
     directories, modes = shell_directories(home, data)
     found = {}
+
     for folder in directories:
+
         for path in folder.glob('*/gnome-shell/gnome-shell.css'):
             if path.is_file():
                 found.setdefault(path.parent.parent.name, str(path.parent.parent))
+
     for folder in modes:
+
         for path in folder.glob('*.css'):
             if path.is_file():
                 found.setdefault(path.stem, str(path))
+
     return found
 
 
@@ -100,16 +118,20 @@ def shell_colors(name, directory='', accent='#3584e4'):
     selectors = ('#panel', '#panel .panel-button', '.popup-menu-content', '.popup-menu .popup-menu-content',
                  '.quick-settings', '.quick-toggle:checked', '.quick-menu-toggle .quick-toggle:checked')
     rules = {key: {} for key in selectors}
+
     for block in re.sub(r'/\*.*?\*/', '', css, flags=re.S).split('}'):
         group, _, body = block.partition('{')
+
         for selector in group.split(','):
             rule = rules.get(selector.strip())
             if rule is not None:
+
                 for prop in body.split(';'):
                     key, _, value = prop.partition(':')
                     rule[key.strip()] = value.split('!')[0].strip()
 
     def color(value, fallback):
+        """Convert the supplied color to a preview value."""
         # Flatten translucent backgrounds onto a representative midtone desktop.
         rgba = Gdk.RGBA()
         if not value or not rgba.parse(value):
@@ -118,10 +140,12 @@ def shell_colors(name, directory='', accent='#3584e4'):
                              for c in (rgba.red, rgba.green, rgba.blue))
 
     def pixels(rule, key, fallback):
+        """Extract pixel data for the preview."""
         value = re.match(r'([0-9]{1,4})(?:px|em|$)', rule.get(key, ''))
         return int(value[1]) if value else fallback
 
     def surface(rule, default):
+        """Build the image surface used by the preview."""
         return color(rule.get('background-color', rule.get('background')), default)
 
     panel = rules['#panel']
@@ -213,6 +237,7 @@ def enable_recovery(studio):
 
 
 def shell_version():
+    """Read the installed GNOME Shell version."""
     result = command('gnome-shell', '--version')
     match = re.search(r'(\d+)(?:\.(\d+))?', result)
     if not match:
@@ -221,6 +246,7 @@ def shell_version():
 
 
 def command(*args, **kwargs):
+    """Run an extension management command."""
     requirements.require(args[0])
     try:
         result = subprocess.run(args, text=True, capture_output=True, timeout=60, **kwargs)
@@ -232,11 +258,13 @@ def command(*args, **kwargs):
 
 
 def compatible(metadata, uuid, version):
+    """Check the release against the active Shell version."""
     return (isinstance(metadata, dict) and metadata.get('uuid') == uuid
             and isinstance(metadata.get('shell-version'), list) and version in metadata['shell-version'])
 
 
 def usable_cache(schemas, uuid):
+    """Check whether a cached bundle can be reused."""
     if not (schemas / 'gschemas.compiled').is_file():
         return False
     from gi.repository import Gio, GLib
@@ -248,6 +276,8 @@ def usable_cache(schemas, uuid):
 
 
 def installed(data, uuid, version):
+    """Look up the installed extension version."""
+
     for index, root in enumerate(roots(data)):
         path = root / uuid
         if not path.exists():
@@ -274,6 +304,7 @@ def installed(data, uuid, version):
 
 
 def fetch(url, limit):
+    """Download extension data from the selected source."""
     with urllib.request.urlopen(url, timeout=35) as response:
         payload = response.read(limit + 1)
         if not response.url.startswith('https://') or len(payload) > limit:
@@ -333,11 +364,13 @@ class ShellSession:
     interface = 'org.gnome.Shell.Extensions'
 
     def __init__(self):
+        """Initialize access to the extensions service."""
         from gi.repository import Gio
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self.settings = Gio.Settings.new(SHELL)
 
     def call(self, method, uuid):
+        """Call an extension service method."""
         from gi.repository import Gio, GLib
         try:
             result = self.bus.call_sync(
@@ -349,6 +382,7 @@ class ShellSession:
             raise ValueError(f'{method}: {error.message}') from error
 
     def install(self, uuid):
+        """Install the selected extension release."""
         # Shell's native confirmation dialog installs AND enables immediately.
         # Return activation to its prior state so Studio can snapshot it for
         # Undo, or leave the session unchanged if a later request is cancelled.
@@ -364,12 +398,15 @@ class ShellSession:
             # InstallRemoteExtension returns while an asynchronous enable can
             # still be running. Never race that first load with a disable.
             if not self.settings.get_boolean('disable-user-extensions'):
+
                 for _ in range(20):
                     if self.call('GetExtensionInfo', uuid).get('state') in (1, 3, 4):
                         break
                     time.sleep(.1)
+
         finally:
             Gio.Settings.sync()
+
             for key, original in before.items():
                 current = self.settings.get_strv(key)
                 if (uuid in current) != (uuid in original):
@@ -379,6 +416,7 @@ class ShellSession:
                     if not self.settings.set_strv(key, restored):
                         from studio import StudioError
                         raise StudioError(f'Could not restore {key} after installing {uuid}.')
+
             Gio.Settings.sync()
 
 
@@ -394,6 +432,7 @@ def desktop_session(data=None):
 
 
 def live_shell(data=None):
+    """Check whether a live Shell session can accept changes."""
     if not desktop_session(data):
         return None
     from gi.repository import Gio, GLib
@@ -408,6 +447,7 @@ def live_shell(data=None):
 
 
 def resolve(data, uuid, version, session):
+    """Resolve an extension compatible with this desktop."""
     path = installed(data, uuid, version)
     local = roots(data)[0] / uuid
     if path:
@@ -444,16 +484,19 @@ def resolve(data, uuid, version, session):
 
 
 def ensure(data, requested):
+    """Prepare the required extensions for the selected layout."""
     if os.geteuid() == 0:
         raise ValueError('Install GNOME extensions as your desktop user.')
     version = shell_version()
     session = live_shell(data)
     paths = {}
+
     for uuid in requested:
         try:
             paths[uuid] = resolve(data, uuid, version, session)
         except (ValueError, OSError, zipfile.BadZipFile) as error:
             raise ValueError(f'Cannot install {uuid} for GNOME {version}: {error}') from error
+
     return paths
 
 
@@ -464,6 +507,7 @@ def prepare(studio, requested):
     if not isinstance(studio.settings, Settings):
         return
     studio.settings.load_shell_schema()
+
     for uuid in requested:
         schema, key = SCHEMAS[uuid]
         if not studio.settings.has(schema, key):
@@ -479,6 +523,7 @@ def theme_conflicts(settings):
     from gi.repository import GLib
 
     def entries(key):
+        """Read extension records for this session."""
         if not settings.has(SHELL, key):
             return []
         return GLib.Variant.parse(None, settings.get(SHELL, key), None, None).unpack()
@@ -488,17 +533,20 @@ def theme_conflicts(settings):
 
 
 def wait_for_controllers(controllers):
+    """Wait for layout controllers to become available."""
     # Accent user theme writes Adwaita during disable(). Wait for that write
     # before committing the chosen name, including when a dock is also changed.
     session = live_shell()
     if not session:
         return
+
     for _ in range(50):
         pending = [uuid for uuid in controllers
                    if session.call('GetExtensionInfo', uuid).get('state') in (1, 7, 8)]
         if not pending:
             return
         time.sleep(.1)
+
     raise ValueError('GNOME did not finish disabling: ' +
                      ', '.join(THEME_CONTROLLERS[uuid] for uuid in pending))
 
@@ -508,6 +556,7 @@ def activation(settings, requested, previous=None, *, controllers=()):
     from gi.repository import GLib
 
     def current(key):
+        """Read the current extension state."""
         return GLib.Variant.parse(None, settings.get(SHELL, key), None, None).unpack()
 
     conflict = set()
@@ -545,6 +594,7 @@ def activation(settings, requested, previous=None, *, controllers=()):
 
 
 def settle(key):
+    """Wait for pending Shell changes to settle."""
     # Shell handles the enabled/disabled lists asynchronously. If both signals
     # see the final lists before the first load finishes, extensions may be
     # initialized twice, and fail the next time we switch layouts.
@@ -552,6 +602,7 @@ def settle(key):
         return
     session = live_shell()
     if session:
+
         for _ in range(20):
             dock = session.call('GetExtensionInfo', UBUNTU_DOCK)
             if dock.get('state') not in (1, 7, 8):
@@ -563,10 +614,12 @@ def _activate_live(session, requested):
     """Ask once per inactive extension and verify the asynchronous result."""
     from studio import StudioError
     attempted = set()
+
     for _ in range(20):
         states = {uuid: session.call('GetExtensionInfo', uuid) for uuid in requested}
         if all(info.get('state') == 1 for info in states.values()):
             return []
+
         for uuid, info in states.items():
             state = info.get('state')
             if state == 3:
@@ -578,12 +631,15 @@ def _activate_live(session, requested):
                 if not session.call('EnableExtension', uuid):
                     raise StudioError(f'GNOME refused to enable {uuid}. Check GNOME Extensions and retry.')
                 attempted.add(uuid)
+
         if all(not info or info.get('state') in (1, 4) for info in states.values()):
             break
         time.sleep(.15)
+
     for uuid, info in states.items():
         if info.get('state') in (2, 6) and info.get('enabled') is False:
             raise StudioError(f'{uuid} stayed disabled. Check GNOME Extensions and retry.')
+
     return [uuid for uuid, info in states.items() if info.get('state') != 1]
 
 
@@ -599,18 +655,22 @@ def _activate_cli(requested):
         known = command('gnome-extensions', 'list').splitlines()
     except ValueError:
         return requested  # No running Shell: GSettings will be read at login.
+
     for uuid in missing:
         if uuid in known:
             command('gnome-extensions', 'enable', uuid)
+
     for _ in range(10):
         active = command('gnome-extensions', 'list', '--active').splitlines()
         if all(uuid in active or uuid not in known for uuid in missing):
             break
         time.sleep(.15)
+
     return [uuid for uuid in missing if uuid not in active]
 
 
 def status(requested):
+    """Report the resulting extension state."""
     session = live_shell()
     if session:
         try:

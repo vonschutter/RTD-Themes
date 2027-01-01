@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  presets.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Apply desktop layouts or Plus! palettes without replacing system theme files.
+#:: Value:        Keep layout choices independent of color choices.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio list os
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Apply desktop layouts or Plus! palettes without replacing system theme files.
 
 Use rtd-theme-studio apply-plus jazz --tint-only for a soft, reversible window tint,
@@ -62,6 +74,7 @@ OS_SOUNDS = {'classic': 'win95', 'win10': 'win10', 'mac': 'utopia'}
 
 
 def plus_themes():
+    """Enumerate the available Plus! palettes."""
     from theme_archives import media_directory
     pictures = media_directory('wallpaper/Plus98.zip')
     return [dict(id=key, name=name, accent=accent, color=color, tint=tint,
@@ -70,13 +83,16 @@ def plus_themes():
 
 
 def os_looks():
+    """List the supported operating system layouts."""
     from theme_archives import media_directory
     classic = media_directory('wallpaper/Classic.zip')
     from wallpapers import rtd_directory
     pictures = rtd_directory()
     result = []
+
     for mode in ('light', 'dark'):
         dark = mode == 'dark'
+
         for family, label, theme, icons, wallpaper, accent, color in (
             ('classic', 'Windows 95 Classic', CLASSIC_DARK if dark else 'Windows-95', 'Chicago95',
              classic / f'classic-{mode}.svg', 'blue', '#183a92' if dark else '#000080'),
@@ -88,6 +104,7 @@ def os_looks():
             result.append(dict(id=f'{family}-{mode}', name=f'{label} · {mode.title()}', mode=mode,
                                gtk=theme, shell=theme, icons=icons, accent=accent, color=color, sounds=OS_SOUNDS[family],
                                layout='dock' if family == 'mac' else 'panel', wallpaper=str(wallpaper)))
+
     return result
 
 
@@ -103,6 +120,7 @@ def dark_classic(studio, library):
     studio.data.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=studio.data) as tmp:
         source = library.unpack(filename, Path(tmp)) / member
+
         for relative in ('gtk-3.0/gtk.css', 'gtk-4.0/gtk.css', 'gnome-shell/gnome-shell.css'):
             path = source / relative
             css = re.sub(r'#[\da-fA-F]{6}\b', lambda m: colors.get(m[0].lower(), m[0]), path.read_text())
@@ -110,14 +128,18 @@ def dark_classic(studio, library):
             css += '\n' + ('#panel, .popup-menu-content' if relative.startswith('gnome-shell') else
                             'headerbar, window headerbar:not(.titlebar) .title, window headerbar label.title, selection, row:selected') + ' { color: #ffffff; }\n'
             path.write_text(css)
+
         deploy(source, studio.safe(studio.data / 'themes' / CLASSIC_DARK), 'gtk-3.0/gtk.css')
 
 
 def prepare_os(studio, item):
+    """Prepare the assets for the requested layout."""
     if item['layout'] == 'dock':
+
         for kind, family in [('gtk', 'whitesur'), ('icons', 'whitesur-icons')]:
             if item[kind] not in studio.installed()[kind]:
                 studio.install(family)
+
     else:
         from theme_archives import Library
         library = Library(engine=studio)
@@ -127,6 +149,7 @@ def prepare_os(studio, item):
 
 
 def pointer(studio, dark, mac=False, accent=None):
+    """Resolve the pointer theme for this preset."""
     installed = studio.installed()['cursor']
     preferred = ['WhiteSur-cursors', 'McMojave-cursors'] if mac else []
     if accent:
@@ -394,10 +417,12 @@ def folder_svg(item, source=WIN11_SAMPLE):
         raise ValueError('Invalid Plus! folder color.')
     rgb = [int(color[n:n+2], 16) for n in (1, 3, 5)]
     paints = {}
+
     for amount, originals in WIN11_SHADES.items():
         end = 255 if amount > 0 else 0
         shade = ''.join(f'{round(c + (end - c) * abs(amount)):02x}' for c in rgb)
         paints.update(dict.fromkeys(originals.split(), shade))
+
     svg = source.read_text()
     if source.name == 'file-manager.svg':
         # The launcher expresses the two gold folder stops as CSS percentages.
@@ -412,11 +437,13 @@ WIN11_NAMES = ('RTD-Windows-11-Icons', 'Windows-11-Icons')
 
 def installed_win11(inventory):
     """Check the existing icon inventory without extracting files while browsing."""
+
     for name in WIN11_NAMES:
         if name not in inventory:
             continue
         try:
             base = Path(inventory[name]).resolve()
+
             for relative in WIN11_FILES.values():
                 svg = base / relative
                 if not svg.is_file() or not svg.resolve().is_relative_to(base):
@@ -424,8 +451,10 @@ def installed_win11(inventory):
             else:
                 if (base / WIN11_FILES['folder']).read_bytes() == WIN11_SAMPLE.read_bytes():
                     return name, base
+
         except (OSError, RuntimeError):
             continue
+
     return None
 
 
@@ -439,30 +468,36 @@ def win11_base(studio):
         return installed
     # A standalone checkout may have neither registration. Keep unrelated
     # sets intact and reuse the archive library's verification and repair.
+
     for candidate in reversed(WIN11_NAMES):
         if candidate not in inventory:
             Library(studio).prepare({'icons': candidate})
             installed = installed_win11(studio.installed()['icons'])
             if installed:
                 return installed
+
     raise StudioError('The Win11 icon pack is incomplete or modified. Repair RTD Themes and try again.')
 
 
 def install_icons(places, item, source):
     """Fill gaps only; reuse the bundled pack's file-manager and folder aliases."""
+
     for name, relative in WIN11_FILES.items():
         dest = places / (name + '.svg')
         if not dest.is_symlink() and not dest.exists():
             svg = folder_svg(item, source / relative)
             with dest.open('x') as stream:
                 stream.write(svg)
+
     aliases = dict.fromkeys(('org.gnome.Nautilus', 'nautilus', 'system-file-manager'), 'file-manager')
     folders = source / 'places/48'
+
     for alias in folders.glob('*.svg'):
         if alias.is_symlink():
             original = alias.resolve()
             if original.parent == folders and original.stem in WIN11_FOLDERS:
                 aliases[alias.stem] = original.stem
+
     for alias, original in aliases.items():
         dest = places / (alias + '.svg')
         if not dest.is_symlink() and not dest.exists():
@@ -470,6 +505,7 @@ def install_icons(places, item, source):
 
 
 def palette_icons(studio, item, *, pack=None):
+    """Choose icons that complement the palette."""
     # A new name switches GTK's icon cache and keeps the previous Plus! set
     # (including personal edits) available for Undo and saved looks.
     base, source = pack or win11_base(studio)
@@ -492,10 +528,12 @@ def palette_icons(studio, item, *, pack=None):
         places.mkdir(parents=True)
         (stage / 'index.theme').write_text(index)
         install_icons(places, item, source)
+
         for notice in ('AUTHORS', 'COPYING'):
             path = source / notice
             if path.is_file() and not path.is_symlink():
                 shutil.copyfile(path, stage / notice)
+
         stage.rename(target)
     return name
 
@@ -543,17 +581,21 @@ def look_icons(studio, look, base):
     if target.is_symlink() or (target / 'places').is_symlink():
         raise ValueError(f'Cannot use redirected icon theme: {target}')
     if target.exists():
+
         for relative, expected in files.items():
             path = target / relative
             if path.is_symlink() or not path.is_file() or path.read_text() != expected:
                 raise ValueError(f'Changed Look icons at {target}. Move the folder aside and retry.')
+
         return name
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         stage = Path(tmp) / name
         (stage / 'places').mkdir(parents=True)
+
         for relative, text in files.items():
             (stage / relative).write_text(text)
+
         stage.rename(target)
     return name
 

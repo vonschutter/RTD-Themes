@@ -1,3 +1,16 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_live_files.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Verify opt-in Files integration, adaptive colors and reversible GTK provider
+#::               swaps.
+#:: Value:        Catch regressions in live files before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_live_files.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Verify opt-in Files integration, adaptive colors and reversible GTK provider swaps.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_live_files.py.
@@ -22,6 +35,7 @@ from studio import Studio, StudioError, looks
 
 class LiveFilesTests(unittest.TestCase):
     def setUp(self):
+        # Isolate Files integration settings from the desktop session.
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = self.home = Path(tmp.name)
@@ -33,6 +47,7 @@ class LiveFilesTests(unittest.TestCase):
         self.link = self.studio.data / 'nautilus-python/extensions/rtd_live_files.py'
 
     def test_enable_disable_and_status(self):
+        # Check enable disable and status.
         with patch.object(requirements, 'system_tool', return_value='/usr/bin/nautilus'), \
                 patch.object(requirements, 'confirm', return_value=True) as confirm, \
                 patch.object(requirements, 'require') as require:
@@ -50,6 +65,7 @@ class LiveFilesTests(unittest.TestCase):
             self.assertEqual(confirm.call_count, 2)
 
     def test_declined_repair_or_unrelated_extension_is_preserved(self):
+        # Check declined repair or unrelated extension is preserved.
         with patch.object(requirements, 'system_tool', return_value='/usr/bin/nautilus'), \
                 patch.object(requirements, 'confirm', return_value=False), \
                 patch.object(requirements, 'require', side_effect=AssertionError):
@@ -58,18 +74,24 @@ class LiveFilesTests(unittest.TestCase):
             self.assertFalse(self.link.is_symlink())
             self.link.parent.mkdir(parents=True)
             self.link.write_text('personal extension')
+
             for action in ('on', 'off'):
                 with self.assertRaises(StudioError):
                     desktop.live_files(self.studio, action)
+
             self.assertEqual(self.link.read_text(), 'personal extension')
 
     def test_full_looks_do_not_pin_mode_or_stretch_native_controls(self):
+        # Check full looks do not pin mode or stretch native controls.
         from presets import os_looks
+
         for look in looks() + os_looks():
             with self.subTest(look=look['id']):
                 css = styles.look_css(look)
+
                 for forced in ('@import', '@define-color', '--window-bg-color', 'border-radius: 50%'):
                     self.assertNotIn(forced, css)
+
                 self.assertIn('window:not(.rtd-live-files)', css)
                 if 'layout' not in look:
                     self.assertNotIn('windowcontrols', css)
@@ -79,6 +101,7 @@ class LiveFilesTests(unittest.TestCase):
 
     @unittest.skipUnless(requirements.available('nautilus-python'), 'Nautilus Python loader not installed')
     def test_watcher_skips_partial_writes_and_replaces_provider_without_accumulating(self):
+        # Check watcher skips partial writes and replaces provider without accumulating.
         code = """
 from unittest.mock import patch
 from gi.repository import GLib

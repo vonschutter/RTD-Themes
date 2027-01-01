@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  rebuild_sources.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Rebuild verified theme sources or screen-matched RTD wallpaper archives.
+#:: Value:        Prepare verified local packs before publishing an offline installation.
+#:: Usage:        Run from the checkout to replace the family archives and source manifest.
+#:: Examples:     python3 modules/Theme-Studio/dev/rebuild_sources.py --jobs 2
+#:: Dependencies: Python 3.10+ and curl; ImageMagick 7 and 7-Zip for wallpaper variants.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Rebuild verified theme sources or screen-matched RTD wallpaper archives.
 
 Run python3 modules/Theme-Studio/dev/rebuild_sources.py --jobs 2 from a Themes checkout as a normal user.
@@ -27,6 +39,7 @@ CATALOG = STUDIO / 'catalog.json'
 
 
 def keep(path, entry):
+    """Select archive members needed for the offline family."""
     # Exclude unrelated icon collections bundled with GTK sources, just as
     # Studio does. Keep the actual source trees, profiles and upstream notices.
     parts = path.parts[1:]
@@ -44,6 +57,7 @@ def keep(path, entry):
 
 
 def pack(entry):
+    """Build one family archive and record its digest."""
     name = entry['id']
     repo, revision = entry['repository'], entry['revision']
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
@@ -52,6 +66,7 @@ def pack(entry):
                         '-o', download, f'https://codeload.github.com/{repo}/tar.gz/{revision}'], check=True)
         target = Path(tmp) / (name + '.tar.xz')
         with tarfile.open(download, 'r|gz') as src, tarfile.open(target, 'w:xz', preset=5) as out:
+
             for member in src:
                 path = PurePosixPath(member.name)
                 if not path.parts[0].endswith('-' + revision) or '..' in path.parts:
@@ -59,15 +74,18 @@ def pack(entry):
                 if not keep(path, entry):
                     continue
                 if member.issym():
+
                     for prefix, relative in entry.get('link_prefixes', {}).items():
                         if member.linkname.startswith(prefix):
                             dest = path.parts[0] + '/' + relative + member.linkname[len(prefix):]
                             member.linkname = posixpath.relpath(dest, str(path.parent))
+
                     if member.linkname.startswith('/'):
                         raise ValueError(f'Unmapped external link: {path}')
                 member.pax_headers = {}
                 member.mtime = 0
                 out.addfile(member, src.extractfile(member) if member.isfile() else None)
+
         checksum = hashlib.sha256(target.read_bytes()).hexdigest()
         directory = 'gtk' if entry['kind'] == 'theme' else 'icon'
         target.replace(ROOT / 'payload' / directory / target.name)
@@ -114,12 +132,14 @@ def wallpaper(job):
             gravity = 'East'
         if width / height > 3:
             # At 32:9 a centered strip can cut through faces or foreground details.
+
             for tag, top in (('Steampunk_mom', .17), ('Bel_Epoque', .07), ('_015.jpg', .14),
                              ('Anime_3.jpg', .53), ('Anime_9.jpg', .08), ('Anime_5.jpg', .18)):
                 if tag in source.name:
                     gravity = 'NorthWest'
                     extent += f'+0+{round(top * h * target_width / w)}'
                     break
+
         options = (['-define', 'png:compression-level=9', '-define', 'png:exclude-chunks=date,time']
                    if source.suffix == '.png' else
                    ['-sampling-factor', '4:2:0', '-quality', '84', '-interlace', 'Plane',
@@ -146,6 +166,7 @@ def pack_wallpapers(originals, jobs):
             bundle.extractall(work / 'source')
         sources = sorted((work / 'source').iterdir())
         sizes = dict.fromkeys([*manifest['packs'], *manifest.get('rtd', {}).get('variants', {})])
+
         for size in sizes:
             width, height = map(int, size.split('x'))
             folder = work / size
@@ -161,11 +182,14 @@ def pack_wallpapers(originals, jobs):
             records[size] = dict(sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
                                  images_sha256=hashlib.sha256(json.dumps(images, sort_keys=True).encode()).hexdigest())
             print(size, len(images), archive.stat().st_size, flush=True)
+
         manifest['rtd'] = dict(count=len(sources), variants=records)
+
         for size in records:
             dest = directory / 'variants' / size
             dest.mkdir(exist_ok=True)
             (work / size / 'RTD.7z').replace(dest / 'RTD.7z')
+
         staged = work / 'manifest.json'
         staged.write_text(json.dumps(manifest, indent=2) + '\n')
         staged.replace(index)

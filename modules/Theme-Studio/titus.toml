@@ -1,3 +1,14 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  titus.toml // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Define the colored Starship prompt segments used by the Titus preset.
+#:: Value:        Keep prompt layout independent of terminal palette changes.
+#:: Usage:        Select the Titus prompt through Theme Studio as the desktop user.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Starship and a font with Powerline glyphs.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 format = """
 [](#3B4252)\
 $username\

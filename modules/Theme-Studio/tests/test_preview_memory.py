@@ -1,3 +1,16 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_preview_memory.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Check GTK memory, sidebar navigation, installed galleries, slideshows and Plus!
+#::               choices.
+#:: Value:        Catch regressions in preview memory before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_preview_memory.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Check GTK memory, sidebar navigation, installed galleries, slideshows and Plus! choices.
 
 Run python3 -B -m unittest discover -s tests -p test_preview_memory.py with
@@ -28,6 +41,7 @@ except (ImportError, ValueError):
 @unittest.skipUnless(GTK_AVAILABLE, 'GTK4/Libadwaita bindings are unavailable')
 class PreviewMemoryTests(unittest.TestCase):
     def test_all_previews_are_bounded_without_modifying_wallpapers(self):
+        # Check all previews are bounded without modifying wallpapers.
         from studio import Studio, looks
         from studio_gtk import thumbnail_texture
 
@@ -38,6 +52,7 @@ class PreviewMemoryTests(unittest.TestCase):
                 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME'
             )}):
                 studio = Studio(home=directory)
+
                 for look in looks():
                     source = studio.wallpaper(look)
                     before = source.read_bytes()
@@ -47,12 +62,15 @@ class PreviewMemoryTests(unittest.TestCase):
                     self.assertIn(b'width="3840" height="2160"', before)
 
     def test_every_plus_card_has_two_desktop_screenshots_and_a_folder(self):
+        # Check every plus card has two desktop screenshots and a folder.
         import presets
         from studio_gtk import plus_preview, svg_pixbuf, thumbnail_texture
+
         for item in presets.plus_themes():
             with self.subTest(palette=item['id']):
                 icon = svg_pixbuf(presets.folder_svg(item), 76, 76)
                 self.assertEqual((icon.get_width(), icon.get_height()), (76, 76))
+
                 for dark, mode in ((False, 'light'), (True, 'dark')):
                     path = plus_preview(item, dark)
                     self.assertEqual(path.name, f"{item['id']}-{mode}.jpg")
@@ -61,12 +79,15 @@ class PreviewMemoryTests(unittest.TestCase):
                     self.assertEqual((texture.get_width(), texture.get_height()), (560, 315))
 
     def test_os_cards_and_installed_shell_samples(self):
+        # Check os cards and installed shell samples.
         import presets
         from gallery_gtk import shell_sample
         from studio_gtk import svg_pixbuf, thumbnail_texture
+
         for item in presets.os_looks():
             path = presets.MEDIA / 'os-previews' / (item['id'] + '.png')
             self.assertLessEqual(thumbnail_texture(path).get_width(), 560)
+
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'gnome-shell/gnome-shell.css'
             path.parent.mkdir()
@@ -82,6 +103,7 @@ class PreviewMemoryTests(unittest.TestCase):
             self.assertEqual(svg_pixbuf(sample, 560, 315).get_width(), 560)
 
     def test_open_gallery_stays_below_memory_budget(self):
+        # Check open gallery stays below memory budget.
         if not Gtk.init_check():
             self.skipTest('No graphical display')
         script = """

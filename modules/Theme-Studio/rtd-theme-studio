@@ -15,8 +15,8 @@
 #::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
-	printf 'Theme Studio Plus! requires Bash 4.4 or newer (found %s).\n' "$BASH_VERSION" >&2
-	exit 1
+        printf 'Theme Studio Plus! requires Bash 4.4 or newer (found %s).\n' "$BASH_VERSION" >&2
+        exit 1
 fi
 
 set -uo pipefail
@@ -31,23 +31,25 @@ SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 readonly SCRIPT_PATH SCRIPT_DIR
 
 theme_studio::error() {
-	local message="$*"
-	printf 'Theme Studio Plus!: %s\n' "$message" >&2
-	[[ ${RTD_NONINTERACTIVE:-0} != 1 && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || return 0
-	# Standalone installations do not require Core or its package catalog.
-	if command -v zenity >/dev/null; then
-		zenity --error --no-markup --title='Theme Studio Plus!' --text="$message"
-	elif command -v yad >/dev/null; then
-		yad --error --no-markup --title='Theme Studio Plus!' --text="$message"
-	elif command -v kdialog >/dev/null; then
-		kdialog --error "$message"
-	else
-		notify-send 'Theme Studio Plus!' "$message" || :
-	fi
+        # Report a startup failure without requiring GTK.
+        local message="$*"
+        printf 'Theme Studio Plus!: %s\n' "$message" >&2
+        [[ ${RTD_NONINTERACTIVE:-0} != 1 && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] || return 0
+        # Standalone installations do not require Core or its package catalog.
+        if command -v zenity >/dev/null; then
+                zenity --error --no-markup --title='Theme Studio Plus!' --text="$message"
+        elif command -v yad >/dev/null; then
+                yad --error --no-markup --title='Theme Studio Plus!' --text="$message"
+        elif command -v kdialog >/dev/null; then
+                kdialog --error "$message"
+        else
+                notify-send 'Theme Studio Plus!' "$message" || :
+        fi
 }
 
 theme_studio::runtime_ready() {
-	python3 -I -c 'import sys, gi; from gi.repository import Gio, GLib
+        # Check that the desktop runtime can import the required modules.
+        python3 -I -c 'import sys, gi; from gi.repository import Gio, GLib
 if len(sys.argv) == 1:
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
@@ -56,82 +58,85 @@ sys.exit(sys.version_info < (3, 10))' "$@" >/dev/null 2>&1
 }
 
 theme_studio::main() {
-	case ${1:-} in --auto|--noninteractive) export RTD_NONINTERACTIVE=1; shift ;; esac
-	if [[ ${RTD_NONINTERACTIVE:-0} == 1 && ${1:-} == --terminal ]]; then
-		theme_studio::error "Choose a command instead of the interactive menu in unattended mode."
-		return 2
-	fi
-	if [[ "${1:-}" == "--setup-dependencies" ]]; then
-		# Standalone installations need not have RTD Core. Never source a
-		# desktop user's checkout in the privileged repair process.
-		if (( EUID == 0 )); then
-			/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py"
-		elif [[ ${RTD_NONINTERACTIVE:-0} == 1 ]]; then
-			sudo -n -H -- "$SCRIPT_PATH" --setup-dependencies </dev/null
-		elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v pkexec >/dev/null; then
-			pkexec "$SCRIPT_PATH" --setup-dependencies
-		else
-			sudo -H -- "$SCRIPT_PATH" --setup-dependencies
-		fi
-		return $?
-	fi
+        # Resolve the editor and launch it with the original arguments.
 
-	# Dependency setup is the only operation allowed as root.  In particular,
-	# never let an elevated helper continue into the per-user theme installer.
-	if ((EUID == 0)); then
-		theme_studio::error "Run Theme Studio Plus! as your logged-in desktop user, without sudo. Administrator access is requested separately when system dependencies are needed."
-		return 1
-	fi
+        case ${1:-} in --auto|--noninteractive) export RTD_NONINTERACTIVE=1; shift ;; esac
 
-	# A local palette needs neither a compiler nor a Shell extension. Resolve
-	# any remaining optional tools on selection. A freshly installed
-	# system extension may not be visible until the next GNOME login.
-	if ! theme_studio::runtime_ready "$@"; then
-		# Inspecting GUI toggle state must never install dependencies.
-		[[ ${1:-} == oem-terminal && ${2:-} == status ]] && return 127
-		# Use the installer's read-only report, not another list of distro packages.
-		local details answer
-		details=$(/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py" --check 2>&1) || :
-		details="Missing Theme Studio Plus! runtime. $details
+        if [[ ${RTD_NONINTERACTIVE:-0} == 1 && ${1:-} == --terminal ]]; then
+                theme_studio::error "Choose a command instead of the interactive menu in unattended mode."
+                return 2
+        fi
+        if [[ "${1:-}" == "--setup-dependencies" ]]; then
+                # Standalone installations need not have RTD Core. Never source a
+                # desktop user's checkout in the privileged repair process.
+                if (( EUID == 0 )); then
+                        /usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py"
+                elif [[ ${RTD_NONINTERACTIVE:-0} == 1 ]]; then
+                        sudo -n -H -- "$SCRIPT_PATH" --setup-dependencies </dev/null
+                elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v pkexec >/dev/null; then
+                        pkexec "$SCRIPT_PATH" --setup-dependencies
+                else
+                        sudo -H -- "$SCRIPT_PATH" --setup-dependencies
+                fi
+                return $?
+        fi
+
+        # Dependency setup is the only operation allowed as root.  In particular,
+        # never let an elevated helper continue into the per-user theme installer.
+        if ((EUID == 0)); then
+                theme_studio::error "Run Theme Studio Plus! as your logged-in desktop user, without sudo. Administrator access is requested separately when system dependencies are needed."
+                return 1
+        fi
+
+        # A local palette needs neither a compiler nor a Shell extension. Resolve
+        # any remaining optional tools on selection. A freshly installed
+        # system extension may not be visible until the next GNOME login.
+        if ! theme_studio::runtime_ready "$@"; then
+                # Inspecting GUI toggle state must never install dependencies.
+                [[ ${1:-} == oem-terminal && ${2:-} == status ]] && return 127
+                # Use the installer's read-only report, not another list of distro packages.
+                local details answer
+                details=$(/usr/bin/python3 -I -B "$SCRIPT_DIR/install_support.py" --check 2>&1) || :
+                details="Missing Theme Studio Plus! runtime. $details
 Install these system requirements and continue? Administrator access is required."
-		if [[ ${RTD_NONINTERACTIVE:-0} == 1 ]]; then
-			printf '%s\n' "$details" >&2
-		elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v zenity >/dev/null; then
-			zenity --question --no-markup --text="$details" || return 125
-		elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v yad >/dev/null; then
-			yad --question --no-markup --text="$details" || return 125
-		elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v kdialog >/dev/null; then
-			kdialog --yesno "$details" || return 125
-		elif [[ -t 0 ]]; then
-			read -r -p "$details [y/N] " answer || return 1
-			[[ $answer =~ ^([Yy]|[Yy][Ee][Ss])$ ]] || return 125
-		else
-			theme_studio::error "No confirmation dialog available. Run rtd-theme-studio --setup-dependencies in a terminal to install Python, GTK 4 and Libadwaita."
-			return 1
-		fi
-		"$SCRIPT_PATH" --setup-dependencies || {
-			theme_studio::error 'Could not install the runtime. Check authorization and your software repositories, then try again.'
-			return 1
-		}
-		hash -r
-		theme_studio::runtime_ready "$@" || {
-			theme_studio::error "Check the system Python runtime and retry the original command."
-			return 1
-		}
-	fi
-	if (( $# )); then
-		exec python3 -B "$SCRIPT_DIR/studio.py" "$@"
-		return $?
-	fi
-	[[ ${RTD_NONINTERACTIVE:-0} != 1 ]] || return 0
-	local failure rc
-	failure=$(python3 -B "$SCRIPT_DIR/studio.py" 2>&1) || {
-		rc=$?
-		theme_studio::error "${failure:0:1600} Check your graphical session or run rtd-theme-studio --terminal."
-		return "$rc"
-	}
+                if [[ ${RTD_NONINTERACTIVE:-0} == 1 ]]; then
+                        printf '%s\n' "$details" >&2
+                elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v zenity >/dev/null; then
+                        zenity --question --no-markup --text="$details" || return 125
+                elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v yad >/dev/null; then
+                        yad --question --no-markup --text="$details" || return 125
+                elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v kdialog >/dev/null; then
+                        kdialog --yesno "$details" || return 125
+                elif [[ -t 0 ]]; then
+                        read -r -p "$details [y/N] " answer || return 1
+                        [[ $answer =~ ^([Yy]|[Yy][Ee][Ss])$ ]] || return 125
+                else
+                        theme_studio::error "No confirmation dialog available. Run rtd-theme-studio --setup-dependencies in a terminal to install Python, GTK 4 and Libadwaita."
+                        return 1
+                fi
+                "$SCRIPT_PATH" --setup-dependencies || {
+                        theme_studio::error 'Could not install the runtime. Check authorization and your software repositories, then try again.'
+                        return 1
+                }
+                hash -r
+                theme_studio::runtime_ready "$@" || {
+                        theme_studio::error "Check the system Python runtime and retry the original command."
+                        return 1
+                }
+        fi
+        if (( $# )); then
+                exec python3 -B "$SCRIPT_DIR/studio.py" "$@"
+                return $?
+        fi
+        [[ ${RTD_NONINTERACTIVE:-0} != 1 ]] || return 0
+        local failure rc
+        failure=$(python3 -B "$SCRIPT_DIR/studio.py" 2>&1) || {
+                rc=$?
+                theme_studio::error "${failure:0:1600} Check your graphical session or run rtd-theme-studio --terminal."
+                return "$rc"
+        }
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-	theme_studio::main "$@"
+        theme_studio::main "$@"
 fi

@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  terminal_gtk.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Theme Studio terminal editor, with stacked controls on narrow displays.
+#:: Value:        Preview prompt and palette combinations before saving.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Theme Studio terminal editor, with stacked controls on narrow displays.
 
 Run rtd-theme-studio and choose Terminal to preview colors, fonts and prompts.
@@ -12,11 +24,13 @@ from studio import StudioError
 
 
 def hex_color(button):
+    """Format a palette entry as a hexadecimal color."""
     color = button.get_rgba()
     return '#' + ''.join(f'{round(c * 255):02x}' for c in (color.red, color.green, color.blue))
 
 
 def titus_preview(choice, bg, cursor, has_glyphs):
+    """Render the Titus prompt sample."""
     left, right = themes.TITUS[choice]
     join = ''
     if not has_glyphs:
@@ -27,12 +41,15 @@ def titus_preview(choice, bg, cursor, has_glyphs):
     colors = ('#3B4252', '#434C5E', '#4C566A', '#86BBD8', '#06969A', '#33658A')
 
     def line(path, git='', runtime=''):
+        """Build a line of terminal preview content."""
         values = ('alex ', f' {path} ', git, runtime, '', f' {clock} ')
         result = f'<span foreground="{colors[0]}">{left}</span>'
+
         for color, following, value in zip(colors, (*colors[1:], bg), values):
             result += f'<span background="{color}">{value}</span>'
             cap = right if color == colors[-1] else join
             result += f'<span foreground="{color}" background="{following}">{cap}</span>'
+
         return result
 
     repo = line('~/src', '  main +1 ' if has_glyphs else ' main +1 ',
@@ -41,6 +58,7 @@ def titus_preview(choice, bg, cursor, has_glyphs):
 
 
 def build(window, studio):
+    """Assemble the terminal editor controls."""
     page = window.page('terminal', 'Terminal')
     heading = Gtk.Box(spacing=10)
     title = Gtk.Label(label='Terminal appearance', xalign=0, hexpand=True)
@@ -56,6 +74,7 @@ def build(window, studio):
     split.append(right)
 
     def dropdown(title, labels):
+        """Create a selector for the available presets."""
         row = Gtk.Box(spacing=10)
         row.append(Gtk.Label(label=title, xalign=0, hexpand=True))
         selector = Gtk.DropDown.new_from_strings(labels)
@@ -98,6 +117,7 @@ def build(window, studio):
     buttons = []
 
     def swatch(row, name):
+        """Render a palette color sample."""
         button = Gtk.ColorButton(title=name, use_alpha=False, hexpand=True)
         button.set_tooltip_text(name)
         buttons.append(button)
@@ -105,22 +125,27 @@ def build(window, studio):
 
     basic = Gtk.Box(spacing=6)
     colors.append(basic)
+
     for label in ('Background', 'Text', 'Cursor'):
         basic.append(Gtk.Label(label=label))
         swatch(basic, label)
+
     legend = Gtk.Box(spacing=8)
     legend.append(Gtk.Label(label='ANSI colors  ·  normal and bright', xalign=0, hexpand=True))
     restore = Gtk.Button(label='Reset colors')
     restore.add_css_class('flat')
     legend.append(restore)
     colors.append(legend)
+
     for group in range(2):
         row = Gtk.Box(spacing=4, homogeneous=True)
         colors.append(row)
+
         for i, name in enumerate(('Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White')):
             swatch(row, ('Bright ' if group else '') + name)
 
     def update(*_):
+        """Refresh the preview from the current controls."""
         portable = terminals[target.get_selected()] == 'portable'
         font.set_sensitive(not portable)
         size.set_sensitive(not portable and font.get_selected() not in (0, Gtk.INVALID_LIST_POSITION))
@@ -132,6 +157,7 @@ def build(window, studio):
         bg, fg, cursor, *ansi = [hex_color(b) for b in buttons]
         style.load_from_data(f'label {{ background-color: {bg}; color: {fg}; padding: 18px; border-radius: 12px; }}'.encode())
         def paint(index, text):
+            """Draw the terminal preview."""
             return f'<span foreground="{ansi[index]}">{text}</span>'
         choice = prompts[prompt.get_selected()]
         if choice in themes.TITUS:
@@ -151,16 +177,20 @@ def build(window, studio):
         preview.set_markup(sample)
 
     def load_palette(*_):
+        """Populate the controls with a saved palette."""
         key = palettes[palette.get_selected()]
         colors.set_sensitive(key is not None)
         if key:
+
             for button, value in zip(buttons, themes.PALETTES[key]):
                 color = Gdk.RGBA()
                 color.parse(value)
                 button.set_rgba(color)
+
         update()
 
     def select_prompt(*_):
+        """Update the chosen shell prompt."""
         if prompts[prompt.get_selected()] in themes.TITUS:
             palette.set_selected(palettes.index('gnome-dark'))
             font.set_selected(font_keys.index('droid-regular'))
@@ -168,6 +198,7 @@ def build(window, studio):
         update()
 
     def apply(_button):
+        """Apply the terminal settings through Studio."""
         selection = dict(target=terminals[target.get_selected()], shell=shells[shell.get_selected()],
                          prompt=prompts[prompt.get_selected()], size=size.get_value_as_int(),
                          font=font_keys[font.get_selected()] if font.get_sensitive() else None,
@@ -194,6 +225,7 @@ def build(window, studio):
     page.append(info)
 
     def explain(*_):
+        """Show guidance for the selected terminal option."""
         if picker.get_selected() == Gtk.INVALID_LIST_POSITION:
             return
         key = catalog[picker.get_selected()]
@@ -208,6 +240,7 @@ def build(window, studio):
                            'Installed fonts remain available after Undo.')
 
     def refresh_fonts(selected=None):
+        """Rebuild the list of available fonts."""
         nonlocal available
         try:
             available = assets.installed_fonts(mono=True)
@@ -219,9 +252,11 @@ def build(window, studio):
         font.set_model(Gtk.StringList.new(labels))
         font.set_selected(keys.index(selected) if selected in keys else 0)
         choices = ['All 10 bundled Nerd Font families']
+
         for k, family in assets.FAMILIES.items():
             source = 'Bundled' if k in assets.LOCAL_FILES else 'Online'
             choices.append(f'{family}  ·  {"Installed" if family in available else source}')
+
         choices.append('Microsoft Core Fonts  ·  System package')
         old = picker.get_selected()
         picker.set_model(Gtk.StringList.new(choices))
@@ -231,9 +266,11 @@ def build(window, studio):
         return False
 
     def install_selected(_button):
+        """Provision the selected font or prompt dependency."""
         key = catalog[picker.get_selected()]
         selected = font_keys[font.get_selected()]
         def action():
+            """Dispatch a terminal editor action."""
             message = assets.install_font(studio, key)
             choice = key if key in assets.FAMILIES else ('Courier New' if key == 'microsoft-core' else selected)
             GLib.idle_add(refresh_fonts, choice)
@@ -246,9 +283,12 @@ def build(window, studio):
     picker.connect('notify::selected', explain)
     palette.connect('notify::selected', load_palette)
     prompt.connect('notify::selected', select_prompt)
+
     for selector in (target, shell, font):
         selector.connect('notify::selected', update)
+
     for button in buttons:
         button.connect('color-set', update)
+
     load_palette()
     refresh_fonts()

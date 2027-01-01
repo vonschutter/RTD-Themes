@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  gallery_gtk.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Native Theme Studio galleries for installed styles, looks and rotating wallpapers.
+#:: Value:        Browse alternatives without applying each one.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Native Theme Studio galleries for installed styles, looks and rotating wallpapers.
 
 Run rtd-theme-studio as the desktop user. Choose Wallpapers → Browse for a single
@@ -39,11 +51,13 @@ def window_art(dark, color, *, desktop=False, classic=False, palette=None):
     folders = ''
     samples = [('Desktop', 'user-desktop'), ('Documents', 'folder-documents'), ('Downloads', 'folder-download'),
                ('Music', 'folder-music'), ('Pictures', 'folder-pictures'), ('Videos', 'folder-video')]
+
     for i, (label, symbol) in enumerate(samples):
         x, y = 172 + i % 3 * 84, 76 + i // 3 * 74
         folders += f'''<g transform="translate({x} {y})">
           {presets.look_folder(color, symbol)}
           <text y="47" text-anchor="middle" fill="{ink}">{label}</text></g>'''
+
     sidebar = ''.join(f'<text x="32" y="{80+i*27}" fill="{ink}">{label}</text>'
                       for i, label in enumerate(('Home', 'Recent', 'Starred', 'Music', 'Pictures')))
     tray = ''
@@ -59,10 +73,12 @@ def window_art(dark, color, *, desktop=False, classic=False, palette=None):
                  '<path d="M5 6l7 7-7 6m8 0h8"/>',
                  '<circle cx="13" cy="13" r="8"/><path d="M13 7v7l5 2"/>',
                  ''.join(f'<circle cx="{x}" cy="{y}" r="1" fill="white"/>' for x in (6,13,20) for y in (6,13,20)))
+
         for i, c in enumerate(('#ed704a', color, '#4fa6ed', '#8655b9', '#31333e', '#e7a029', '#596270')):
             tray += f'''<g transform="translate({172+i*31} 274)">
                 <rect width="26" height="26" rx="7" fill="{c}"/>
                 <g fill="none" stroke="white" stroke-width="2" stroke-linejoin="round">{marks[i]}</g></g>'''
+
     else:
         tray = f'<rect width="560" height="315" rx="16" fill="{color}" opacity=".23"/>'
     placement = 'translate(96 38) scale(.93)' if desktop else 'translate(60 30) scale(1.1)'
@@ -89,12 +105,14 @@ def window_art(dark, color, *, desktop=False, classic=False, palette=None):
 
 
 def dark_variant(name):
+    """Choose the dark counterpart of a theme."""
     lower = name.casefold()
     return 'darker' not in lower and any(word in lower for word in
                                          ('dark', 'black', 'nord', 'dracula', 'mocha', 'midnight'))
 
 
 def sample_accent(lower):
+    """Sample a representative accent for the preview."""
     colors = {'red': '#e05252', 'green': '#40996c', 'pink': '#d95992', 'purple': '#9060c8',
               'orange': '#eb792f', 'teal': '#249c99', 'yellow': '#d3a325', 'grey': '#77838e',
               'orchis': '#7264de', 'dracula': '#ab80f0', 'classic': '#000080', '95': '#000080',
@@ -113,6 +131,7 @@ def theme_sample(name, directory=''):
     palette = {}
     if 'darker' in lower:
         palette.update(headerbar_bg_color='#383c4a', headerbar_fg_color='#ffffff')
+
     for version in ('gtk-3.0', 'gtk-4.0'):
         path = Path(directory or '.') / version / 'gtk.css'
         if not directory or not path.is_file():
@@ -134,6 +153,7 @@ def theme_sample(name, directory=''):
             except GLib.Error:
                 pass
         palette.update(re.findall(r'@define-color\s+([\w-]+)\s+(#[0-9a-fA-F]{6})\s*;', text))
+
     color = palette.get('accent_bg_color', palette.get('theme_selected_bg_color', color))
     return window_art(dark, color, classic='95' in lower or 'classic' in lower, palette=palette)
 
@@ -146,6 +166,7 @@ def shell_sample(name, directory=''):
     bar, ink = colors['bar_ink'], colors['ink']
     gap, radius = colors['inset'], colors['corners']
     buttons = ''
+
     for i, (label, glyph) in enumerate((
             ('Wi-Fi', 'M0 5Q10 -3 20 5 M4 10Q10 5 16 10 M8 15Q10 13 12 15'),
             ('Bluetooth', 'M4 3L15 13L9 18V0L15 5L4 15'),
@@ -157,6 +178,7 @@ def shell_sample(name, directory=''):
             <rect width="148" height="42" rx="{radius}" fill="{bg}" opacity="{1 if on else .11}"/>
             <path transform="translate(13 12)" d="{glyph}" fill="none" stroke="{fg}" stroke-width="2"/>
             <text x="44" y="26" fill="{fg}">{label}</text></g>'''
+
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="560" height="315" viewBox="0 0 560 315"
         font-family="Cantarell,sans-serif" font-weight="bold" font-size="15">
       <defs><linearGradient id="sky" x2="1" y2="1">
@@ -192,16 +214,19 @@ def icon_sample(directory):
                  for pattern in ('places/{}', '{}/places')]
     locations = [p for p in locations if p.is_dir()]
     row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER, margin_top=16, margin_bottom=16)
+
     for symbol in ('folder', 'user-home', 'folder-pictures', 'user-trash'):
         path = next((p for folder in locations for ext in ('.svg', '.png')
                      if (p := folder / (symbol + ext)).is_file()), None)
         image = Gtk.Image.new_from_file(str(path)) if path else Gtk.Image.new_from_icon_name(symbol)
         image.set_pixel_size(52)
         row.append(image)
+
     return row
 
 
 def icon_family(path):
+    """Resolve related icon variants to a family."""
     if Path(path).name == 'Adwaita':
         return True
     try:
@@ -213,6 +238,8 @@ def icon_family(path):
 
 
 def clear(container):
+    """Remove widgets from the gallery container."""
+
     while child := container.get_first_child():
         container.remove(child)
 
@@ -221,6 +248,7 @@ class Installed:
     """One installed-first browser for GTK/Shell variants and icon packs."""
 
     def __init__(self, window, studio, kind, title, thumbnail):
+        """Initialize the gallery navigation and selection."""
         self.window, self.studio, self.kind = window, studio, kind
         self.thumbnail = thumbnail
         self.component = 'gtk' if kind == 'theme' else kind
@@ -242,6 +270,7 @@ class Installed:
         self.title = title
 
     def switch(self, *_):
+        """Change the active gallery category."""
         catalog = self.toggle.get_active()
         self.toggle.set_label('Back to Installed' if catalog else 'Add or Remove ' + self.title)
         self.installed.set_visible(not catalog)
@@ -251,6 +280,7 @@ class Installed:
         self.render()
 
     def render(self):
+        """Populate the current gallery view."""
         if self.inventory is None:
             return
         if self.toggle.get_active():
@@ -265,15 +295,18 @@ class Installed:
         query = self.window.search.get_text().strip().casefold()
         labels = {name: name or 'GNOME default' for name in names}
         if self.kind == 'shell':
+
             for name in names:
                 generated = re.fullmatch(r'RTD-OS-(classic|win10)-(light|dark)-[a-f0-9]{10}', name)
                 if generated:
                     family = 'Windows 95 Classic' if generated[1] == 'classic' else 'Windows 10'
                     labels[name] = f'{family} · {generated[2].title()}'
+
         names = [name for name in names if query in labels[name].casefold() or query in name.casefold()]
         title = {'theme': 'Installed widget themes', 'shell': 'Available Shell themes', 'icons': 'Installed icons'}
         self.heading.set_label(f'{title[self.kind]} · {len(names)}' if names else 'No matching variants')
         clear(self.installed)
+
         for name in names:
             card = Gtk.Box(orientation=VERTICAL, spacing=10, margin_top=6, margin_bottom=6,
                            margin_start=6, margin_end=6, css_classes=['card', 'studio-card'])
@@ -308,18 +341,22 @@ class Installed:
             self.installed.append(card)
 
     def update(self, inventory, registry):
+        """Update the visible selection."""
         self.inventory = inventory
         if self.kind != 'icons':
             self.sample.cache_clear()
         if self.kind == 'icons':
             self.icon_names = {name for name, folder in inventory['icons'].items() if icon_family(folder)}
         self.current = {}
+
         for kind, schema, key in [('gtk', INTERFACE, 'gtk-theme'), ('icons', INTERFACE, 'icon-theme'),
                                   ('shell', SHELL, 'name')]:
             if self.studio.settings.has(schema, key):
                 self.current[kind] = self.studio.settings.get(schema, key).strip("'")
+
         for family, button in self.remove.items():
             button.set_visible(family in registry)
+
         if self.window.stack.get_visible_child_name() == self.kind:
             self.render()
 
@@ -329,6 +366,7 @@ class Wallpapers:
     PAGE_SIZE = 12
 
     def __init__(self, window, studio, thumbnail):
+        """Initialize the wallpaper browser and preview state."""
         self.window, self.studio, self.thumbnail = window, studio, thumbnail
         self.groups, self.custom, self.category = {}, {}, None
         self.page = 0
@@ -350,11 +388,13 @@ class Wallpapers:
         more = Gtk.MenuButton(label='Get More Wallpapers')
         pop = Gtk.Popover()
         menu = Gtk.Box(orientation=VERTICAL, spacing=6)
+
         for label, action in [('Choose Pictures…', Gtk.FileChooserAction.OPEN),
                               ('Add a Folder…', Gtk.FileChooserAction.SELECT_FOLDER)]:
             button = Gtk.Button(label=label)
             button.connect('clicked', lambda _, a=action: (pop.popdown(), self.choose(a)))
             menu.append(button)
+
         menu.append(Gtk.LinkButton(uri='https://unsplash.com/wallpapers', label='Find Wallpapers Online ↗'))
         pop.set_child(menu)
         more.set_popover(pop)
@@ -387,18 +427,22 @@ class Wallpapers:
         self.counter = Gtk.Label()
         self.previous.connect('clicked', lambda *_: self.turn(-1))
         self.next.connect('clicked', lambda *_: self.turn(1))
+
         for widget in (self.previous, self.counter, self.next):
             pager.append(widget)
+
         self.pager = pager
         box.append(pager)
         self.grid = window.flow()
         box.append(self.grid)
 
     def enter(self):
+        """Enter the selected wallpaper collection."""
         if self.loaded:
             self.render()
             return
         def load():
+            """Load wallpaper candidates for the current view."""
             groups = wallpapers.collections()
             folder = wallpapers.rtd_directory()
             pair = [folder / f'Mojave{m}.jpg' for m in ('Day', 'Night')]
@@ -409,27 +453,33 @@ class Wallpapers:
         self.window.perform(load)
 
     def ready(self, groups):
+        """Present completed wallpaper discovery results."""
         self.groups = groups
         self.loaded = True
         self.render()
         return False
 
     def choose(self, action):
+        """Open a chooser for an external picture."""
         dialog = Gtk.FileChooserNative(title='Add to My Selection', transient_for=self.window, action=action,
                                        accept_label='Add', cancel_label='Cancel', select_multiple=True)
         if action == Gtk.FileChooserAction.OPEN:
             filt = Gtk.FileFilter()
             filt.set_name('Wallpaper images')
+
             for ext in wallpapers.FORMATS:
                 filt.add_pattern('*' + ext)
                 filt.add_pattern('*' + ext.upper())
+
             dialog.add_filter(filt)
         self.chooser = dialog
 
         def chosen(chooser, response):
+            """Accept the selected file from the chooser."""
             if response == Gtk.ResponseType.ACCEPT:
                 picked = [Path(f.get_path()) for f in chooser.get_files() if f.get_path()]
                 def collect():
+                    """Gather pictures for the current collection."""
                     photos = [p for item in picked for p in (wallpapers.pictures(item) if item.is_dir() else [item])
                               if p.suffix.lower() in wallpapers.FORMATS]
                     if not photos:
@@ -443,30 +493,36 @@ class Wallpapers:
         dialog.show()
 
     def add(self, paths):
+        """Add a picture to the selection."""
         self.custom.update(dict.fromkeys(paths))
         self.browse('My Selection')
         return False
 
     def browse(self, name):
+        """Browse available wallpaper sources."""
         self.category = name
         self.window.search.set_text('')
         self.turn(0, reset=True)
 
     def turn(self, offset, reset=False):
+        """Move to another page of pictures."""
         self.page = 0 if reset else self.page + offset
         self.render()
         self.box.get_parent().get_vadjustment().set_value(0)
 
     def items(self):
+        """Return the items for the visible page."""
         return list(self.custom) if self.category == 'My Selection' else self.groups.get(self.category, [])
 
     def apply(self, paths, daily=False):
+        """Apply the selected desktop background."""
         options = dict(minutes=self.timer.get_value_as_int(), fade=[0, 1, 5, 10, 30][self.fade.get_selected()],
                        appearance=['both', 'light', 'dark'][self.mode.get_selected()],
                        shuffle=self.shuffle.get_active() and not daily, daily=daily)
         self.window.perform(lambda: wallpapers.apply(self.studio, paths, **options))
 
     def toggle(self, check, path):
+        """Update membership in the wallpaper selection."""
         if check.get_active():
             self.custom[path] = None
         else:
@@ -476,12 +532,14 @@ class Wallpapers:
             self.render()
 
     def preview(self, card, path):
+        """Display a preview of the chosen picture."""
         picture = self.thumbnail(can_shrink=True)
         if hasattr(picture, 'set_content_fit'):
             picture.set_content_fit(Gtk.ContentFit.COVER)
         card.append(picture)
         generation = self.generation
         def show(pixbuf):
+            """Open the requested gallery view."""
             if self.generation == generation:
                 if pixbuf:
                     picture.set_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))
@@ -489,6 +547,7 @@ class Wallpapers:
                     picture.set_tooltip_text('Cannot preview this file')
             return False
         def load():
+            """Resolve the available entries."""
             if self.generation != generation:
                 return
             try:
@@ -499,6 +558,7 @@ class Wallpapers:
         self.pool.submit(load)
 
     def render(self):
+        """Draw the current gallery entries."""
         if not self.loaded:
             return
         self.generation += 1
@@ -512,8 +572,10 @@ class Wallpapers:
         self.play.set_visible(self.category is not None)
         self.play.set_sensitive(bool(self.items()))
         self.play.set_label('Use Day and Night' if daily else ('Set Wallpaper' if len(self.items()) == 1 else 'Start Slideshow'))
+
         for widget in (self.timer, self.fade, self.shuffle):
             widget.set_sensitive(not daily)
+
         values = list(self.groups.items()) if categories else [
             (p, group) for group, paths in ([(self.category, self.items())] if self.category else self.groups.items())
             for p in paths if query in (group + ' ' + p.stem).casefold()]
@@ -533,6 +595,7 @@ class Wallpapers:
         else:
             hint = 'Tick pictures to mix collections. Start Slideshow rotates the entire selected collection.'
         self.hint.set_label(hint)
+
         for key, value in values[self.page * page_size:(self.page + 1) * page_size]:
             card = Gtk.Box(orientation=VERTICAL, spacing=9, margin_top=6, margin_bottom=6,
                            margin_start=6, margin_end=6, css_classes=['card', 'studio-card'])

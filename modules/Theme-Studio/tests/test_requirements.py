@@ -1,3 +1,16 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_requirements.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Simulate local readers, package managers and user approval, never install on the
+#::               test host.
+#:: Value:        Catch regressions in requirements before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_requirements.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Simulate local readers, package managers and user approval, never install on the test host."""
 import hashlib
 from pathlib import Path
@@ -15,6 +28,7 @@ import gnome_extensions as extensions
 
 class ReaderTests(unittest.TestCase):
     def setUp(self):
+        # Prepare a controlled set of missing requirements.
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.dest = Path(work.name)
@@ -23,7 +37,9 @@ class ReaderTests(unittest.TestCase):
         self.digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
 
     def test_existing_7zip_no_prompt(self):
+        # Check existing 7zip no prompt.
         def run(command, **kwargs):
+            # Capture the package request without installing software.
             self.assertEqual(command[0:3], ["7zz", "x", "-y"])
             self.assertEqual(command[-2:], ["--", str(self.archive)])
             (Path(command[3][2:]) / self.archive.stem).mkdir()
@@ -35,8 +51,10 @@ class ReaderTests(unittest.TestCase):
             self.assertTrue(theme_archives.extract(self.archive, self.digest, self.dest).is_dir())
 
     def test_reader_failure_preserves_choices_and_retries_same_archive(self):
+        # Check reader failure preserves choices and retries same archive.
         calls = []
         def unpack(reader, archive, work):
+            # Simulate archive extraction with the chosen reader.
             self.assertEqual(archive, self.archive)
             self.assertFalse(any(work.iterdir()))
             calls.append(reader)
@@ -55,6 +73,7 @@ class ReaderTests(unittest.TestCase):
             self.assertFalse(list(self.dest.rglob("partial")))
 
     def test_cancel_does_not_publish_or_reprompt(self):
+        # Check cancel does not publish or reprompt.
         with patch.object(theme_archives, "autoar", side_effect=ImportError), \
                 patch.object(theme_archives.shutil, "which", return_value=None), \
                 patch.object(deps, "require", side_effect=deps.Cancelled) as repair:
@@ -64,6 +83,7 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(list(self.dest.iterdir()), [self.archive])
 
     def test_hash_failure_never_prompts_or_unpacks(self):
+        # Check hash failure never prompts or unpacks.
         with patch.object(theme_archives, "archive_readers", side_effect=AssertionError):
             with self.assertRaises(theme_archives.StudioError):
                 theme_archives.extract(self.archive, "bad", self.dest)
@@ -71,6 +91,7 @@ class ReaderTests(unittest.TestCase):
 
 class RequirementsTests(unittest.TestCase):
     def test_suse_resource_and_schema_compilers_have_different_providers(self):
+        # Check SUSE resource and schema compilers have different providers.
         self.assertEqual(deps.PROVIDERS["glib-compile-resources"][2], "glib2-devel")
         self.assertEqual(deps.PROVIDERS["glib-compile-schemas"][2], "glib2-tools")
         import install_support
@@ -81,6 +102,8 @@ class RequirementsTests(unittest.TestCase):
         self.assertIn("glib2-tools", suse)
 
     def test_only_package_manager_is_elevated_then_rechecked(self):
+        # Check only package manager is elevated then rechecked.
+
         for manager, package in (("apt-get", "libarchive-tools"), ("dnf", "bsdtar"), ("zypper", "bsdtar")):
             with self.subTest(manager=manager), \
                     patch.object(deps.os, "access", side_effect=lambda name, mode: name.endswith("/" + manager)), \
@@ -95,6 +118,7 @@ class RequirementsTests(unittest.TestCase):
                 self.assertEqual(command[-2:], ["install", package] if manager != "zypper" else ["--no-recommends", package])
 
     def test_declined_install_never_elevates(self):
+        # Check declined install never elevates.
         with patch.object(deps.shutil, "which", return_value=None), \
                 patch.object(deps, "system_tool", return_value="/usr/bin/pkexec"), \
                 patch.object(deps, "confirm", return_value=False), \
@@ -103,6 +127,7 @@ class RequirementsTests(unittest.TestCase):
                 deps.require("bsdtar")
 
     def test_successful_package_status_alone_is_not_enough(self):
+        # Check successful package status alone is not enough.
         with patch.object(deps.shutil, "which", return_value=None), \
                 patch.object(deps, "system_tool", return_value="/usr/bin/pkexec"), \
                 patch.object(deps, "confirm", return_value=True), \
@@ -111,11 +136,13 @@ class RequirementsTests(unittest.TestCase):
                 deps.require("bsdtar")
 
     def test_untrusted_catalog_cannot_supply_installer_arguments(self):
+        # Check untrusted catalog cannot supply installer arguments.
         with patch.object(deps.shutil, "which", return_value=None), patch.object(deps, "confirm", side_effect=AssertionError):
             with self.assertRaisesRegex(ValueError, "verified package mapping"):
                 deps.require("--untrusted")
 
     def test_extension_tool_is_resolved_before_use(self):
+        # Check extension tool is resolved before use.
         with patch.object(deps, "require") as ensure, \
                 patch.object(extensions.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="ok")) as run:
             self.assertEqual(extensions.command("gnome-extensions", "install", "local.zip"), "ok")

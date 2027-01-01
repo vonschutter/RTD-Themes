@@ -1,3 +1,16 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_standalone.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Check standalone and managed installations of sounds, icons and wallpapers, and
+#::               safe upgrades.
+#:: Value:        Catch regressions in standalone before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_standalone.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Check standalone and managed installations of sounds, icons and wallpapers, and safe upgrades.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_standalone.py
@@ -26,6 +39,7 @@ from modules.installer import install as installer
 
 class StandaloneTests(unittest.TestCase):
     def setUp(self):
+        # Prepare disposable installation and source directories.
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -44,6 +58,7 @@ class StandaloneTests(unittest.TestCase):
         (self.source / archive).parent.mkdir(parents=True)
         shutil.copyfile(ROOT / archive, self.source / archive)
         catalog = {}
+
         for key, name in zip(installer.theme_archives.MEDIA_PACKS,
                              ['jazz.jpg', 'classic-dark.svg', 'Logon.ogg']):
             path = self.source / 'payload' / key
@@ -53,6 +68,7 @@ class StandaloneTests(unittest.TestCase):
                 item.external_attr = 0o100644 << 16
                 bundle.writestr(item, b'media')
             catalog[key] = dict(count=1, sha256=installer.file_digest(path))
+
         (self.module / 'packs.json').write_text(json.dumps({'media': catalog}))
         # Small ZIP fixtures also exercise format autodetection without a 7-Zip writer.
         gallery = installer.gallery
@@ -70,15 +86,18 @@ class StandaloneTests(unittest.TestCase):
 
     @staticmethod
     def icons(source, dest):
+        # Collect the icon assets for comparison.
         (dest / 'Sample').mkdir(parents=True)
         (dest / 'Sample/index.theme').touch()
         return ['Sample']
 
     def deploy(self):
+        # Stage the requested component set in a private root.
         with patch.object(installer, 'extract_icons', self.icons):
             installer.install(self.root, 'test-revision')
 
     def test_stream_without_flags_hands_off_complete_installer(self):
+        # Check stream without flags hands off complete installer.
         if not os.geteuid():
             self.skipTest('unprivileged bootstrap only')
         tool = self.root / 'sudo'
@@ -91,6 +110,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), 'handed-off')
 
     def test_installs_shortcut_escaped_wallpaper_and_preserves_existing_icons(self):
+        # Check installs shortcut escaped wallpaper and preserves existing icons.
         other = self.share / 'icons/Sample'
         other.mkdir(parents=True)
         self.deploy()
@@ -106,6 +126,7 @@ class StandaloneTests(unittest.TestCase):
                          'test-revision')
 
     def test_managed_and_standalone_use_one_asset_and_launcher_plan(self):
+        # Check managed and standalone use one asset and launcher plan.
         plan = self.root / 'opt/.rtd-build-test'
         dest = plan / 'tree/themes/assets'
         dest.parent.mkdir(parents=True)
@@ -119,6 +140,7 @@ class StandaloneTests(unittest.TestCase):
         installed = self.base / 'themes/assets/sounds'
         self.assertEqual({p.relative_to(installed): p.read_bytes() for p in installed.rglob('*.ogg')},
                          {p.relative_to(dest / 'sounds'): p.read_bytes() for p in (dest / 'sounds').rglob('*.ogg')})
+
         for rel, (kind, content) in entries.items():
             path = self.root / rel
             if kind == 'file':
@@ -127,8 +149,10 @@ class StandaloneTests(unittest.TestCase):
                 self.assertEqual(content, str(path.readlink()))
 
     def stage_upgrade(self, legacy=False):
+        # Prepare a replacement component for the upgrade scenario.
         live = self.base / 'themes'
         def git(*args):
+            # Run Git in the temporary source repository.
             return subprocess.check_output(['git', '-C', self.source, *args], text=True).strip()
         git('init', '-q', '-b', 'main')
         (self.source / '.gitignore').write_text('/assets/\n')
@@ -139,17 +163,21 @@ class StandaloneTests(unittest.TestCase):
             files, links = installer.prepare(self.root, live / 'assets', git('rev-parse', 'HEAD'), False)
         if legacy:
             (live / 'assets').rename(self.base / 'theme-assets')
+
         for path, content in files.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
+
         for path, target in links.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             if legacy and target.parent == live / 'assets/icons':
                 target = self.base / 'theme-assets/icons' / target.name
             path.symlink_to(target)
+
         return live
 
     def test_standalone_migrates_existing_links_and_leaves_checkout_clean(self):
+        # Check standalone migrates existing links and leaves checkout clean.
         live = self.stage_upgrade(legacy=True)
         self.deploy()
         self.assertFalse((self.base / 'theme-assets').exists())
@@ -158,22 +186,27 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse(subprocess.check_output(['git', '-C', live, 'status', '--porcelain']))
 
     def test_standalone_checks_local_and_generated_files_independently(self):
+        # Check standalone checks local and generated files independently.
         live = self.stage_upgrade()
+
         for path in (live / 'personal', live / 'assets/icons/Sample/custom', live / 'wallpaper/extra.jpg'):
             path.write_text('keep')
             with self.assertRaisesRegex(ValueError, 'Local changes'):
                 self.deploy()
             self.assertEqual(path.read_text(), 'keep')
             path.unlink()
+
         self.deploy()
         self.assertTrue((live / 'assets/receipt.json').is_file())
 
     def test_legacy_registration_failure_restores_old_tree_and_icon(self):
+        # Check legacy registration failure restores old tree and icon.
         self.stage_upgrade(legacy=True)
         link = self.share / 'icons/Sample'
         old = link.readlink()
         original = Path.symlink_to
         def fail_new_icon(path, target):
+            # Simulate failure while publishing the new icon.
             if path == link and target != old:
                 raise OSError('injected')
             original(path, target)
@@ -184,14 +217,17 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse((self.base / 'themes/assets').exists())
 
     def test_wallpapers_register_only_the_selected_size_and_native_loop(self):
+        # Check wallpapers register only the selected size and native loop.
         gallery = installer.gallery
         index = self.source / gallery.INDEX
         index.parent.mkdir(parents=True, exist_ok=True)
         archive = self.source / gallery.PAYLOAD / '1920x1080/Collection-01.7z'
         archive.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive, 'w') as bundle:
+
             for title in ('Land & Sea', 'Winter'):
                 bundle.writestr(f'Collection-01/Travel/{title}.jpg', b'picture')
+
         images = {f'Travel/{name}.jpg': hashlib.sha256(b'picture').hexdigest() for name in ('Land & Sea', 'Winter')}
         digest = hashlib.sha256(json.dumps(images, sort_keys=True).encode()).hexdigest()
         self.rtd['variants']['3840x2160'] = self.rtd['variants']['1920x1080']
@@ -213,12 +249,15 @@ class StandaloneTests(unittest.TestCase):
         self.assertTrue(Path(slides.findtext('static/file')).samefile(folder / 'Land & Sea.jpg'))
 
     def test_unchanged_rtd_set_is_reused_without_downloading(self):
+        # Check unchanged RTD set is reused without downloading.
         live = self.stage_upgrade()
         with patch.object(installer.gallery, 'materialize', side_effect=AssertionError('unexpected fetch')):
             self.deploy()
         self.assertEqual((live / 'wallpaper/Red & gold.jpg').read_bytes(), b'picture')
 
     def test_wrong_rtd_archive_or_image_digest_blocks_release(self):
+        # Check wrong RTD archive or image digest blocks release.
+
         for key in ('sha256', 'images_sha256'):
             with self.subTest(key=key):
                 record = self.rtd['variants']['1920x1080']
@@ -227,6 +266,8 @@ class StandaloneTests(unittest.TestCase):
                 self.assertFalse((self.root / 'out').exists())
 
     def test_expanded_media_integrity_blocks_unexpected_content_and_preserves_local_edits(self):
+        # Check expanded media integrity blocks unexpected content and preserves local
+        # edits.
         live = self.stage_upgrade()
         photo = live / 'wallpaper/Red & gold.jpg'
         photo.write_bytes(b'personal')
@@ -235,8 +276,10 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(photo.read_bytes(), b'personal')
 
     def test_untrusted_zip_names_and_links_never_escape_staging(self):
+        # Check untrusted zip names and links never escape staging.
         key = 'wallpaper/Plus98.zip'
         archive = self.source / 'payload' / key
+
         for name, mode in (('../escaped.jpg', 0o100644), ('link.jpg', 0o120777)):
             with self.subTest(name=name):
                 with zipfile.ZipFile(archive, 'w') as bundle:
@@ -249,6 +292,7 @@ class StandaloneTests(unittest.TestCase):
                 self.assertFalse((self.root / 'escaped.jpg').exists())
 
     def test_media_archive_damage_stops_publication(self):
+        # Check media archive damage stops publication.
         (self.source / 'payload/wallpaper/Plus98.zip').write_bytes(b'broken')
         with self.assertRaisesRegex(installer.theme_archives.StudioError, 'Checksum mismatch'):
             self.deploy()
@@ -256,6 +300,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse(self.share.exists())
 
     def test_every_payload_is_compressed_and_has_an_integrity_record(self):
+        # Check every payload is compressed and has an integrity record.
         from terminal_assets import FONT_ARCHIVE, FONT_SHA, BASH_ARCHIVE, BASH_SHA
         payload = ROOT / 'payload'
         module = ROOT / 'modules/Theme-Studio'
@@ -267,26 +312,34 @@ class StandaloneTests(unittest.TestCase):
         expected.update({payload / key: record['sha256'] for key, record in packs['media'].items()})
         expected.update({FONT_ARCHIVE: FONT_SHA, BASH_ARCHIVE: BASH_SHA,
                          payload / 'sound' / installer.sound_themes.ARCHIVE: installer.sound_themes.ARCHIVE_SHA256})
+
         for entry in json.loads((module / 'catalog.json').read_text()):
             if entry['method'] != 'bundled':
                 kind = 'gtk' if entry['kind'] == 'theme' else 'icon'
                 expected[payload / kind / (entry['id'] + '.tar.xz')] = sources[entry['id']]['sha256']
+
         self.assertEqual(set(index['packs']), set(index['images_sha256']))
         self.assertEqual(set(index['rtd']['variants']), set(index['packs']) | {'5120x1440'})
         self.assertEqual(index['rtd']['count'], 87)
+
         for size, record in index['rtd']['variants'].items():
             expected[ROOT / gallery.PAYLOAD / size / 'RTD.7z'] = record['sha256']
+
         for size, names in index['packs'].items():
+
             for name, digest in names.items():
                 expected[ROOT / gallery.PAYLOAD / size / name] = digest
+
         actual = {p for p in payload.rglob('*') if p.is_file()} - {ROOT / gallery.INDEX}
         self.assertEqual(actual, set(expected))
+
         for path, digest in expected.items():
             self.assertTrue(path.name.endswith(('.zip', '.7z', '.tar.xz')), path)
             if not path.is_relative_to(ROOT / gallery.PAYLOAD):
                 self.assertEqual(installer.file_digest(path), digest, path)
 
     def test_sound_archive_damage_stops_publication(self):
+        # Check sound archive damage stops publication.
         (self.source / 'payload/sound' / installer.sound_themes.ARCHIVE).write_bytes(b'broken')
         with self.assertRaisesRegex(installer.sound_themes.StudioError, 'Checksum mismatch'):
             self.deploy()
@@ -294,6 +347,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse((self.base / 'themes/assets').exists())
 
     def test_managed_install_cannot_be_modified_by_standalone_writer(self):
+        # Check managed install cannot be modified by standalone writer.
         self.base.mkdir()
         (self.base / '.rtd-install.json').write_text('{}')
         with self.assertRaisesRegex(ValueError, 'RTD Setup'):
@@ -301,6 +355,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse(self.share.exists())
 
     def test_only_exact_previous_wallpaper_catalogs_match(self):
+        # Check only exact previous wallpaper catalogs match.
         folder = self.base / 'themes/wallpaper'
         name = 'Red & gold.jpg'
         self.xml.parent.mkdir(parents=True)
@@ -311,13 +366,16 @@ class StandaloneTests(unittest.TestCase):
                f'    <filename>{folder}/Red &amp; gold.jpg</filename>\n'
                '    <options>zoom</options>\n  </wallpaper>\n</wallpapers>\n')
         recent = installer.wallpaper_xml([folder / name], self.xml.parent)
+
         for text in (old, recent.replace('<!-- X-RTD-Managed=true -->\n', '')):
             self.xml.write_bytes(text.encode())
             self.assertEqual(installer.legacy_catalog_digest(self.xml, folder, [name]),
                              hashlib.sha256(text.encode()).hexdigest())
+
         for text in (old.replace('zoom', 'scaled'), old.replace('\n', '\r\n'), '<wallpapers/>'):
             self.xml.write_bytes(text.encode())
             self.assertIsNone(installer.legacy_catalog_digest(self.xml, folder, [name]))
+
         self.xml.unlink()
         other = self.root / 'local.xml'
         other.write_text(old)
@@ -325,6 +383,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertIsNone(installer.legacy_catalog_digest(self.xml, folder, [name]))
 
     def test_bootstrap_hands_managed_updates_to_current_setup_with_saved_selection(self):
+        # Check bootstrap hands managed updates to current setup with saved selection.
         self.base.mkdir()
         (self.base / '.rtd-install.json').write_text('{}')
         installed = self.base / 'rtd-me.sh.cmd'
@@ -332,12 +391,15 @@ class StandaloneTests(unittest.TestCase):
         repo = self.root / 'RTD-Setup'
         repo.mkdir()
         (repo / installed.name).write_text('core_rev=main\nprintf "%s\\n" "$@"\nexit "${OUTCOME:-0}"\n')
+
         for args in (['init', '-q', '-b', 'main'], ['add', '.'],
                      ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'main']):
             subprocess.run(['git', '-C', repo, *args], check=True)
+
         env = dict(os.environ, GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0=f'url.{repo.as_uri()}.insteadOf',
                    GIT_CONFIG_VALUE_0='https://github.com/vonschutter/RTD-Setup.git',
                    GIT_ALLOW_PROTOCOL='file')
+
         for saved, expected, status in (('core,desktop', 'core,desktop,themes', 0),
                                          ('core,desktop,themes,templates', 'core,desktop,themes,templates', 75)):
             (self.base / '.rtd-components').write_text(saved + '\n')
@@ -348,9 +410,11 @@ class StandaloneTests(unittest.TestCase):
                              ['--components', expected, '--update', '--root', str(self.root)])
             self.assertEqual(installed.read_text(), 'exit 99\n')
             self.assertFalse(list((self.root / 'opt').glob('.rtd-themes.????????')))
+
         self.assertFalse(self.share.exists())
 
     def test_standalone_contention_does_not_prepare_assets(self):
+        # Check standalone contention does not prepare assets.
         # Use the real entry point with only a disposable checkout and lock.
         shutil.copytree(ROOT / 'modules', self.source / 'modules', dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('Media_files', 'tests', '__pycache__'))
@@ -366,6 +430,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse(self.base.exists() or self.share.exists())
 
     def test_redirected_missing_reader_never_installs_a_host_package(self):
+        # Check redirected missing reader never installs a host package.
         with patch.object(installer, 'extract_icons', side_effect=installer.theme_archives.MissingReader), \
                 patch('install_support.install_reader', side_effect=AssertionError), \
                 self.assertRaises(installer.theme_archives.MissingReader):
@@ -373,6 +438,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse(self.share.exists())
 
     def test_unrelated_tree_is_never_replaced(self):
+        # Check unrelated tree is never replaced.
         (self.base / 'themes').mkdir(parents=True)
         personal = self.base / 'themes/personal'
         personal.write_text('keep')
@@ -381,6 +447,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(personal.read_text(), 'keep')
 
     def test_failure_during_registration_restores_previous_state(self):
+        # Check failure during registration restores previous state.
         self.xml.parent.mkdir(parents=True)
         self.xml.write_text('<!-- RTD Themes -->\n<wallpapers/>')
         with patch.object(Path, 'symlink_to', side_effect=OSError('injected')):
@@ -392,6 +459,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertTrue(self.module.is_dir())
 
     def test_no_reader_defers_to_bootstrap_not_gui(self):
+        # Check no reader defers to bootstrap not GUI.
         with patch.object(shutil, 'which', return_value=None), \
                 patch.object(installer.theme_archives.requirements, 'require', side_effect=AssertionError):
             readers = installer.theme_archives.archive_readers(install=False)
@@ -401,14 +469,18 @@ class StandaloneTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'uses all seven bundled icon archives')
     def test_all_icon_archives_publish_resolvable_themes(self):
+        # Check all icon archives publish resolvable themes.
         icons = self.root / 'icons'
         names = installer.extract_icons(ROOT, icons)
         self.assertEqual(len(names), 40)
+
         for name in names:
             self.assertIn('[Icon Theme]', (icons / name / 'index.theme').read_text())
+
         for name in ('Arc-icon-theme', 'Chicago95', 'WhiteSur-dark', 'Vimix', 'Flatery-Black-Dark',
                      'Windows-10-Icons', 'Windows-11-Icons'):
             self.assertIn(name, names)
+
         self.assertTrue((icons / 'Flatery-Black-Dark/apps').is_dir())
         self.assertTrue((icons / 'Vimix-dark/cursors/left_ptr').is_file())
         self.assertFalse(list(icons.rglob('install.sh')))

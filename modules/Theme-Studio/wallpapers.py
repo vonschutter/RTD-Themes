@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  wallpapers.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Browse RTD pictures and create native GNOME slideshows with no background process.
+#:: Value:        Select a picture or rotation without copying the entire library.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Browse RTD pictures and create native GNOME slideshows with no background process.
 
 Use the Wallpapers tab or rtd-theme-studio slideshow --category Nature --minutes 15.
@@ -75,21 +87,27 @@ for identity, modes, props in monitors:
                 return next((mode for primary, mode in active if primary), active[0][1])
         except (OSError, subprocess.SubprocessError):
             pass
+
     for connector in sorted(Path('/sys/class/drm').glob('card*-*')):
         try:
             if (connector / 'status').read_text().strip() == 'connected':
+
                 for mode in (connector / 'modes').read_text().splitlines():
                     if SIZE.fullmatch(mode):
                         return mode
+
         except OSError:
             continue
+
     return '1920x1080'
 
 
 def nearest(size, choices):
+    """Select the image size closest to the requested dimensions."""
     width, height = sorted(map(int, size.split('x')), reverse=True)
 
     def distance(label):
+        """Measure the difference between the candidate and target sizes."""
         w, h = map(int, label.split('x'))
         # Penalize cropping as well as resampling. Prefer downscaling in a tie.
         return (abs(math.log(w / width)) + abs(math.log(h / height)) +
@@ -103,16 +121,19 @@ def nearest(size, choices):
 def download_pack(path, relative, checksum):
     """Fetch one public blob without a credential helper, checkout change or password prompt."""
     url = f'https://raw.githubusercontent.com/vonschutter/RTD-Themes/main/{relative.as_posix()}'
+
     for attempt in range(3):
         try:
             print(f'Downloading {relative.parent.name}/{relative.name}…', flush=True)
             with urllib.request.urlopen(url, timeout=60) as response, path.open('wb') as output:
                 if not response.url.startswith('https://'):
                     raise StudioError('Refusing an insecure wallpaper download redirect.')
+
                 while chunk := response.read(1024 * 1024):
                     if output.tell() + len(chunk) > 96 * 1024**2:
                         raise StudioError(f'Oversized wallpaper archive: {relative.name}')
                     output.write(chunk)
+
             if file_digest(path) == checksum:
                 return
             reason = 'checksum mismatch or interrupted download'
@@ -120,6 +141,7 @@ def download_pack(path, relative, checksum):
             reason = str(error)
         if attempt < 2:
             time.sleep(attempt + 1)
+
     raise StudioError(f'Cannot verify {relative.name} from raw.githubusercontent.com: {reason}')
 
 
@@ -147,6 +169,7 @@ def materialize(source, size, archives, scratch):
     # Resolve each missing blob independently. Checking out an entire directory
     # would also fetch the other collection, even when it was verified locally or
     # selected a different resolution. Never mutate the caller's sparse checkout.
+
     for name in missing:
         relative = PAYLOAD / size / name
         path = files[name] = scratch / name
@@ -165,6 +188,7 @@ def materialize(source, size, archives, scratch):
             advice = 'the local source mirror' if origin.startswith(('/', 'file:///')) else (
                 'access to github.com and raw.githubusercontent.com')
             raise StudioError(f'Could not fetch {size}/{name}. Check {advice}, then retry.') from error
+
     return files
 
 
@@ -184,16 +208,19 @@ def select_packs(source, display=None):
 def rtd_hashes(folder):
     """Validate flat, regular media files before registering paths or excluding them from Git."""
     hashes = {}
+
     for path in folder.iterdir():
         if (path.is_symlink() or not path.is_file() or not path.stat().st_size
                 or path.suffix.lower() not in ('.jpg', '.jpeg', '.png')
                 or any(c in path.name for c in '\\*?[]\r\n')):
             raise StudioError(f'Invalid RTD wallpaper: {path.name!r}')
         hashes[path.name] = file_digest(path)
+
     return hashes
 
 
 def digest_map(hashes):
+    """Hash the sorted filename-to-digest mapping independently of insertion order."""
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
 
@@ -211,8 +238,10 @@ def stage_rtd(source, destination, manifest, size, *, previous=None, install=Fal
             if len(photos) == count and not any(p.is_symlink() for p in photos):
                 reused = scratch / 'previous'
                 reused.mkdir()
+
                 for path in photos:
                     shutil.copyfile(path, reused / path.name)
+
                 hashes = rtd_hashes(reused)
                 if digest_map(hashes) == record['images_sha256']:
                     reused.rename(destination)
@@ -227,8 +256,10 @@ def stage_rtd(source, destination, manifest, size, *, previous=None, install=Fal
         hashes = rtd_hashes(tree)
         if len(hashes) != count or digest_map(hashes) != record['images_sha256']:
             raise StudioError(f'Unexpected RTD wallpaper contents for {size}. Repair RTD Themes.')
+
         for path in tree.iterdir():
             path.chmod(0o644)
+
         tree.chmod(0o755)
         tree.rename(destination)
         return hashes
@@ -256,15 +287,18 @@ def rtd_directory():
 def image_digest(directory):
     """Hash only relative image names and bytes; generated slideshow XML is installation-specific."""
     images = {}
+
     for category in directory.iterdir():
         if category.is_symlink() or not category.is_dir():
             raise StudioError(f'Invalid wallpaper directory: {category}')
+
         for image in category.iterdir():
             if image.suffix.lower() not in FORMATS:
                 continue
             if image.is_symlink() or not image.is_file():
                 raise StudioError(f'Invalid wallpaper file: {image}')
             images[image.relative_to(directory).as_posix()] = file_digest(image)
+
     return digest_map(images)
 
 
@@ -275,6 +309,7 @@ def reuse_collection(previous, destination, manifest, size):
         return False
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         stage = Path(tmp) / 'pictures'
+
         for category, count in manifest['categories'].items():
             if Path(category).name != category or category in ('.', '..'):
                 raise StudioError('Invalid wallpaper category in manifest.')
@@ -286,8 +321,10 @@ def reuse_collection(previous, destination, manifest, size):
                 return False
             target = stage / category
             target.mkdir(parents=True)
+
             for image in entries:
                 shutil.copyfile(image, target / image.name)
+
         if image_digest(stage) != expected:
             return False
         stage.rename(destination)
@@ -302,16 +339,19 @@ def unpack(source, destination, manifest, size, *, install=False):
     destination.mkdir()
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         files = materialize(source, size, archives, Path(tmp))
+
         for name, checksum in archives.items():
             archive = files[name]
             if archive.is_symlink() or not archive.is_file():
                 raise StudioError(f'Invalid wallpaper archive: {name}')
             stage = theme_archives.extract(archive, checksum, Path(tmp), install=install)
+
             for category in stage.iterdir():
                 if category.is_symlink() or not category.is_dir() or category.name not in manifest['categories']:
                     raise StudioError(f'Unexpected wallpaper category in {name}')
                 target = destination / category.name
                 target.mkdir(exist_ok=True)
+
                 for image in category.iterdir():
                     path = target / image.name
                     if (image.is_symlink() or not image.is_file() or image.suffix not in FORMATS
@@ -319,6 +359,7 @@ def unpack(source, destination, manifest, size, *, install=False):
                         raise StudioError(f'Invalid or repeated picture in {name}: {image.name}')
                     image.rename(path)
                     path.chmod(0o644)
+
     if {d.name: len(list(d.iterdir())) for d in destination.iterdir()} != manifest['categories']:
         raise StudioError('Incomplete wallpaper collection. Repair RTD Themes and retry.')
     if image_digest(destination) != manifest['images_sha256'][size]:
@@ -326,6 +367,7 @@ def unpack(source, destination, manifest, size, *, install=False):
 
 
 def pictures(folder):
+    """Enumerate the available pictures."""
     if not folder.is_dir():
         return []
     return sorted((p for p in folder.iterdir() if p.suffix.lower() in FORMATS and p.is_file()),
@@ -333,6 +375,7 @@ def pictures(folder):
 
 
 def collections():
+    """Group wallpapers into selectable collections."""
     root = presets.ROOT
     library = root / 'assets/wallpapers'
     manifest = read_json(root / INDEX, {})
@@ -354,12 +397,14 @@ def collections():
     original = pictures(rtd_directory())
     # Use the existing display-sized Ubuntu pictures for these six entries.
     # Older saved backgrounds still resolve at their original filenames.
+
     for i, photo in enumerate(original):
         if photo.stem.startswith('Ubuntu-calendar-'):
             month = photo.stem.removeprefix('Ubuntu-calendar-').title()
             adapted = library / 'Ubuntu' / f'Ubuntu {month} Calendar.png'
             if adapted.is_file():
                 original[i] = adapted
+
     groups = {'RTD Collection': original, 'Plus! 98': pictures(media_directory('wallpaper/Plus98.zip'))}
     if library.is_dir():
         groups.update((d.name, pictures(d)) for d in sorted(library.iterdir()) if d.is_dir())
@@ -377,8 +422,10 @@ def slideshow_xml(paths, seconds, fade, *, daily=False, start=None):
     start = start or datetime.now()
     if daily:
         start = start.replace(hour=6, minute=0, second=0)
+
     for field in ('year', 'month', 'day', 'hour', 'minute', 'second'):
         ET.SubElement(clock, field).text = str(getattr(start, field))
+
     for index, path in enumerate(paths):
         frame = ET.SubElement(root, 'static')
         ET.SubElement(frame, 'duration').text = str(seconds - fade)
@@ -388,17 +435,21 @@ def slideshow_xml(paths, seconds, fade, *, daily=False, start=None):
             ET.SubElement(change, 'duration').text = str(fade)
             ET.SubElement(change, 'from').text = str(path)
             ET.SubElement(change, 'to').text = str(paths[(index + 1) % len(paths)])
+
     ET.indent(root)
     return ET.tostring(root, encoding='utf-8', xml_declaration=True)
 
 
 def apply(studio, paths, *, minutes=15, fade=5, shuffle=False, appearance='both', daily=False):
+    """Activate the selected wallpaper or slideshow."""
     paths = list(dict.fromkeys(Path(p).expanduser().resolve() for p in paths))
     if not paths:
         raise StudioError('Select a wallpaper or add pictures first.')
+
     for path in paths:
         if path.suffix.lower() not in FORMATS or not path.is_file() or not os.access(path, os.R_OK):
             raise StudioError(f'Cannot use {path}. Restore the picture or select another one.')
+
     if not 1 <= minutes <= 1440 or not 0 <= fade <= 30:
         raise StudioError('Choose an interval of 1–1440 minutes and a fade of 0–30 seconds.')
     if shuffle:
@@ -421,6 +472,7 @@ def apply(studio, paths, *, minutes=15, fade=5, shuffle=False, appearance='both'
 
 
 def wallpaper_changes(studio, path, appearance='both'):
+    """Build the settings changes for the selected background."""
     allowed = {'both': ('picture-uri', 'picture-uri-dark'), 'light': ('picture-uri',), 'dark': ('picture-uri-dark',)}
     changes = [(BACKGROUND, key, quote(path.as_uri())) for key in allowed[appearance]
                if studio.settings.has(BACKGROUND, key)]

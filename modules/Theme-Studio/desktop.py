@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  desktop.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Preserve original layout and menu settings across Theme Studio Plus! changes.
+#:: Value:        Preserve the previous user layout for Undo.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Preserve original layout and menu settings across Theme Studio Plus! changes.
 
 Used by rtd-theme-studio apply-os win10-light and reset as the GNOME user.
@@ -33,12 +45,14 @@ def restyle_panel(studio, previous, shell_name):
     values = {'trans-use-custom-bg': 'false', 'trans-use-custom-opacity': 'false',
               'group-apps-label-font-color': ink, 'group-apps-label-font-color-minimized': ink}
     changes, updated = [], []
+
     for group, key, before, applied in preferences:
         if (group == schema and key in values and applied != values[key]
                 and studio.settings.has(group, key) and studio.settings.get(group, key) == applied):
             applied = values[key]
             changes.append((group, key, applied))
         updated.append([group, key, before, applied])
+
     return changes, dict(previous, preferences=updated)
 
 
@@ -51,16 +65,19 @@ def transition(settings, changes, previous, layout):
     from gi.repository import GLib
 
     def unpack(value):
+        """Decode the stored desktop setting before restoration."""
         return GLib.Variant.parse(None, value, None, None).unpack()
 
     incoming = {(schema, key): value for schema, key, value in changes}
     original = {}
+
     for schema, key, before, applied in previous.get('preferences', []):
         if schema not in DASH_SCHEMAS or not settings.has(schema, key):
             continue
         # GLib prints doubles such as 0.8 as 0.80000000000000004.
         if unpack(settings.get(schema, key)) == unpack(applied):
             original[schema, key] = before
+
     # Return settings we no longer own (including inactive dock/panel settings).
     restore = [(schema, key, value) for (schema, key), value in original.items()
                if (schema, key) not in incoming]
@@ -69,6 +86,7 @@ def transition(settings, changes, previous, layout):
         baseline['preferences'] = [
             [schema, key, original.get((schema, key), settings.get(schema, key)), value]
             for (schema, key), value in incoming.items() if schema in DASH_SCHEMAS]
+
     for key in LISTS:
         if not settings.has(SHELL, key):
             continue
@@ -92,6 +110,7 @@ def transition(settings, changes, previous, layout):
             values[insert:insert] = [item for item in previous[key] if item in DASH]
             if values != unpack(current):
                 incoming[SHELL, key] = GLib.Variant('as', values).print_(True)
+
     # A mode-provided Ubuntu Dock must be suppressed before the replacement
     # starts. Restore it only after the replacement has been disabled.
     order = LISTS if layout else reversed(LISTS)
@@ -131,6 +150,7 @@ def ensure_overview(settings):
         return
     existing = grid.get_strv('folder-children')
     result = list(existing)
+
     for folder_id, (title, categories) in CATEGORIES.items():
         folder = settings.Gio.Settings.new_with_path(
             schema + '.folder', f'/org/gnome/desktop/app-folders/folders/{folder_id}/')
@@ -143,6 +163,7 @@ def ensure_overview(settings):
             folder.set_strv('categories', [*current, 'X-RTD'])
         if folder_id not in existing:
             result.append(folder_id)
+
     if result != existing:
         grid.set_strv('folder-children', result)
     settings.Gio.Settings.sync()

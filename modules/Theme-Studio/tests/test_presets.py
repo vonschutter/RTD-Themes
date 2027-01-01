@@ -1,3 +1,16 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_presets.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Test clean Look transitions, rollback, OS layouts and independent Plus! choices
+#::               without elevation or online builds.
+#:: Value:        Catch regressions in preset handling before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_presets.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Test clean Look transitions, rollback, OS layouts and independent Plus! choices without elevation or online builds.
 Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
 temporary homes and mock settings keep the host desktop unchanged.
@@ -19,28 +32,35 @@ from studio import Studio, StudioError, WM, INTERFACE, BACKGROUND, SHELL, PANEL_
 
 class Settings:
     def __init__(self):
+        # Store fixture preferences independently of the desktop.
         self.values = {(ext.SHELL, 'enabled-extensions'): "['other', 'ubuntu-dock@ubuntu.com']",
                        (ext.SHELL, 'disabled-extensions'): '@as []',
                        (ext.SHELL, 'disable-user-extensions'): 'false'}
 
     def has(self, schema, key):
+        # Report whether a simulated setting exists.
         return True
 
     def get(self, schema, key):
+        # Read a simulated preference.
         return self.values.get((schema, key), "'original'")
 
     def default(self, schema, key):
+        # Return the fixture’s default setting.
         return "'default'"
 
     def check(self, *args):
+        # Validate the proposed test setting.
         pass
 
     def set(self, schema, key, value):
+        # Record a preference change in memory.
         self.values[schema, key] = value
 
 
 class Presets(unittest.TestCase):
     def setUp(self):
+        # Prepare the user directories and preset fixtures.
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -62,12 +82,16 @@ class Presets(unittest.TestCase):
         self.addCleanup(mock.stop)
 
     def test_moved_artwork_repairs_active_undo_and_saved_look_without_touching_custom_paths(self):
+        # Check moved artwork repairs active undo and saved look without touching custom
+        # paths.
         root = self.studio.home / 'opt/rtd/themes'
         old = root.parent / 'modules/Theme-Studio/Media_files'
         media = root / 'modules/Theme-Studio/Media_files'
         (media / 'plus98').mkdir(parents=True)
+
         for name in ('classic-light.svg', 'plus98/avengers.jpg', 'start-light.svg'):
             (media / name).touch()
+
         light, dark = (BACKGROUND, 'picture-uri'), (BACKGROUND, 'picture-uri-dark')
         old_icon = quote(str(old / 'start-light.svg'))
         new_icon = quote(str(media / 'start-light.svg'))
@@ -99,10 +123,13 @@ class Presets(unittest.TestCase):
                 apply.assert_called_once_with(complete=True, wallpaper=str(media / 'plus98/avengers.jpg'))
 
     def test_failed_registry_write_restores_every_removed_variant(self):
+        # Check failed registry write restores every removed variant.
         paths = [self.studio.data / 'themes' / name for name in ('Light', 'Dark')]
+
         for path in paths:
             path.mkdir(parents=True)
             (path / 'art').write_text('kept')
+
         registry = {'family': {'paths': list(map(str, paths))}}
         with patch.object(self.studio, 'registry', return_value=registry), \
                 patch('studio.atomic_json', side_effect=OSError('full disk')), self.assertRaises(OSError):
@@ -110,9 +137,11 @@ class Presets(unittest.TestCase):
         self.assertTrue(all((p / 'art').read_text() == 'kept' for p in paths))
 
     def test_all_plus_themes_are_layout_neutral_and_reversible(self):
+        # Check all plus themes are layout neutral and reversible.
         items = presets.plus_themes()
         self.assertEqual(len({item['wallpaper'] for item in items}), 19)
         with patch.object(ext, 'ensure', side_effect=AssertionError('unexpected extension setup')):
+
             for item in items:
                 with self.subTest(preset=item['id']):
                     self.settings.values.clear()
@@ -136,6 +165,7 @@ class Presets(unittest.TestCase):
                     self.assertEqual(self.css.read_text(), '/* independent styling */')
 
     def test_reapply_world_traveler_repairs_desktop_and_keeps_custom_icons(self):
+        # Check reapply world traveler repairs desktop and keeps custom icons.
         item = next(i for i in presets.plus_themes() if i['id'] == 'world-traveler')
         self.assertEqual(item['tint'], item['color'])
         name = presets.palette_icons(self.studio, item)
@@ -159,6 +189,7 @@ class Presets(unittest.TestCase):
         self.assertIn('262d30', self.settings.get(SHELL, 'name'))
 
     def test_win11_icons_preserve_old_palette_and_resolve_application_icons(self):
+        # Check win11 icons preserve old palette and resolve application icons.
         import subprocess
         old = 'RTD-Plus-world-traveler'
         self.settings.values[INTERFACE, 'icon-theme'] = repr(old)
@@ -171,13 +202,16 @@ class Presets(unittest.TestCase):
         root = self.studio.data / 'icons' / theme
         self.assertIn('Windows-11-Icons,Adwaita,hicolor', (root / 'index.theme').read_text())
         self.assertIn('linearGradient', (root / 'places/folder.svg').read_text())
+
         for icon in ('org.gnome.Nautilus', 'computer', 'network-workgroup'):
             self.assertIn('#157468', (root / 'places' / (icon + '.svg')).read_text())
+
         for name in ('user-desktop', 'folder-documents', 'folder-pictures', 'folder-download',
                      'folder-music', 'folder-videos', 'folder-templates', 'folder-publicshare'):
             svg = (root / 'places' / (name + '.svg')).read_text()
             self.assertIn('#157468', svg)
             self.assertNotEqual(svg, (root / 'places/folder.svg').read_text())
+
         code = """
 import gi, sys
 gi.require_version('Gtk', '4.0')
@@ -195,10 +229,12 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
         self.assertEqual(previous.read_text(), 'personal artwork')
 
     def test_win11_checkout_deploys_missing_base_from_verified_pack(self):
+        # Check win11 checkout deploys missing base from verified pack.
         from theme_archives import Library
         original = self.studio.installed
 
         def no_system_icons():
+            # Hide system icons from the resolver.
             inv = original()
             inv['icons'] = {name: path for name, path in inv['icons'].items()
                             if Path(path).is_relative_to(self.studio.data)}
@@ -215,13 +251,16 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
                 with patch.object(presets, 'win11_base', wraps=presets.win11_base) as resolve:
                     self.studio.install('win11', 'all-colors')
                     resolve.assert_called_once()
+
                 for palette in presets.plus_themes():
                     self.assertTrue((base.parent / ('RTD-Plus-Win11-' + palette['id']) / 'index.theme').is_file())
+
                 self.assertEqual(presets.palette_icons(self.studio, item), name)
                 with patch.object(self.studio, 'installed', return_value={'icons': {'RTD-Windows-11-Icons': str(base)}}):
                     self.assertEqual(presets.win11_base(self.studio)[0], 'RTD-Windows-11-Icons')
 
     def test_repair_does_not_follow_links(self):
+        # Check repair does not follow links.
         item = presets.plus_themes()[0]
         name = presets.palette_icons(self.studio, item)
         places = self.studio.data / 'icons' / name / 'places'
@@ -237,6 +276,8 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
             presets.palette_icons(self.studio, item)
 
     def test_each_plus_choice_is_independent(self):
+        # Check each plus choice is independent.
+
         for part, expected in {
             'icons': {(INTERFACE, 'icon-theme')},
             'wallpaper': {(BACKGROUND, k) for k in ('picture-uri', 'picture-uri-dark', 'picture-options')},
@@ -264,6 +305,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
                 self.assertEqual(self.css.read_text(), '/* independent styling */')
 
     def test_plus_selection_uses_one_undo_and_skips_unselected_wallpaper(self):
+        # Check plus selection uses one undo and skips unselected wallpaper.
         with patch.object(presets, 'plus_themes', return_value=[dict(presets.plus_themes()[0], wallpaper='/absent')]):
             presets.apply(self.studio, 'plus', 'architecture', parts={'icons', 'tint'})
         self.assertIn('#905022', self.css.read_text())
@@ -273,11 +315,13 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
         self.studio.recover(True)
         self.assertEqual(self.settings.get(INTERFACE, 'icon-theme'), "'original'")
         self.assertEqual(self.css.read_text(), '/* independent styling */')
+
         for parts in (set(), {'unknown'}):
             with self.assertRaises(StudioError):
                 presets.apply(self.studio, 'plus', 'architecture', parts=parts)
 
     def test_tints_use_translucent_surfaces_only(self):
+        # Check tints use translucent surfaces only.
         from gtk4_styles import PLUS_START, TINT_STRENGTH, tint_sample
         self.assertEqual(len(presets.PALETTES), 19)
         self.assertEqual(TINT_STRENGTH, .08)
@@ -290,6 +334,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
         css3.write_bytes(original)
         self.css.write_bytes(original)
         with patch.object(ext, 'ensure', side_effect=AssertionError), patch.object(presets, 'palette_icons', side_effect=AssertionError):
+
             for item in presets.plus_themes():
                 key = item['id']
                 with self.subTest(key=key):
@@ -304,6 +349,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
                     self.assertNotRegex(rules, r'headerbar|titlebar|button|:selected|selection|color:|@define-color')
                     self.assertIn('window.background', rules)
                     self.assertIn('.view', rules)
+
         self.studio.clear_plus_colors()
         self.assertEqual(self.css.read_bytes(), original)
         self.assertEqual(css3.read_bytes(), original)
@@ -311,6 +357,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
         self.assertIn('#157468', self.css.read_text())
 
     def test_reapplying_replaces_old_solid_colors_without_reset(self):
+        # Check reapplying replaces old solid colors without reset.
         from gtk4_styles import PLUS_START, PLUS_END
         original = self.css.read_text()
         self.css.write_text(original + PLUS_START + 'headerbar { background-color: #800000; }' + PLUS_END)
@@ -321,6 +368,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
         self.assertEqual(self.css.read_text(), original)
 
     def test_palette_preserves_active_style_and_edits_across_undo(self):
+        # Check palette preserves active style and edits across undo.
         theme = self.studio.data / 'themes/Windows-95/gtk-4.0/gtk.css'
         theme.parent.mkdir(parents=True)
         theme.write_text('button { border-radius: 6px; }')
@@ -342,6 +390,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
         self.assertEqual(settings, self.settings.values)
 
     def test_tinted_artwork_and_linked_styles(self):
+        # Check tinted artwork and linked styles.
         source = self.studio.home / 'custom.css'
         source.write_text('/* linked */')
         self.css.unlink()
@@ -357,6 +406,7 @@ for icon in ('user-desktop', 'folder-videos', 'inode-directory', 'org.gnome.Naut
             presets.apply(self.studio, 'plus', 'jazz', colors='only', tint_shell=True)
 
     def test_gtk_color_layers_parse_in_both_toolkits(self):
+        # Check GTK color layers parse in both toolkits.
         import subprocess
         code = """
 import gi, sys, presets, gtk4_styles
@@ -373,12 +423,14 @@ if sys.argv[1] == '4.0':
         provider.load_from_data(gtk4_styles.look_css(item).encode())
 assert not errors, errors
 """
+
         for version in ('3.0', '4.0'):
             with self.subTest(gtk=version):
                 subprocess.run([sys.executable, '-B', '-c', code, version],
                                cwd=Path(__file__).resolve().parents[1], check=True)
 
     def test_opt_in_shell_and_widgets_undo(self):
+        # Check opt in shell and widgets undo.
         gtk3 = self.studio.config / 'gtk-3.0/gtk.css'
         gtk3.parent.mkdir()
         gtk3.write_text('/* personal */')
@@ -392,6 +444,7 @@ assert not errors, errors
             self.assertEqual(gtk3.read_text(), '/* personal */')
 
     def test_tinted_shell_is_subtle_and_keeps_old_accent_theme(self):
+        # Check tinted shell is subtle and keeps old accent theme.
         with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
             presets.apply(self.studio, 'plus', 'jazz', tint_shell=True)
             original = self.studio.data / 'themes/RTD-Plus-jazz/gnome-shell/gnome-shell.css'
@@ -405,6 +458,7 @@ assert not errors, errors
             self.assertEqual(self.settings.get(SHELL, 'name'), "'RTD-Plus-jazz'")
 
     def test_reinstall_rolls_back_copy_failure(self):
+        # Check reinstall rolls back copy failure.
         self.studio.install('dracula')
         receipt = self.studio.registry()
         target = Path(receipt['dracula']['paths'][0])
@@ -418,6 +472,7 @@ assert not errors, errors
         self.assertFalse((target / 'local').exists())
 
     def test_no_native_accent_or_matching_cursor(self):
+        # Exercise the fallback for a missing native accent or matching cursor.
         with patch.object(self.settings, 'has', return_value=False), patch.object(presets, 'pointer', return_value=None):
             message = presets.apply(self.studio, 'plus', 'jazz')
         self.assertIn('no native accent', message)
@@ -425,6 +480,7 @@ assert not errors, errors
         self.assertIn('#167e84', self.css.read_text())
 
     def test_palette_switch_and_reset_preserve_original_css(self):
+        # Check palette switch and reset preserve original CSS.
         presets.apply(self.studio, 'plus', 'jazz')
         presets.apply(self.studio, 'plus', 'garfield')
         self.assertEqual(self.css.read_text().count('/* RTD Plus! highlight */'), 1)
@@ -433,6 +489,8 @@ assert not errors, errors
         self.assertEqual(self.css.read_text(), '/* independent styling */')
 
     def test_look_folders_match_preview_inherit_apps_and_protect_edits(self):
+        # Check look folders match preview inherit apps and protect edits.
+
         for look in looks():
             name = presets.look_icons(self.studio, look, 'Base')
             path = self.studio.data / 'icons' / name
@@ -441,12 +499,14 @@ assert not errors, errors
             self.assertIn(presets.look_folder(look['color'], 'folder-pictures'),
                           (path / 'places/folder-pictures.svg').read_text())
             self.assertFalse((path / 'apps').exists())
+
         (path / 'places/folder.svg').write_text('personal')
         with self.assertRaisesRegex(ValueError, 'Changed Look icons'):
             presets.look_icons(self.studio, look, 'Base')
         self.assertEqual((path / 'places/folder.svg').read_text(), 'personal')
 
     def test_ember_dark_files_and_saved_look_survive_switch_and_undo(self):
+        # Check ember dark files and saved look survive switch and undo.
         theme = self.studio.data / 'themes/Graphite-Dark/gtk-4.0/gtk.css'
         theme.parent.mkdir(parents=True)
         theme.write_text('.sidebar-pane { background-color: #e0e0e0; }')
@@ -479,6 +539,8 @@ assert not errors, errors
             self.assertIn('background: @theme_bg_color', self.css.read_text())
 
     def test_full_look_resets_both_toolkits_and_undo_restores_exact_inputs(self):
+        # Check full look resets both toolkits and undo restores exact inputs.
+
         for version in ('gtk-3.0', 'gtk-4.0'):
             root = self.studio.config / version
             root.mkdir(parents=True, exist_ok=True)
@@ -488,21 +550,25 @@ assert not errors, errors
                 b'[Settings]\r\ngtk-theme-name=Old\r\ngtk-application-prefer-dark-theme=1\r\n'
                 b'gtk-decoration-layout=close:\r\ngtk-enable-animations=false\r\n')
             (root / 'bookmarks').write_text('unchanged')
+
         prior = {p: p.read_bytes() for p in self.studio.config.glob('gtk-*/*')}
         self.studio.apply(complete=True, look=next(item for item in looks() if item['id'] == 'slate-dark'))
         self.assertIn('RTD Look: slate-dark', self.css.read_text())
         self.assertNotIn('/* custom */', self.css.read_text())
         self.assertFalse((self.studio.config / 'gtk-3.0/gtk.css').exists())
+
         for version in ('gtk-3.0', 'gtk-4.0'):
             root = self.studio.config / version
             self.assertFalse((root / 'gtk-dark.css').exists())
             self.assertEqual((root / 'settings.ini').read_bytes(), b'[Settings]\r\ngtk-enable-animations=false\r\n')
             self.assertEqual((root / 'bookmarks').read_text(), 'unchanged')
+
         self.assertEqual(len(list((self.studio.state / 'history').iterdir())), 1)
         self.studio.recover(True)
         self.assertEqual(prior, {p: p.read_bytes() for p in self.studio.config.glob('gtk-*/*')})
 
     def test_full_look_failure_and_undo_preserve_link_targets_and_empty_profile(self):
+        # Check full look failure and undo preserve link targets and empty profile.
         self.css.unlink()
         source = self.studio.home / 'custom.css'
         source.write_text('personal')
@@ -511,6 +577,7 @@ assert not errors, errors
         original = self.settings.set
 
         def fail(schema, key, value):
+            # Interrupt the selected change to exercise rollback.
             if key == 'color-scheme' and value == "'prefer-dark'":
                 raise StudioError('test failure')
             original(schema, key, value)
@@ -528,11 +595,14 @@ assert not errors, errors
         self.assertFalse(dark.is_symlink())
 
     def test_widget_and_shell_are_independent_even_when_names_match(self):
+        # Check widget and shell are independent even when names match.
         base = self.studio.data / 'themes/Shared-Dark'
+
         for name in ('gtk-3.0/gtk.css', 'gtk-4.0/gtk.css', 'gnome-shell/gnome-shell.css'):
             path = base / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('/* test */')
+
         before = self.settings.values.copy()
         with patch.object(ext, 'ensure', side_effect=AssertionError('widget changed extensions')):
             self.studio.apply(gtk='Shared-Dark')
@@ -554,10 +624,13 @@ assert not errors, errors
         self.assertNotIn((INTERFACE, 'icon-theme'), self.settings.values)
 
     def test_gtk3_only_widget_does_not_restore_a_previous_os_layer(self):
+        # Check gtk3 only widget does not restore a previous os layer.
+
         for name, version in [('Modern', '4.0'), ('Old', '3.0')]:
             path = self.studio.data / 'themes' / name / f'gtk-{version}/gtk.css'
             path.parent.mkdir(parents=True)
             path.touch()
+
         self.studio.apply(complete=True, look=presets.os_looks()[0])
         self.assertIn('RTD Look: classic-light', self.css.read_text())
         self.studio.apply(gtk='Modern')
@@ -567,13 +640,17 @@ assert not errors, errors
         self.assertIn('Modern/gtk-4.0', self.css.read_text())
 
     def test_shell_only_change_releases_only_managed_panel_colors_and_undo_restores_them(self):
+        # Check shell only change releases only managed panel colors and undo restores them.
         panel = ext.SCHEMAS[ext.PANEL][0]
+
         for name in ('Windows-95', 'After'):
             directory = self.studio.data / 'themes' / name
+
             for style in ('gtk-4.0/gtk.css', 'gnome-shell/gnome-shell.css'):
                 path = directory / style
                 path.parent.mkdir(parents=True)
                 path.write_text('#panel { background-color: #272727; }')
+
         icons = self.studio.data / 'icons/Chicago95'
         icons.mkdir(parents=True)
         (icons / 'index.theme').touch()
@@ -599,18 +676,23 @@ assert not errors, errors
             self.assertEqual(self.settings.get(*minimized), "'#aaaabb'")
 
     def test_windows_panel_palette_and_files_rules_do_not_follow_the_next_os(self):
+        # Check Windows panel palette and files rules do not follow the next os.
         from gtk4_styles import luminance
         panel = ext.SCHEMAS[ext.PANEL][0]
         self.settings.values[panel, 'trans-bg-color'] = "'#543210'"
         items = {item['id']: item for item in presets.os_looks()}
+
         for item in items.values():
+
             for kind, asset in (('gtk', 'gtk-4.0/gtk.css'), ('gtk', 'gnome-shell/gnome-shell.css'),
                                 ('icons', 'index.theme')):
                 root = 'icons' if kind == 'icons' else 'themes'
                 path = self.studio.data / root / item[kind] / asset
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
+
         with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
+
             for key in ('classic-dark', 'classic-light', 'win10-dark', 'win10-light', 'mac-light', 'classic-light'):
                 with self.subTest(key=key):
                     presets.apply(self.studio, 'os', key, sounds=False)
@@ -630,30 +712,38 @@ assert not errors, errors
                     self.assertEqual(self.settings.get(WM, 'button-layout'), "':minimize,maximize,close'")
                     path = self.studio.data / 'themes' / shell / 'gnome-shell/gnome-shell.css'
                     text = path.read_text()
+
                     for selector in ('#panelApplications', '.apps-menu', '.popup-menu-item', '.clock', '.overview-label'):
                         self.assertIn(selector, text)
+
                     bg = self.settings.get(panel, 'trans-bg-color').strip("'")
+
                     for label in ('group-apps-label-font-color', 'group-apps-label-font-color-minimized'):
                         fg = self.settings.get(panel, label).strip("'")
                         high, low = sorted([luminance(bg), luminance(fg)], reverse=True)
                         self.assertGreaterEqual((high + .05) / (low + .05), 4.5)
                         self.assertIn(f'color: {fg}', text)
+
             self.studio.recover(True)
             self.assertEqual(self.settings.get(SHELL, 'name'), "'WhiteSur-Light'")
             self.assertIn('RTD Look: mac-light', self.css.read_text())
             self.assertEqual(self.settings.get(panel, 'trans-bg-color'), "'#543210'")
 
     def test_all_os_layouts_and_undo(self):
+        # Check all os layouts and undo.
         items = presets.os_looks()
         self.assertEqual(len(items), 6)
+
         for item in items:
             with self.subTest(preset=item['id']), patch.object(ext, 'ensure') as ensure, \
                     patch.object(ext, 'status', return_value=''), patch.object(self.studio, 'install', side_effect=AssertionError):
+
                 for folder, filename in [('themes', 'gtk-4.0/gtk.css'), ('themes', 'gnome-shell/gnome-shell.css'),
                                          ('icons', 'index.theme')]:
                     path = self.studio.data / folder / item['gtk' if folder == 'themes' else 'icons'] / filename
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
+
                 presets.apply(self.studio, 'os', item['id'])
                 self.assertEqual(audio.active(self.studio)[0], item['sounds'])
                 self.assertTrue(audio.login_entry(self.studio).is_file())
@@ -679,20 +769,25 @@ assert not errors, errors
                 self.assertEqual(self.css.read_text(), '/* independent styling */')
 
     def test_mac_to_community_look_restores_layout_across_processes(self):
+        # Check mac to community look restores layout across processes.
         dock = 'org.gnome.shell.extensions.dash-to-dock'
         self.settings.values[dock, 'background-opacity'] = '0.5'
         self.settings.values[dock, 'dock-position'] = "'LEFT'"
         self.settings.values[INTERFACE, 'cursor-theme'] = "'custom'"
         studio = self.studio
+
         for name in ('WhiteSur-Dark', 'Orchis-Light'):
+
             for asset in ('gtk-4.0/gtk.css', 'gnome-shell/gnome-shell.css'):
                 path = studio.data / 'themes' / name / asset
                 path.parent.mkdir(parents=True)
                 path.touch()
+
         for name in ('WhiteSur-dark', 'Tela'):
             path = studio.data / 'icons' / name
             path.mkdir(parents=True)
             (path / 'index.theme').touch()
+
         registry = {'orchis': {'paths': ['Orchis-Light']}, 'tela': {'paths': ['Tela']}}
         with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''), \
                 patch.object(Studio, 'install'), patch.object(Studio, 'registry', return_value=registry):
@@ -716,6 +811,7 @@ assert not errors, errors
             self.assertEqual(self.settings.get(dock, 'dock-position'), "'LEFT'")
 
     def test_shell_reapply_refreshes_stale_stylesheet_and_undo_restores_order(self):
+        # Check shell reapply refreshes stale stylesheet and undo restores order.
         css = self.studio.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
         css.parent.mkdir(parents=True)
         css.touch()
@@ -733,6 +829,7 @@ assert not errors, errors
         self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
 
     def test_shell_controllers_stop_before_the_theme_write_and_undo_restores_both(self):
+        # Check shell controllers stop before the theme write and undo restores both.
         css = self.studio.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
         css.parent.mkdir(parents=True)
         css.touch()
@@ -742,6 +839,7 @@ assert not errors, errors
         before = self.settings.values.copy()
 
         def finish_disable(controllers):
+            # Complete the simulated extension shutdown.
             self.assertEqual(controllers, list(ext.THEME_CONTROLLERS))
             self.assertEqual(self.settings.values[enabled], repr(['other', ext.DOCK, ext.USER_THEMES]))
             # Accent user theme resets the setting in its disable callback.
@@ -753,13 +851,16 @@ assert not errors, errors
             self.studio.apply(shell='Orchis-Dark')
             wait.assert_called_once()
             confirm.assert_called_once()
+
             for name in ext.THEME_CONTROLLERS.values():
                 self.assertIn(name, confirm.call_args.args[0])
+
             self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
             self.studio.recover(True)
         self.assertEqual(self.settings.values, before)
 
     def test_declining_controller_change_preserves_theme_and_extensions(self):
+        # Check declining controller change preserves theme and extensions.
         css = self.studio.data / 'themes/Orchis-Dark/gnome-shell/gnome-shell.css'
         css.parent.mkdir(parents=True)
         css.touch()
@@ -773,6 +874,7 @@ assert not errors, errors
         self.assertFalse((self.studio.state / 'last.json').exists())
 
     def test_layout_only_preserves_other_theme_controllers(self):
+        # Check layout only preserves other theme controllers.
         self.settings.values[ext.SHELL, 'enabled-extensions'] = repr(list(ext.THEME_CONTROLLERS))
         with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''), \
                 patch.object(ext.requirements, 'confirm', side_effect=AssertionError):
@@ -782,11 +884,13 @@ assert not errors, errors
         self.assertEqual(ext.theme_conflicts(self.settings), [])
 
     def test_failed_shell_refresh_restores_the_original_name(self):
+        # Check failed shell refresh restores the original name.
         self.settings.values[SHELL, 'name'] = "'Orchis-Dark'"
         write = self.settings.set
         failures = [False, True, False]
 
         def fail_second_write(schema, key, value):
+            # Interrupt the second write to check restoration.
             if failures.pop(0):
                 raise StudioError('Interrupted reload')
             write(schema, key, value)
@@ -797,6 +901,7 @@ assert not errors, errors
         self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
 
     def test_plus_tint_replaces_look_wash_without_changing_layout(self):
+        # Check plus tint replaces look wash without changing layout.
         self.studio.apply(complete=True, look=looks()[0])
         before = self.css.read_bytes()
         settings = self.settings.values.copy()
@@ -809,6 +914,7 @@ assert not errors, errors
         self.assertEqual(self.css.read_bytes(), before)
 
     def test_compact_css_is_scoped_and_reversible(self):
+        # Check compact CSS is scoped and reversible.
         css3 = self.studio.config / 'gtk-3.0/gtk.css'
         css3.parent.mkdir()
         css3.write_bytes(b'/* user CSS */\r\n')
@@ -830,6 +936,8 @@ assert not errors, errors
         self.assertIn('#167e84', self.css.read_text())
 
     def test_explicit_reset_does_not_restore_stale_css_or_gtk_preferences(self):
+        # Check explicit reset does not restore stale CSS or GTK preferences.
+
         for version in ('gtk-3.0', 'gtk-4.0'):
             root = self.studio.config / version
             root.mkdir(exist_ok=True)
@@ -839,6 +947,7 @@ assert not errors, errors
             (root / 'settings.ini').write_bytes(
                 b'[Settings]\r\n# Keep me\r\ngtk-theme-name = Yaru-dark\r\ngtk-icon-theme-name=RTD-Plus-jazz\r\n'
                 b'gtk-application-prefer-dark-theme=1\r\ngtk-enable-animations=false\r\n[Other]\r\ngtk-theme-name=test\r\n')
+
         theme = self.studio.data / 'themes/Windows-95/gtk-4.0/gtk.css'
         theme.parent.mkdir(parents=True)
         theme.touch()
@@ -848,6 +957,7 @@ assert not errors, errors
         original = self.studio.gtk4_baseline() / 'gtk-4.0/gtk.css'
         self.assertIn('headerbar', original.read_text())
         self.studio.reset()
+
         for version in ('gtk-3.0', 'gtk-4.0'):
             root = self.studio.config / version
             self.assertFalse((root / 'gtk.css').exists())
@@ -855,12 +965,14 @@ assert not errors, errors
             self.assertEqual((root / 'bookmarks').read_text(), 'file:///example')
             self.assertEqual((root / 'settings.ini').read_bytes(),
                              b'[Settings]\r\n# Keep me\r\ngtk-enable-animations=false\r\n[Other]\r\ngtk-theme-name=test\r\n')
+
         self.assertFalse(original.exists())
         Studio(settings=self.settings).recover(True)
         self.assertEqual(before, {p: p.read_bytes() for p in self.studio.config.glob('gtk-*/*')})
         self.assertIn('headerbar', original.read_text())
 
     def test_reset_stays_clean_after_another_look(self):
+        # Check reset stays clean after another look.
         theme = self.studio.data / 'themes/Windows-95/gtk-4.0/gtk.css'
         theme.parent.mkdir(parents=True)
         theme.touch()
@@ -871,6 +983,7 @@ assert not errors, errors
         self.assertFalse(self.css.exists())
 
     def test_ubuntu_reset_unlinks_css_without_editing_its_target(self):
+        # Check Ubuntu reset unlinks CSS without editing its target.
         source = self.studio.home / 'my-style.css'
         source.write_text('window { background: black; }')
         self.css.unlink()
@@ -884,14 +997,18 @@ assert not errors, errors
         self.assertEqual(self.css.readlink(), source)
 
     def test_failed_reset_restores_css_settings_and_old_baselines(self):
+        # Check failed reset restores CSS settings and old baselines.
         ini = self.css.with_name('settings.ini')
         ini.write_text('[Settings]\ngtk-application-prefer-dark-theme=1\n')
+
         for path in self.studio.gtk4_baselines():
             path.mkdir(parents=True)
             (path / 'marker').touch()
+
         write = self.settings.set
 
         def fail_once(schema, key, value):
+            # Fail the first attempt but allow cleanup.
             if key == 'icon-theme' and value == "'default'":
                 raise StudioError('Cannot write icons')
             write(schema, key, value)
@@ -905,6 +1022,7 @@ assert not errors, errors
         self.assertFalse((self.studio.state / 'pending.json').exists())
 
     def test_files_quit_checks_session_instead_of_exit_status(self):
+        # Check files quit checks session instead of exit status.
         from studio_gtk import quit_files
         from gi.repository import Gio, GLib
         with patch.object(Gio, 'bus_get_sync') as connect, patch('studio_gtk.subprocess.run') as run:
@@ -920,6 +1038,7 @@ assert not errors, errors
             self.assertFalse(quit_files('/test/nautilus'))
 
     def test_partial_selection_skips_layout_and_gtk(self):
+        # Check partial selection skips layout and GTK.
         self.settings.values[WM, 'button-layout'] = "'close,minimize,maximize:'"
         self.studio.apply(mode='dark')
         self.assertEqual(self.settings.get(WM, 'button-layout'), "'close,minimize,maximize:'")
@@ -927,11 +1046,13 @@ assert not errors, errors
         self.assertEqual(self.css.read_text(), '/* independent styling */')
 
     def test_unknown_preset_never_installs(self):
+        # Check unknown preset never installs.
         with patch.object(self.studio, 'install', side_effect=AssertionError):
             with self.assertRaises(StudioError):
                 presets.apply(self.studio, 'os', '../../bad')
 
     def test_upgrade_from_previous_os_snapshot(self):
+        # Check upgrade from previous os snapshot.
         with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
             self.studio.transaction([(WM, 'button-layout', "'close,minimize,maximize:'"),
                                      ('org.gnome.shell.extensions.dash-to-dock', 'dock-fixed', 'true'),
@@ -942,6 +1063,7 @@ assert not errors, errors
             self.assertNotIn(ext.DOCK, self.settings.get(ext.SHELL, 'enabled-extensions'))
 
     def test_overview_merge_and_reset_keep_custom_categories(self):
+        # Check overview merge and reset keep custom categories.
         # Gio caches the backend on first use: isolate the entire process.
         import subprocess
         code = """

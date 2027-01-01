@@ -59,3 +59,5 @@ curl -fsSL https://raw.githubusercontent.com/vonschutter/RTD-Themes/main/plus-th
 ## Engineering and architecture
 
 [How Studio works](doc/MAINTENANCE.md) · [Command reference](doc/COMMANDS.md) · [Testing](doc/VALIDATION.md) · [Sources and licenses](doc/REFERENCES.md)
+
+[Configuration files and command registration](doc/CONFIGURATION_FILES.md)

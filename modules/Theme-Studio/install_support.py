@@ -1,4 +1,16 @@
 #!/usr/bin/env python3
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  install_support.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Prepare Theme Studio on a live Linux system, never in a redirected --root.
+#:: Value:        Verify host tools before creating desktop integrations.
+#:: Usage:        Check from the checkout; live package repairs require authorization.
+#:: Examples:     python3 modules/Theme-Studio/install_support.py --check
+#:: Dependencies: Python 3.10+ and the host package manager.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Prepare Theme Studio on a live Linux system, never in a redirected --root.
 
 Called by the standalone and RTD Setup installers after checkout verification.
@@ -61,6 +73,7 @@ MARKER = '.rtd-extension.json'
 
 # ---------- Software: probe what Studio will actually invoke ----------
 def gtk_ready():
+    """Probe the GTK runtime without changing the host."""
     code = """import gi, sys
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
@@ -71,6 +84,7 @@ sys.exit(not any(fmt.get_name() == 'svg' for fmt in GdkPixbuf.Pixbuf.get_formats
 
 
 def missing_packages(manager, gnome):
+    """List unmet native package requirements."""
     index = MANAGERS[manager][0]
     packages = [] if gtk_ready() else list(GTK[index])
     commands = ['bwrap', 'gsettings', 'glib-compile-schemas', 'fc-list', 'fc-cache', 'fc-scan']
@@ -79,11 +93,14 @@ def missing_packages(manager, gnome):
         if not any(requirements.system_tool(name) for name in ('pw-play', 'paplay', 'canberra-gtk-play')):
             packages.append(('pulseaudio-utils', 'pulseaudio-utils', 'pulseaudio-utils', 'libpulse')[index])
     # The catalog contains executable names, never arbitrary package-manager flags.
+
     for entry in json.loads((HERE / 'catalog.json').read_text()):
         commands.extend(entry.get('requires', []))
+
     for cmd in dict.fromkeys(commands):
         if not requirements.system_tool(cmd):
             packages.append(ARCH[cmd] if index == 3 else requirements.PROVIDERS[cmd][index])
+
     return list(dict.fromkeys(packages))
 
 
@@ -109,6 +126,7 @@ def install_packages(manager, packages):
     """Retry a busy SUSE package database; do not interrupt another installer."""
     args = [manager, *MANAGERS[manager][1:], *packages]
     env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+
     for attempt in range(15):
         rc = subprocess.run(args, stdin=subprocess.DEVNULL, env=env, check=False).returncode
         if not rc:
@@ -120,6 +138,7 @@ def install_packages(manager, packages):
                 return False
         else:
             return False
+
     return False
 
 
@@ -161,22 +180,28 @@ def usable(path, uuid, version):
 
 
 def ready(uuid, version):
+    """Check whether the requested runtime is usable."""
     # Ubuntu Dock already implements the dock. Reuse it rather than
     # provisioning a second copy of the same Shell controller.
     if uuid == ext.DOCK:
+
         for folder in (LOCAL, SYSTEM):
             ubuntu = folder / ext.UBUNTU_DOCK
             if ubuntu.exists() and usable(ubuntu, ext.UBUNTU_DOCK, version):
                 return True
+
     # A stale local installation takes precedence over a distro copy.
+
     for folder in (LOCAL, SYSTEM):
         if (folder / uuid).exists():
             return usable(folder / uuid, uuid, version)
+
     return False
 
 
 class GNOMERedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        """Validate the redirect target before following it."""
         url = urllib.parse.urlsplit(newurl)
         if url.scheme != 'https' or url.hostname not in ('extensions.gnome.org', 'cdn.extensions.gnome.org'):
             raise ValueError('Refused a redirect outside GNOME Extensions')
@@ -184,6 +209,7 @@ class GNOMERedirect(urllib.request.HTTPRedirectHandler):
 
 
 def fetch(url, limit):
+    """Read the requested resource with bounded retries."""
     with urllib.request.build_opener(GNOMERedirect()).open(url, timeout=30) as response:
         payload = response.read(limit + 1)
     if len(payload) > limit:
@@ -197,6 +223,7 @@ def unpack(payload, dest, uuid, version):
         entries = archive.infolist()
         if len(entries) > 4096 or sum(item.file_size for item in entries) > 128 * 2**20:
             raise ValueError('Oversized extension archive')
+
         for item in entries:
             relative = Path(item.filename)
             kind = stat.S_IFMT(item.external_attr >> 16)
@@ -211,6 +238,7 @@ def unpack(payload, dest, uuid, version):
                 with output.open('xb') as stream:
                     stream.write(archive.read(item))
                 output.chmod(0o644)
+
     if not ext.compatible(json.loads((dest / 'metadata.json').read_text()), uuid, version):
         raise ValueError('Wrong extension UUID or GNOME version')
     # Rebuild from source rather than using a downloaded binary schema cache.
@@ -266,6 +294,7 @@ def install_reader(*, ask):
     index = MANAGERS[manager][0]
     primary = 'libarchive' if index == 3 else requirements.PROVIDERS['bsdtar'][index]
     alternate = ('gir1.2-gnomeautoar-0.1', 'gnome-autoar', 'typelib-1_0-GnomeAutoar-0_1', 'gnome-autoar')[index]
+
     for package in (primary, alternate):
         if ask:
             with open('/dev/tty', 'w') as terminal:
@@ -281,6 +310,7 @@ def install_reader(*, ask):
         else:
             # The caller verifies the fallback by extracting the original archives again.
             return
+
     raise ValueError(f'Could not install {primary} or {alternate}; check enabled repositories and retry.')
 
 
@@ -324,9 +354,11 @@ def prepare(*, check=False, ask=False):
             raise ValueError('Check enabled repositories for ' + ', '.join(still_missing))
     if extras:
         install_packages(manager, extras)
+
         for package in compatibility_packages(manager):
             if package in extras:
                 print(f'Optional GTK support unavailable: {package}', file=sys.stderr)
+
     for uuid in missing:
         name, provider = EXTENSIONS[uuid]
         if ready(uuid, version):
@@ -334,11 +366,13 @@ def prepare(*, check=False, ask=False):
         candidates = [provider]
         if uuid == ext.USER_THEMES and manager in ('apt-get', 'pacman'):
             candidates.append('gnome-shell-extensions')
+
         for package in candidates:
             if available(manager, package):
                 install_packages(manager, [package])
                 if ready(uuid, version):
                     break
+
         if not ready(uuid, version):
             try:
                 install_extension(uuid, version)

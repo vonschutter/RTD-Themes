@@ -1,4 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+//  extension.js // Linux
+// Author(s):    RTD team
+// Version:      1
+//
+// Purpose:      Check the selected GNOME Shell stylesheet once after unlocking.
+// Value:        Recover the active theme without changing the lock screen or saved preferences.
+// Usage:        Enable through Theme Studio in a supported GNOME user session.
+// Examples:     gnome-extensions info shell-recovery@rtd-themes
+// Dependencies: GJS, GNOME Shell and the User Themes extension.
+//:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -22,6 +33,7 @@ export default class ShellRecovery extends Extension {
     }
 
     disable() {
+        // Remember a lock transition and cancel any outstanding check.
         this._returning = Main.sessionMode.isLocked;
         if (this._timer) {
             GLib.Source.remove(this._timer);
@@ -30,6 +42,7 @@ export default class ShellRecovery extends Extension {
     }
 
     _checkTheme() {
+        // Restore only the current selection, and only if Shell lost its stylesheet.
         const loader = Main.extensionManager.lookup(USER_THEMES);
         if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter || loader?.state !== 1)
             return;

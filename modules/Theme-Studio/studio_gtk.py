@@ -1,3 +1,16 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  studio_gtk.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Theme Studio Plus! desktop editor. Run rtd-theme-studio without sudo to preview
+#::               and apply looks.
+#:: Value:        Review changes to the current account before applying them.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Theme Studio Plus! desktop editor. Run rtd-theme-studio without sudo to preview and apply looks.
 
 Requires GTK 4, Libadwaita, PyGObject and the bundled application artwork.
@@ -41,6 +54,7 @@ def quit_files(executable):
     from gi.repository import Gio, GLib
 
     def running():
+        """Check whether the requested desktop component is active."""
         return bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
                              'NameHasOwner', GLib.Variant('(s)', ('org.gnome.Nautilus',)), None,
                              Gio.DBusCallFlags.NONE, 1500, None).unpack()[0]
@@ -52,10 +66,12 @@ def quit_files(executable):
         # Some Nautilus releases exit 255 even on success. Check that the
         # process released its application name instead of trusting the CLI.
         subprocess.run([executable, '--quit'], check=False, timeout=10)
+
         for _ in range(20):
             if not running():
                 return True
             time.sleep(.1)
+
     except (OSError, subprocess.SubprocessError, GLib.Error):
         pass
     return False
@@ -97,6 +113,7 @@ def thumbnail_texture(path, desktop=None):
 
 
 def create_application(studio):
+    """Create the GTK application and its window controllers."""
     try:
         import gi
         gi.require_version('Gtk', '4.0')
@@ -110,6 +127,7 @@ def create_application(studio):
     class Thumbnail(Gtk.Picture):
         # SVG intrinsic dimensions must not force one 3840-pixel-wide FlowBox column.
         def do_measure(self, orientation, for_size):
+            """Compute the widget’s size for the available space."""
             if orientation == Gtk.Orientation.HORIZONTAL:
                 return (240, 280, -1, -1)
             height = round((for_size if for_size > 0 else 280) * 9 / 16)
@@ -117,6 +135,7 @@ def create_application(studio):
 
     class Window(Adw.ApplicationWindow):
         def __init__(self, app):
+            """Initialize the editor and its selection models."""
             super().__init__(application=app, title='Theme Studio Plus!', default_width=1240, default_height=820)
             Gtk.IconTheme.get_for_display(self.get_display()).add_search_path(str(presets.MEDIA))
             self.set_icon_name('rtd-theme-studio')
@@ -161,6 +180,7 @@ def create_application(studio):
             self.stack = Gtk.Stack(vexpand=True, hhomogeneous=False, vhomogeneous=False, transition_type=Gtk.StackTransitionType.CROSSFADE)
             self.content.append(self.stack)
             def switch_search(stack, _):
+                """Switch the active search context."""
                 events = stack.get_visible_child_name() == 'sounds'
                 searches.set_visible_child_name('events' if events else 'looks')
                 name = stack.get_visible_child_name()
@@ -177,6 +197,7 @@ def create_application(studio):
                     self.wallpapers.enter()
             self.cards = []
             self.look_flow = self.grid('looks', 'Looks')
+
             for look in looks():
                 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                               margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)
@@ -187,10 +208,12 @@ def create_application(studio):
                 box.append(picture)
                 line = Gtk.Box(spacing=6)
                 line.append(Gtk.Label(label=look['name'], xalign=0, hexpand=True, css_classes=['title-3']))
+
                 for color in (look['color'], '#292b32' if look['mode'] == 'dark' else '#dcdfe8', '#777f95'):
                     swatch = Gtk.Label()
                     swatch.set_markup(f'<span foreground="{color}" size="large">●</span>')
                     line.append(swatch)
+
                 box.append(line)
                 details = Gtk.Label(label=f"{look['accent'].title()} · {look['mode']} · 4K wallpaper", xalign=0)
                 details.add_css_class('dim-label')
@@ -202,6 +225,7 @@ def create_application(studio):
                 apply_look.set_tooltip_text('Set the initial light or dark mode and tint. Prior GTK styles are backed up for Undo.')
                 self.look_flow.append(box)
                 self.cards.append((box.get_parent(), (look['name'] + ' ' + look['accent'] + ' ' + look['theme_family'] + ' ' + look['icon_family']).lower()))
+
             self.sound_keys = [None] + [key for key in sound_themes.PACKS if key != 'local']
             self.sound_selectors = {}
             self.sound_rows = {}
@@ -214,6 +238,7 @@ def create_application(studio):
             self.browsers = {}
             self.family_cards = {}
             self.bundled_families = set()
+
             for kind, title in [('theme', 'Widget Themes'), ('shell', 'GNOME Shell Themes'), ('icons', 'Icons')]:
                 browser = Installed(self, studio, kind, title, Thumbnail)
                 self.browsers[kind] = browser
@@ -221,6 +246,7 @@ def create_application(studio):
                 # All bundled GTK families also provide Shell styles. Manage the same
                 # receipt from either page; applying a variant is independent.
                 family_kind = 'theme' if kind == 'shell' else kind
+
                 for entry in catalog():
                     if entry['kind'] != family_kind:
                         continue
@@ -239,10 +265,12 @@ def create_application(studio):
                     if kind != 'shell':
                         preview = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
                         preview.set_tooltip_text('Sample assets from the bundled source · colors vary by profile')
+
                         for path in sorted((presets.MEDIA / 'families').glob(entry['id'] + '_*')):
                             image = Gtk.Image.new_from_file(str(path))
                             image.set_pixel_size(52 if kind == 'icons' else 72)
                             preview.append(image)
+
                         box.append(preview)
                     link = Gtk.LinkButton(uri='https://github.com/' + entry['repository'], label=entry['repository'])
                     link.set_halign(Gtk.Align.START)
@@ -267,10 +295,12 @@ def create_application(studio):
                     install.add_css_class('suggested-action')
 
                     def install_clicked(_button, family=entry['id'], options=keys, profiles=selector):
+                        """Handle an installation request from a gallery item."""
                         profile = options[profiles.get_selected()]
                         replace = family in self.managed_profiles and family not in self.bundled_families
 
                         def build():
+                            """Assemble the editor window."""
                             if replace and not self.confirm_requirement(
                                     'Replace the managed variants and any local edits in those folders? '
                                     'Your current files are kept if the build fails.',
@@ -289,6 +319,7 @@ def create_application(studio):
                     flow.append(box)
                     terms = [entry['id'], entry['name'], entry['repository'], *entry.get('aliases', [])]
                     self.cards.append((box.get_parent(), ' '.join(terms).lower()))
+
             self.managed_profiles = {}
             import terminal_gtk
             terminal_gtk.build(self, studio)
@@ -318,6 +349,7 @@ def create_application(studio):
         # Navigation and explicit Files restart
 
         def build_sidebar(self, root, body):
+            """Create the appearance category navigation."""
             icons = {'looks': 'applications-graphics-symbolic', 'os': 'computer-symbolic',
                      'plus': 'starred-symbolic', 'wallpapers': 'preferences-desktop-wallpaper-symbolic',
                      'theme': 'color-select-symbolic', 'shell': 'preferences-desktop-display-symbolic',
@@ -327,6 +359,7 @@ def create_application(studio):
             self.navigation = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE,
                                           css_classes=['navigation-sidebar', 'studio-nav'])
             self.nav_rows = {}
+
             for page in self.stack.get_pages():
                 name = page.get_name()
                 row = Gtk.ListBoxRow()
@@ -339,6 +372,7 @@ def create_application(studio):
 
             # ListBox parents and maps row headers only through its header callback.
             def divide(row, before):
+                """Separate related groups of controls."""
                 if before and row in (self.nav_rows['wallpapers'], self.nav_rows['elements']):
                     if not row.get_header():
                         row.set_header(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL,
@@ -363,6 +397,7 @@ def create_application(studio):
                 # Keep a rooted focus target while the overlay takes focus,
                 # even if a gallery just replaced its last focused thumbnail.
                 def focus_toggle(toggle, _):
+                    """Move focus to the selected control."""
                     if toggle.get_active() and self.split.get_collapsed():
                         toggle.grab_focus()
 
@@ -381,6 +416,7 @@ def create_application(studio):
                 GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
 
             def activate(_list, row):
+                """Activate the requested editor page."""
                 self.stack.set_visible_child_name(next(k for k, v in self.nav_rows.items() if v == row))
                 if hasattr(self, 'split') and self.split.get_collapsed():
                     self.split.set_show_sidebar(False)
@@ -388,7 +424,9 @@ def create_application(studio):
             self.navigation.connect('row-activated', activate)
 
         def restart_files(self, _button):
+            """Offer to restart Files after a style change."""
             def restart():
+                """Restart the selected desktop component."""
                 executable = requirements.system_tool('nautilus')
                 if not executable:
                     raise StudioError('Files is not installed. Reopen your file manager to reload the theme.')
@@ -402,6 +440,7 @@ def create_application(studio):
             self.perform(restart)
 
         def style_version(self):
+            """Identify the style version shown in the editor."""
             try:
                 status = (studio.config / 'gtk-4.0/gtk.css').lstat()
                 return status.st_ino, status.st_mtime_ns
@@ -411,6 +450,7 @@ def create_application(studio):
         # OS Look and Plus! cards
 
         def preset_grid(self, group, title, items, description):
+            """Build the selectable preset preview grid."""
             page = self.page(group, title)
             header = Gtk.Box(spacing=12)
             header.append(Gtk.Label(label=description, wrap=True, xalign=0, hexpand=True))
@@ -424,6 +464,7 @@ def create_application(studio):
                                       column_spacing=10, halign=Gtk.Align.START)
                 self.plus_cards = []
                 self.plus_checks = {}
+
                 for part, label in presets.PLUS_PARTS.items():
                     check = Gtk.CheckButton(label=label, active=part != 'shell')
                     if part == 'shell':
@@ -435,6 +476,7 @@ def create_application(studio):
                     self.plus_checks[part] = check
                     check.connect('toggled', self.plus_selection_changed)
                     options.append(check)
+
                 page.append(options)
             audio = Gtk.Box(spacing=10)
             if group == 'os':
@@ -453,6 +495,7 @@ def create_application(studio):
             page.append(audio)
             flow = self.flow()
             page.append(flow)
+
             for item in items:
                 card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9,
                                margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)
@@ -512,6 +555,7 @@ def create_application(studio):
                 self.sound_rows[group].append((sound_row, sound_name, item['sounds']))
 
                 def preview_login(_button, paired=item['sounds']):
+                    """Preview the chosen login sound."""
                     key = self.sound_keys[selector.get_selected()] or paired
                     self.perform(lambda: sound_themes.preview(key), preview=True)
 
@@ -520,6 +564,7 @@ def create_application(studio):
                 action.add_css_class('suggested-action')
 
                 def apply_preset(_button, key=item['id']):
+                    """Submit the selected preset for activation."""
                     parts = self.plus_selection() if group == 'plus' else None
                     enabled = 'sounds' in parts if parts is not None else self.os_sound.get_active()
                     sounds = self.sound_keys[selector.get_selected()] if enabled else False
@@ -532,29 +577,35 @@ def create_application(studio):
                 flow.append(card)
                 terms = ' '.join([title, caption, sound_themes.PACKS[item['sounds']][0], *item.values()]).lower()
                 self.cards.append((card.get_parent(), terms))
+
             if group == 'plus':
                 self.plus_selection_changed()
             else:
                 self.update_pairings(group)
 
         def update_pairings(self, group):
+            """Refresh compatible options for the current theme."""
             enabled = self.os_sound.get_active() if group == 'os' else 'sounds' in self.plus_selection()
             selector = self.sound_selectors[group]
             selector.set_sensitive(enabled)
             override = self.sound_keys[selector.get_selected()]
+
             for row, label, paired in self.sound_rows[group]:
                 row.set_visible(enabled)
                 label.set_label(sound_themes.PACKS[override or paired][0])
 
         def plus_selection(self):
+            """Collect the selected Plus! appearance elements."""
             return {key for key, check in self.plus_checks.items() if check.get_active()}
 
         def plus_selection_changed(self, *_):
+            """Update the preview after a Plus! selection changes."""
             selected = self.plus_selection()
             self.update_pairings('plus')
             label = 'Apply selected' if selected else 'Choose an option above'
             if len(selected) == 1:
                 label = 'Apply ' + presets.PLUS_PARTS[next(iter(selected))].lower()
+
             for button, folder, swatches, samples in self.plus_cards:
                 folder.set_visible('icons' in selected)
                 swatches.set_visible('tint' in selected)
@@ -563,6 +614,7 @@ def create_application(studio):
                 button.set_label(label)
 
         def show_plus_preview(self, _button, item):
+            """Show the chosen Plus! style before applying it."""
             window = Gtk.Window(title=item['name'] + ' · Full look preview', transient_for=self,
                                 modal=True, default_width=1024, default_height=650)
             choices = Gtk.DropDown.new_from_strings(['Light', 'Dark', 'Wallpaper'])
@@ -574,6 +626,7 @@ def create_application(studio):
             window.set_child(picture)
 
             def display(*_):
+                """Load the selected wallpaper or palette preview."""
                 index = choices.get_selected()
                 path = item['wallpaper'] if index == 2 else plus_preview(item, index == 1)
                 picture.set_filename(str(path))
@@ -583,11 +636,13 @@ def create_application(studio):
             window.present()
 
         def flow(self):
+            """Lay out wrapping gallery content."""
             return Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
                                min_children_per_line=1, max_children_per_line=3,
                                row_spacing=12, column_spacing=12, valign=Gtk.Align.START)
 
         def grid(self, name, title):
+            """Create a grid of related controls."""
             scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
             flow = self.flow()
             scroll.set_child(flow)
@@ -595,6 +650,7 @@ def create_application(studio):
             return flow
 
         def button(self, parent, label, action, suggested=False):
+            """Create an action button and connect its handler."""
             button = Gtk.Button(label=label)
             if suggested:
                 button.add_css_class('suggested-action')
@@ -605,6 +661,7 @@ def create_application(studio):
         # Worker dispatch, consent and completion on the GTK thread
 
         def perform(self, action, *, preview=False):
+            """Run an appearance change without blocking the editor."""
             if self.busy:
                 return
             self.busy = True
@@ -617,6 +674,7 @@ def create_application(studio):
                                    'Preparing your selection… Please keep this window open.')
 
             def worker():
+                """Perform the requested operation on the worker thread."""
                 requirements.dialog.confirm = self.confirm_requirement
                 failed = False
                 try:
@@ -631,17 +689,20 @@ def create_application(studio):
             threading.Thread(target=worker, daemon=False).start()
 
         def confirm_requirement(self, message, *, title, action):
+            """Ask before provisioning a missing requirement."""
             # Installation runs on a worker; GTK must stay on the main thread.
             ready = threading.Event()
             accepted = False
 
             def respond(dialog, response):
+                """Return the user’s decision to the waiting operation."""
                 nonlocal accepted
                 accepted = response == Gtk.ResponseType.OK
                 dialog.destroy()
                 ready.set()
 
             def ask():
+                """Display a confirmation prompt."""
                 dialog = Gtk.MessageDialog(transient_for=self, modal=True,
                                            text=title, secondary_text=message)
                 dialog.add_buttons('Cancel', Gtk.ResponseType.CANCEL,
@@ -655,6 +716,7 @@ def create_application(studio):
             return accepted
 
         def finished(self, message, failed=False, preview=False):
+            """Restore the controls and display the operation result."""
             self.busy = False
             self.content.set_sensitive(True)
             self.navigation.set_sensitive(True)
@@ -676,16 +738,19 @@ def create_application(studio):
             return False
 
         def filter_items(self, *_):
+            """Filter visible choices by search text."""
             query = self.search.get_text().strip().lower()
             name = self.stack.get_visible_child_name()
             if name == 'wallpapers':
                 self.wallpapers.turn(0, reset=True)
             elif name in self.browsers and not self.browsers[name].toggle.get_active():
                 self.browsers[name].render()
+
             for child, text in self.cards:
                 child.set_visible(query in text)
 
         def page(self, name, title):
+            """Build a page for an appearance category."""
             scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_top=12,
                           margin_bottom=16, margin_start=12, margin_end=12)
@@ -696,6 +761,7 @@ def create_application(studio):
         # Sound sets, event previews and personal overrides
 
         def sound_page(self):
+            """Build the sound scheme and event editor."""
             # Keep controls and actions visible while scrolling the event list.
             page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=12,
                            margin_end=12, margin_top=8, margin_bottom=8)
@@ -762,6 +828,7 @@ def create_application(studio):
             }
 
             def section(event):
+                """Group controls under a section heading."""
                 prefix = event.partition('-')[0]
                 if prefix in ('desktop', 'service'):
                     return 'Session'
@@ -774,17 +841,21 @@ def create_application(studio):
                 return 'Controls'
 
             def filter_events(*_):
+                """Restrict the event list to matching names."""
                 text = search.get_text().strip().casefold()
                 choice = groups[category.get_selected()]
                 shown = 0
+
                 for widget, event, terms, edited in rows:
                     match = choice in ('All events', section(event)) or (choice == 'Edited' and edited)
                     widget.set_visible(match and text in terms)
                     shown += int(widget.get_visible())
+
                 count.set_label(f'{shown} of {len(rows)}' if shown or not rows else 'No matching events')
                 scroll.get_vadjustment().set_value(0)
 
             def refresh(*_):
+                """Refresh available clips and current event choices."""
                 key = packs[selector.get_selected()]
                 custom.set_visible(key == 'local')
                 names = [item['name'] for item in presets.plus_themes() if item['sounds'] == key]
@@ -793,8 +864,10 @@ def create_application(studio):
                 paired.set_label('Paired with ' + ' · '.join(names) if names else
                                  'Choose an event to customize. Other sounds follow system defaults.')
                 rows.clear()
+
                 while events.get_first_child():
                     events.remove(events.get_first_child())
+
                 folder = directory.get_text()
                 try:
                     clips = sound_themes.selected(key, folder, overrides[key])
@@ -804,6 +877,7 @@ def create_application(studio):
                     filter_events()
                     return
                 save.set_sensitive(True)
+
                 for event in sound_themes.ALIASES:
                     path = clips.get(event)
                     edited = event in overrides[key]
@@ -825,6 +899,7 @@ def create_application(studio):
                     detail.add_css_class('accent' if edited else 'dim-label')
                     detail.set_tooltip_text(str(path) if path else filename)
                     line.append(detail)
+
                     for icon, hint, callback in (
                         ('document-open-symbolic', 'Choose WAV or Ogg Vorbis clip', assign_clip),
                         ('edit-undo-symbolic', 'Reset this event', clear_clip)):
@@ -834,15 +909,19 @@ def create_application(studio):
                         button.connect('clicked', callback, key, event)
                         button.set_sensitive(edited or callback != clear_clip)
                         line.append(button)
+
                     events.append(line)
                     terms = ' '.join((event, event.replace('-', ' '), label.get_text(), filename)).casefold()
                     rows.append((line.get_parent(), event, terms, edited))
+
                 filter_events()
 
             def choose(*_):
+                """Open a local audio chooser."""
                 dialog = Gtk.FileChooserNative(title='Choose sound folder', transient_for=self,
                                                action=Gtk.FileChooserAction.SELECT_FOLDER)
                 def chosen(box, response):
+                    """Read the chosen audio file."""
                     if response == Gtk.ResponseType.ACCEPT and box.get_file().get_path():
                         directory.set_text(box.get_file().get_path())
                         refresh()
@@ -851,9 +930,11 @@ def create_application(studio):
                 dialog.show()
 
             def assign_clip(_button, key, event):
+                """Associate a clip with the selected event."""
                 dialog = Gtk.FileChooserNative(title='Select a WAV or Ogg Vorbis clip', transient_for=self,
                                                action=Gtk.FileChooserAction.OPEN)
                 def chosen(box, response):
+                    """Accept a file selection for the current event."""
                     if response == Gtk.ResponseType.ACCEPT and box.get_file().get_path():
                         overrides[key][event] = box.get_file().get_path()
                         refresh()
@@ -862,10 +943,12 @@ def create_application(studio):
                 dialog.show()
 
             def clear_clip(_button, key, event):
+                """Remove the custom event assignment."""
                 overrides[key].pop(event, None)
                 refresh()
 
             def apply_sound(*_):
+                """Activate the selected sound scheme."""
                 key = packs[selector.get_selected()]
                 behavior = [None, True, False][login.get_selected()]
                 folder = directory.get_text()
@@ -874,6 +957,7 @@ def create_application(studio):
                                                   sound_files=custom_files))
 
             def update_active():
+                """Update active markers after an appearance change."""
                 nonlocal last_active
                 active = sound_themes.active(studio)
                 name = sound_themes.PACKS[active[0]][0] if active else 'System'
@@ -907,10 +991,12 @@ def create_application(studio):
         # Customize: independent appearance components
 
         def elements(self):
+            """Build controls for individual desktop elements."""
             box = self.page('elements', 'Customize')
             label = Gtk.Label(label='Mix installed variants. Blank selections preserve the current setting.', xalign=0, wrap=True)
             box.append(label)
             self.selectors = {}
+
             for kind, title in [('gtk', 'Applications / GTK'), ('shell', 'GNOME Shell'),
                                 ('icons', 'Icon pack'), ('cursor', 'Cursor'), ('mode', 'Appearance'), ('accent', 'Accent')]:
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -920,6 +1006,7 @@ def create_application(studio):
                 row.append(selector)
                 box.append(row)
                 self.selectors[kind] = selector
+
             wallpaper_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             self.wallpaper = Gtk.Entry(placeholder_text='Optional wallpaper path', hexpand=True)
             wallpaper_row.append(self.wallpaper)
@@ -942,15 +1029,19 @@ def create_application(studio):
             self.button(box, 'Refresh installed variants', lambda: 'Installed variants refreshed.')
 
         def choose_wallpaper(self, *_):
+            """Open the background image picker."""
             chooser = Gtk.FileChooserNative(title='Choose wallpaper', transient_for=self,
                                             action=Gtk.FileChooserAction.OPEN, accept_label='Select', cancel_label='Cancel')
             file_filter = Gtk.FileFilter()
             file_filter.set_name('Wallpaper images')
+
             for pattern in ('*.png', '*.jpg', '*.jpeg', '*.svg', '*.webp'):
                 file_filter.add_pattern(pattern)
+
             chooser.add_filter(file_filter)
 
             def response(dialog, result):
+                """Handle the wallpaper chooser response."""
                 if result == Gtk.ResponseType.ACCEPT:
                     file = dialog.get_file()
                     if file and file.get_path():
@@ -960,12 +1051,15 @@ def create_application(studio):
             chooser.show()
 
         def apply_elements(self, *_):
+            """Submit the selected desktop element changes."""
             values = {}
+
             for kind, selector in self.selectors.items():
                 selected = selector.get_selected_item()
                 if selected and selected.get_string() != 'Keep current':
                     value = selected.get_string()
                     values[kind] = '' if kind == 'shell' and value == 'GNOME default' else value
+
             if self.wallpaper.get_text().strip():
                 values['wallpaper'] = self.wallpaper.get_text().strip()
             values['gtk4'] = None if self.gtk4.get_active() else False
@@ -974,6 +1068,7 @@ def create_application(studio):
         # Library: saved looks, recovery and installed families
 
         def manage(self):
+            """Build installed asset management controls."""
             from gnome_extensions import enable_recovery
             from desktop import live_files
             box = self.page('manage', 'Library')
@@ -983,19 +1078,24 @@ def create_application(studio):
             box.append(clamp)
 
             def group(title):
+                """Group related installed assets."""
                 section = Adw.PreferencesGroup(title=title)
                 groups.append(section)
                 return section
 
             def row(section, title, subtitle, *controls):
+                """Build an entry for a managed asset."""
                 item = Adw.ActionRow(title=title, subtitle=subtitle)
+
                 for widget in controls:
                     widget.set_valign(Gtk.Align.CENTER)
                     item.add_suffix(widget)
+
                 section.add(item)
                 return item
 
             def action(label, callback):
+                """Connect an asset action to its handler."""
                 button = Gtk.Button(label=label)
                 button.connect('clicked', callback)
                 return button
@@ -1030,12 +1130,15 @@ def create_application(studio):
             row(library, 'Theme Studio Plus!', 'Add a personal shortcut to the app grid.',
                 action('Add Shortcut', lambda *_: self.perform(studio.add_launcher)))
             defaults = group('Reset Appearance')
+
             for label, ubuntu in [('Distribution Defaults', False), ('Ubuntu Defaults (Yaru)', True)]:
                 row(defaults, label, 'Back up personal GTK styles and reset preferences.',
                     action('Reset…', lambda button, u=ubuntu: self.reset_defaults(button, u)))
 
         def remove_family(self, family):
+            """Request removal of an installed family."""
             def remove():
+                """Remove the confirmed selection."""
                 if self.confirm_requirement('This removes the entire family, including any widget and Shell variants and local edits. '
                                             'Active themes are protected.', title=f'Remove {family}?', action='Remove'):
                     return studio.uninstall(family)
@@ -1043,6 +1146,7 @@ def create_application(studio):
             self.perform(remove)
 
         def reset_defaults(self, _button, ubuntu):
+            """Offer to restore the saved desktop defaults."""
             from gnome_extensions import desktop_session
             dialog = Gtk.MessageDialog(
                 transient_for=self, modal=True,
@@ -1056,12 +1160,14 @@ def create_application(studio):
                 dialog.get_message_area().append(quit_option)
 
             def respond(box, response):
+                """Handle the reset confirmation."""
                 close_files = nautilus and quit_option.get_active()
                 box.destroy()
                 if response != Gtk.ResponseType.OK:
                     return
 
                 def reset():
+                    """Restore the previous desktop settings."""
                     message = studio.reset(ubuntu)
                     if not close_files:
                         return message
@@ -1075,8 +1181,10 @@ def create_application(studio):
             dialog.present()
 
         def save_current(self):
+            """Prompt for a name for the current look."""
             name = self.look_name.get_text().strip()
             def save():
+                """Save the named look after confirmation."""
                 if name in read_json(studio.assets / 'looks.json', {}) and not self.confirm_requirement(
                         'The previously saved combination will be replaced.', title=f'Replace {name}?', action='Replace'):
                     return 'Save cancelled.'
@@ -1084,18 +1192,21 @@ def create_application(studio):
             self.perform(save)
 
         def remove_selected(self, *_):
+            """Delete the selected saved look."""
             item = self.managed.get_selected_item()
             if item:
                 family = item.get_string()
                 self.remove_family(family)
 
         def apply_saved(self, *_):
+            """Activate the selected saved look."""
             item = self.saved.get_selected_item()
             if item:
                 name = item.get_string()
                 self.perform(lambda: studio.apply_look(name))
 
         def refresh(self):
+            """Refresh visible choices after an operation."""
             try:
                 from theme_archives import Library
                 self.update_sound_status()
@@ -1106,6 +1217,7 @@ def create_application(studio):
                     else 'Apply Studio styles in open Files windows without closing them.')
                 inventory = studio.installed()
                 bundled_gtk = Library(studio).catalog['gtk']
+
                 for kind, selector in self.selectors.items():
                     current = selector.get_selected_item()
                     current = current.get_string() if current else 'Keep current'
@@ -1117,13 +1229,17 @@ def create_application(studio):
                     options.insert(0, 'Keep current')
                     selector.set_model(Gtk.StringList.new(options))
                     selector.set_selected(options.index(current) if current in options else 0)
+
                 registry = studio.registry()
+
                 for browser in self.browsers.values():
                     browser.update(inventory, registry)
+
                 self.managed.set_model(Gtk.StringList.new(sorted(registry)))
                 self.remove_button.set_sensitive(bool(registry))
                 self.undo_button.set_sensitive((studio.state / 'last.json').is_file())
                 self.recover_button.set_sensitive((studio.state / 'pending.json').is_file())
+
                 for (_, family), (status, button, keys, labels, selector) in self.family_cards.items():
                     if family == 'win11' and family in self.bundled_families:
                         installed = presets.installed_win11(inventory['icons'])
@@ -1146,6 +1262,7 @@ def create_application(studio):
                         detail = f'{state} · {profile} · ' + ', '.join(p.name for p in variants)
                     status.set_label(detail)
                     status.set_tooltip_text(detail)
+
                 self.managed_profiles = {key: value.get('profile', 'default') for key, value in registry.items()}
                 names = sorted(read_json(studio.assets / 'looks.json', {}))
                 self.saved.set_model(Gtk.StringList.new(names))
@@ -1163,9 +1280,11 @@ def create_application(studio):
 
     class Application(Adw.Application):
         def __init__(self):
+            """Initialize the application instance."""
             super().__init__(application_id='org.rtd.ThemeStudio', flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
 
         def do_activate(self):
+            """Present the active editor window."""
             window = self.get_active_window()
             if not window:
                 window = Window(self)
@@ -1175,4 +1294,5 @@ def create_application(studio):
 
 
 def launch(studio):
+    """Start the GTK application loop."""
     create_application(studio).run([])

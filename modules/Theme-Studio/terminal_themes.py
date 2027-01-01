@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  terminal_themes.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Reversible per-user terminal profiles and prompts, independent of OS looks.
+#:: Value:        Restore the previous shell settings independently of desktop changes.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio oem-terminal status
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Reversible per-user terminal profiles and prompts, independent of OS looks.
 
 Use rtd-theme-studio apply-terminal --palette midnight --prompt classic or
@@ -47,6 +59,7 @@ SHELLS = {'bash': '.bashrc', 'zsh': '.zshrc'}
 
 
 def targets():
+    """Discover the terminal profiles affected by this operation."""
     from gi.repository import Gio
     source = Gio.SettingsSchemaSource.get_default()
     result = [name for name, (base, profile, _) in PROFILES.items()
@@ -57,16 +70,19 @@ def targets():
 
 
 def default_shell():
+    """Determine the account’s login shell."""
     return 'zsh' if Path(os.getenv('SHELL', '')).name == 'zsh' else 'bash'
 
 
 def startup_file(studio, shell):
+    """Locate the shell startup file to edit."""
     if shell == 'zsh' and os.getenv('ZDOTDIR'):
         return Path(os.environ['ZDOTDIR']) / '.zshrc'
     return studio.home / SHELLS[shell]
 
 
 def validate(colors):
+    """Reject unsupported palette or prompt selections."""
     if len(colors) != 19 or not all(re.fullmatch(r'#[0-9a-fA-F]{6}', c) for c in colors):
         raise StudioError('Choose a background, foreground, cursor and 16 ANSI colors in #RRGGBB format.')
     if colors[0].lower() == colors[1].lower():
@@ -91,6 +107,7 @@ def asset(studio, directory, suffix, contents):
 
 
 def profile_changes(studio, target, colors, font, size):
+    """Build the settings changes for a terminal profile."""
     base, profile, prefix = PROFILES[target]
     settings = studio.settings
     is_ptyxis = target == 'ptyxis'
@@ -135,6 +152,7 @@ def profile_changes(studio, target, colors, font, size):
 
 
 def starship_config(prompt):
+    """Render Starship configuration for the chosen prompt."""
     if prompt in TITUS:
         # Keep the bundled Chris Titus-inspired config intact, including
         # conditional runtime, Git, Docker and time modules.
@@ -164,6 +182,7 @@ error_symbol = "[❯](bold red)"
 
 
 def prompt_code(studio, shell, prompt):
+    """Render the selected shell prompt initialization."""
     if prompt == 'remove':
         return None
     if prompt in ('starship', 'compact') or prompt in TITUS:
@@ -190,6 +209,7 @@ def prompt_code(studio, shell, prompt):
 
 
 def osc_code(colors):
+    """Generate terminal palette escape sequences."""
     bg, fg, cursor, *ansi = colors
     escapes = [f'4;{i};{color}' for i, color in enumerate(ansi)] + ['10;' + fg, '11;' + bg, '12;' + cursor]
     return "if [[ -t 1 && ${TERM:-dumb} != dumb && ${TERM:-} != linux ]]; then\n    printf '" + ''.join(
@@ -199,10 +219,12 @@ def osc_code(colors):
 class TerminalSettings(Settings):
     """Snapshot only our delimited rc blocks, not the user's full shell history/config."""
     def __init__(self, studio):
+        """Initialize the profile settings adapter."""
         super().__init__()
         self.studio = studio
 
     def setting(self, schema):
+        """Resolve the settings object for a terminal target."""
         if ':' in schema and schema not in self.cache:
             kind, path = schema.split(':', 1)
             if not any(kind == profile and path.startswith(prefix) and
@@ -216,6 +238,7 @@ class TerminalSettings(Settings):
         return super().setting(schema)
 
     def block(self, shell, key):
+        """Build a managed startup file block."""
         path = startup_file(self.studio, shell)
         self.studio.safe(path)
         if path.is_symlink() or (path.exists() and not path.is_file()):
@@ -232,12 +255,14 @@ class TerminalSettings(Settings):
         return path, before, start, body, end, after
 
     def get(self, schema, key):
+        """Read a terminal setting."""
         if schema not in SHELLS:
             return super().get(schema, key)
         path, _, _, body, _, _ = self.block(schema, key)
         return body.decode() if body else ('' if path.exists() else None)
 
     def check(self, schema, key, value):
+        """Validate the target before applying a change."""
         if schema not in SHELLS:
             return super().check(schema, key, value)
         self.block(schema, key)
@@ -245,6 +270,7 @@ class TerminalSettings(Settings):
             run([schema, '-n'], input=value)
 
     def set(self, schema, key, value):
+        """Write one terminal setting."""
         if schema not in SHELLS:
             return super().set(schema, key, value)
         try:
@@ -267,6 +293,7 @@ class TerminalSettings(Settings):
 
 
 def engine(studio):
+    """Resolve the Studio engine for the current account."""
     # Reuse Studio's lock, preflight, pending marker and rollback, but don't
     # consume a desktop Undo when changing only a terminal.
     session = Studio(home=studio.home, settings=TerminalSettings(studio))
@@ -275,6 +302,7 @@ def engine(studio):
 
 
 def undo(studio):
+    """Restore prior profile and startup file contents."""
     session = engine(studio)
     session.recover(undo=not (session.state / 'pending.json').exists())
     return 'Terminal settings restored. Reopen the terminal to reload your shell.'
@@ -302,6 +330,7 @@ def oem_terminal(studio, action):
 
 def apply(studio, target='auto', shell=None, palette=None, prompt='keep', font=None, size=12, colors=None,
           owner=None):
+    """Apply palette and prompt changes as one reversible operation."""
     if os.geteuid() == 0:
         raise StudioError('Run Theme Studio as your normal account.')
     shell = shell or default_shell()
@@ -357,9 +386,11 @@ def apply(studio, target='auto', shell=None, palette=None, prompt='keep', font=N
         changes.append((shell, 'prompt', prompt_code(studio, shell, prompt)))
     if not changes:
         return 'There is no Studio prompt to remove.'
+
     for index, (schema, key, value) in enumerate(changes):
         if schema in SHELLS and value:
             changes[index] = (schema, key, f'if [[ $- == *i* ]]; then\n{value}\nfi\n')
+
     session.transaction(changes, owner=owner)
     message = 'Terminal theme applied. Open a new terminal window to load the changes.'
     if prompt in TITUS and not font:

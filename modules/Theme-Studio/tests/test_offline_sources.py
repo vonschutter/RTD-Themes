@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_offline_sources.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Test offline source selection, integrity and the per-user fallback cache.
+#:: Value:        Catch regressions in offline sources before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_offline_sources.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Test offline source selection, integrity and the per-user fallback cache.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_offline_sources.py.
@@ -16,10 +28,12 @@ import studio
 
 class OfflineSources(unittest.TestCase):
     def test_all_catalog_revisions_resolve_locally(self):
+        # Check all catalog revisions resolve locally.
         manifest = json.loads(studio.SOURCE_INDEX.read_text())
         sources = [entry for entry in studio.catalog() if entry['method'] != 'bundled']
         self.assertEqual(set(manifest), {entry['id'] for entry in sources})
         with tempfile.TemporaryDirectory() as work, patch('urllib.request.urlopen', side_effect=AssertionError):
+
             for entry in sources:
                 with self.subTest(family=entry['id']):
                     path, digest = studio.family_source(entry, Path(work))
@@ -28,6 +42,7 @@ class OfflineSources(unittest.TestCase):
                     self.assertEqual(digest, manifest[entry['id']]['sha256'])
 
     def test_win11_reuses_the_pack_without_a_second_source_archive(self):
+        # Check win11 reuses the pack without a second source archive.
         entries = [entry for entry in studio.catalog() if entry['id'] == 'win11']
         self.assertEqual(len(entries), 1)
         entry = entries[0]
@@ -36,6 +51,7 @@ class OfflineSources(unittest.TestCase):
         self.assertFalse((studio.presets.ROOT / 'payload/icon/win11.tar.xz').exists())
 
     def test_corrupt_mirror_is_never_used(self):
+        # Check corrupt mirror is never used.
         with tempfile.TemporaryDirectory() as work, patch.object(studio.presets, 'ROOT', Path(work)), \
                 patch('urllib.request.urlopen', side_effect=AssertionError):
             mirror = Path(work) / 'payload/gtk'
@@ -47,6 +63,7 @@ class OfflineSources(unittest.TestCase):
                 studio.family_source(entry, Path(work))
 
     def test_missing_archive_falls_back_to_pinned_revision(self):
+        # Check missing archive falls back to pinned revision.
         with tempfile.TemporaryDirectory() as work, patch.object(studio.presets, 'ROOT', Path(work)), \
                 patch.dict('os.environ', XDG_CACHE_HOME=work), patch('urllib.request.urlopen') as download:
             download.return_value.__enter__.return_value.read.side_effect = [b'data', b'']

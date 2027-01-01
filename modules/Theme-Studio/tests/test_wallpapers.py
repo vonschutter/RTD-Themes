@@ -1,3 +1,16 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_wallpapers.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Check selective staging, GNOME timing and wallpaper-only Undo without desktop
+#::               writes.
+#:: Value:        Catch regressions in wallpapers before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_wallpapers.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Check selective staging, GNOME timing and wallpaper-only Undo without desktop writes.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_wallpapers.py.
@@ -28,6 +41,7 @@ from test_presets import Settings
 
 class WallpaperTests(unittest.TestCase):
     def setUp(self):
+        # Prepare sample wallpapers and isolated desktop settings.
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
@@ -38,26 +52,33 @@ class WallpaperTests(unittest.TestCase):
         self.settings = Settings()
         self.studio = Studio(settings=self.settings)
         self.paths = [self.home / name for name in ('Blue & Gold.jpg', 'Snow <day>.png', 'Green.jpg')]
+
         for path in self.paths:
             path.write_bytes(b'picture')
+
         self.manifest = json.loads((presets.ROOT / gallery.INDEX).read_text())
 
     def test_aspect_and_resolution(self):
+        # Check aspect and resolution.
         sizes = self.manifest['packs']
         self.assertEqual(len(sizes), 10)
         _, rtd = gallery.select_packs(presets.ROOT, '5120x1440')
         self.assertEqual(rtd, '5120x1440')
         self.assertEqual(gallery.nearest('5120x1440', sizes), '3440x1440')
         self.assertEqual(sum(self.manifest['categories'].values()), 846)
+
         for size in sizes:
             self.assertEqual(gallery.nearest(size, sizes), size)
+
         for size, expected in [('1080x1920', '1920x1080'), ('2077x1261', '1920x1200'),
                                ('5120x1440', '3440x1440'), ('1366x768', '1920x1080')]:
             self.assertEqual(gallery.nearest(size, sizes), expected)
+
         with patch.dict(os.environ, RTD_WALLPAPER_SIZE='2560x1600'):
             self.assertEqual(gallery.display_size(), '2560x1600')
 
     def test_loop_escapes_paths_and_includes_fade_in_interval(self):
+        # Check loop escapes paths and includes fade in interval.
         xml = gallery.slideshow_xml(self.paths, 600, 5)
         root = ET.fromstring(xml)
         self.assertEqual([x.text for x in root.findall('static/file')], list(map(str, self.paths)))
@@ -73,6 +94,7 @@ class WallpaperTests(unittest.TestCase):
         self.assertEqual(sum(float(n.text) for n in root.findall('*/duration')), 86400)
 
     def test_native_parser(self):
+        # Check native parser.
         # libgnome-desktop 3 uses GTK3. Keep it out of the GTK4 test process.
         path = self.home / 'show.xml'
         path.write_bytes(gallery.slideshow_xml(self.paths, 120, 10))
@@ -95,6 +117,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
         self.assertEqual(result.returncode, 0)
 
     def test_dark_only_custom_selection_and_undo(self):
+        # Check dark only custom selection and undo.
         gallery.apply(self.studio, self.paths + self.paths, appearance='dark', minutes=2)
         self.assertNotIn((BACKGROUND, 'picture-uri'), self.settings.values)
         old = self.settings.get(BACKGROUND, 'picture-uri-dark')
@@ -107,15 +130,19 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
         self.assertTrue(file.is_file())
 
     def test_invalid_selection_does_not_change_settings(self):
+        # Check invalid selection does not change settings.
         initial = self.settings.values.copy()
+
         for paths in ([], [self.home / 'gone.png'], [self.home / 'untrusted.xml']):
             with self.assertRaises(StudioError):
                 gallery.apply(self.studio, paths)
+
         with self.assertRaises(StudioError):
             gallery.apply(self.studio, self.paths, minutes=0)
         self.assertEqual(self.settings.values, initial)
 
     def test_guest_upgrade_reuses_only_verified_images_without_network(self):
+        # Check guest upgrade reuses only verified images without network.
         old = self.home / 'old'
         folder = old / 'Travel'
         folder.mkdir(parents=True)
@@ -137,6 +164,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
             self.assertFalse(gallery.reuse_collection(old, self.home / 'linked', manifest, size))
 
     def test_public_sparse_checkout_gets_only_missing_files_without_git_fetch(self):
+        # Check public sparse checkout gets only missing files without git fetch.
         size = '1920x1200'
         folder = self.home / gallery.PAYLOAD / size
         folder.mkdir(parents=True)
@@ -160,6 +188,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
         self.assertEqual(paths[remote].read_bytes(), body)
 
     def test_failed_public_download_uses_noninteractive_git_and_surfaces_failure(self):
+        # Check failed public download uses noninteractive git and surfaces failure.
         size = '1920x1200'
         (self.home / '.git/info').mkdir(parents=True)
         (self.home / '.git/info/sparse-checkout').touch()
@@ -175,6 +204,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
         self.assertEqual(git.call_args.args[0][-1], f'HEAD:{gallery.PAYLOAD}/{size}/Collection-01.7z')
 
     def test_local_sparse_mirror_never_requests_github(self):
+        # Check local sparse mirror never requests github.
         (self.home / '.git/info').mkdir(parents=True)
         (self.home / '.git/info/sparse-checkout').touch()
         with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='/mirror')) as git, \
@@ -183,18 +213,22 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
         self.assertEqual(git.call_count, 1 + len(self.manifest['packs']['1920x1200']))
 
     def test_local_git_fallback_selects_one_size_in_both_sparse_modes(self):
+        # Check local git fallback selects one size in both sparse modes.
         # A plain git clone --sparse uses cone mode. Setup uses --no-cone
         # so that it can omit variant directories from an otherwise full checkout.
         origin = self.home / 'mirror'
         subprocess.run(['git', 'init', '-q', '-b', 'main', origin], check=True)
+
         for size in ('1920x1200', '3840x2160'):
             path = origin / gallery.PAYLOAD / size / 'Collection-01.7z'
             path.parent.mkdir(parents=True)
             path.write_bytes(b'local pack')
             (path.parent / 'RTD.7z').write_bytes(b'RTD only')
+
         subprocess.run(['git', '-C', origin, 'add', '.'], check=True)
         subprocess.run(['git', '-C', origin, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                         'commit', '-qm', 'fixture'], check=True)
+
         for mode in ('cone', 'no-cone'):
             with self.subTest(mode=mode), patch('urllib.request.urlopen', side_effect=AssertionError):
                 source = self.home / mode
@@ -212,15 +246,19 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
                 self.assertFalse((source / gallery.PAYLOAD).exists())
 
     def test_wrong_digest_aborts_before_extraction(self):
+        # Check wrong digest aborts before extraction.
         size = '1920x1080'
         folder = self.home / gallery.PAYLOAD / size
         folder.mkdir(parents=True)
+
         for name in self.manifest['packs'][size]:
             (folder / name).write_bytes(b'corrupt')
+
         with self.assertRaisesRegex(StudioError, 'Unexpected contents'):
             gallery.unpack(self.home, self.home / 'gallery', self.manifest, size)
 
     def test_rtd_cache_selects_only_the_requested_size(self):
+        # Check RTD cache selects only the requested size.
         with patch.dict(os.environ, XDG_CACHE_HOME=str(self.home / 'cache')), \
                 patch.object(gallery, 'display_size', return_value='2077x1261'), \
                 patch.object(gallery, 'materialize', wraps=gallery.materialize) as fetch:
@@ -237,6 +275,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
             self.assertTrue((first / 'MojaveNight.jpg').is_file())
 
     def test_installed_rtd_does_not_need_archives_or_display_probes(self):
+        # Check installed RTD does not need archives or display probes.
         (self.home / 'assets').mkdir()
         (self.home / 'assets/receipt.json').write_text('{}')
         (self.home / 'payload').mkdir()
@@ -245,12 +284,14 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
 
     @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'requires the complete source collection')
     def test_rtd_display_packs_preserve_paths_and_aspect_without_upscaling(self):
+        # Check RTD display packs preserve paths and aspect without upscaling.
         import gi
         gi.require_version('GdkPixbuf', '2.0')
         from gi.repository import GdkPixbuf
 
         names = None
         previous = None
+
         for size in self.manifest['rtd']['variants']:
             with self.subTest(size=size):
                 w, h = map(int, size.split('x'))
@@ -262,6 +303,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
                     self.assertEqual(set(hashes), names)
                 names = set(hashes)
                 previous = folder
+
                 for path in folder.iterdir():
                     kind, width, height = GdkPixbuf.Pixbuf.get_file_info(str(path))
                     self.assertTrue(kind, path.name)
@@ -275,10 +317,14 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
 
     @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'requires the complete source collection')
     def test_all_staged_sizes(self):
+        # Check all staged sizes.
         expected = None
+
         for size, archives in self.manifest['packs'].items():
+
             for name, digest in archives.items():
                 self.assertEqual(file_digest(presets.ROOT / gallery.PAYLOAD / size / name), digest)
+
             with tempfile.TemporaryDirectory(dir=self.home) as stage:
                 dest = Path(stage) / 'photos'
                 gallery.unpack(presets.ROOT, dest, self.manifest, size)

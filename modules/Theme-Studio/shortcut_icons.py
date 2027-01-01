@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  shortcut_icons.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Supply last-resort desktop icons without rewriting launchers or theme trees.
+#:: Value:        Preserve launcher artwork supplied by applications.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Supply last-resort desktop icons without rewriting launchers or theme trees."""
 from pathlib import Path
 import re
@@ -23,6 +35,7 @@ ALIASES = {
 
 
 def install_fallbacks(studio, theme):
+    """Supply icons only for shortcuts lacking usable artwork."""
     import gi
     try:
         gi.require_version('Gtk', '4.0')
@@ -34,6 +47,7 @@ def install_fallbacks(studio, theme):
     from gi.repository import Gio, Gtk
 
     def lookup(source, name):
+        """Look up the current icon for a shortcut."""
         if Gtk.get_major_version() == 4:
             icon = source.lookup_icon(name, None, 128, 1, Gtk.TextDirection.NONE, Gtk.IconLookupFlags(0))
             return icon.get_file().get_path() if icon.get_file() else None
@@ -42,6 +56,7 @@ def install_fallbacks(studio, theme):
 
     inventory = studio.installed()['icons']
     sources = []
+
     for family in dict.fromkeys([theme, 'Yaru', 'Adwaita', 'breeze']):
         if family in inventory:
             source = Gtk.IconTheme.new()
@@ -50,15 +65,18 @@ def install_fallbacks(studio, theme):
             else:
                 source.set_custom_theme(family)
             sources.append(source)
+
     if not sources:
         return
     aliases = dict(ALIASES)
+
     for app in Gio.AppInfo.get_all():
         icon = app.get_icon()
         if isinstance(icon, Gio.ThemedIcon):
             name = icon.get_names()[0]
             if name not in aliases and app.get_id():
                 aliases[name] = [app.get_id().removesuffix('.desktop')]
+
     for name, alternatives in aliases.items():
         if not re.fullmatch(r'[\w.-]+', name) or sources[0].has_icon(name):
             continue

@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  theme_archives.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Verify local RTD theme archives for standalone and managed installations.
+#:: Value:        Check archive integrity before publishing files.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Verify local RTD theme archives for standalone and managed installations.
 
 Run rtd-theme-studio apply-plus jazz --tint or apply-os win10-light as the
@@ -45,6 +57,7 @@ def unpack_media(source, key, destination, record):
         items = bundle.infolist()
         if not items or len(items) != record['count'] or sum(i.file_size for i in items) > 96 * 1024**2:
             raise StudioError(f'Unexpected media size in {key}.')
+
         for item in items:
             name = item.filename
             if (not stat.S_ISREG(item.external_attr >> 16) or not item.file_size
@@ -56,6 +69,7 @@ def unpack_media(source, key, destination, record):
                 shutil.copyfileobj(src, dst)
             path.chmod(0o644)
             files.append(path)
+
     return files
 
 
@@ -63,9 +77,12 @@ def expand_media(source, destination):
     """Return the standalone receipt for files that used to be tracked individually."""
     catalog = read_json(source / 'modules/Theme-Studio/packs.json', {})['media']
     files = {}
+
     for key, (folder, _) in MEDIA_PACKS.items():
+
         for path in unpack_media(source, key, destination / folder, catalog[key]):
             files[path.relative_to(destination).as_posix()] = file_digest(path)
+
     return files
 
 
@@ -92,6 +109,7 @@ def media_directory(key):
 
 
 def autoar(archive, dest):
+    """Use the desktop archive reader to extract the family."""
     import gi
     gi.require_version("GnomeAutoar", "0.1")
     from gi.repository import Gio, GnomeAutoar
@@ -105,6 +123,7 @@ def autoar(archive, dest):
 
 
 def unpack_with(tool, archive, dest):
+    """Extract the archive with the selected reader."""
     if tool == "GnomeAutoar":
         autoar(archive, dest)
     else:
@@ -127,6 +146,7 @@ class MissingReader(StudioError):
 def archive_readers(install=True):
     """Only request a package if all installed readers failed on this pack."""
     seen = set()
+
     for reader in ("bsdtar", "GnomeAutoar", "7zz", "7z", "7za", "7zr"):
         if reader == "GnomeAutoar":
             yield reader
@@ -135,6 +155,7 @@ def archive_readers(install=True):
         if command and os.path.realpath(command) not in seen:
             seen.add(os.path.realpath(command))
             yield reader
+
     if not shutil.which("bsdtar"):
         if not install:
             raise MissingReader("No installed reader could unpack this archive. RTD needs bsdtar.")
@@ -149,6 +170,7 @@ def extract(archive, expected, dest, *, install=True):
     errors = []
     # Some 7-Zip builds deliberately refuse links used by icon packs. Never
     # disable those protections or publish a partial extraction.
+
     for reader in archive_readers(install):
         with tempfile.TemporaryDirectory(dir=dest) as work:
             try:
@@ -158,6 +180,7 @@ def extract(archive, expected, dest, *, install=True):
                 continue
             root.rename(dest / archive.stem)
             return dest / archive.stem
+
     raise StudioError(f"Could not unpack {archive.name}. Check free space and retry. " + "; ".join(errors))
 
 
@@ -171,12 +194,15 @@ def deploy(source, target, marker):
         raise StudioError(f"Missing theme component: {source.name}/{marker}")
     if source.parent.name == "Avengers-GTK-Theme":
         # Old editor backups have no purpose in a desktop theme.
+
         for backup in source.glob("gtk-3.0/theme-assets/*~"):
             backup.unlink()
+
     for path in source.rglob("*"):
         if path.is_symlink() and (path.readlink().is_absolute() or
                                  not path.resolve().is_relative_to(source.resolve())):
             raise StudioError(f"Link leaves the theme: {path.name}")
+
     if target.parent.name == "themes":
         from gtk4_styles import LEGACY, prepare_legacy
         if target.name in LEGACY:
@@ -187,18 +213,21 @@ def deploy(source, target, marker):
 
 class Library:
     def __init__(self, engine):
+        """Initialize the archive reader and dependency resolver."""
         self.engine = engine
         self.catalog = read_json(HERE / "packs.json", None)
         if not self.catalog:
             raise StudioError(f"Missing RTD theme catalog in {HERE}")
 
     def unpack(self, filename, dest):
+        """Unpack the selected family into staging."""
         return extract(ROOT / "payload" / filename, self.catalog["archives"][filename], dest)
 
     def prepare(self, values):
         """Install missing GTK, Shell and icon components for an OS look."""
         inventory = self.engine.installed()
         # A saved look can also reference components provided by a bundled pack.
+
         for kind, folder, marker in (("gtk", "themes", "gtk-3.0/gtk.css"),
                                       ("shell", "themes", "gnome-shell/gnome-shell.css"),
                                       ("icons", "icons", "index.theme")):
@@ -223,10 +252,12 @@ class Library:
         """Copy validated Plasma resources, never apply a layout from a vendor script."""
         data = shared or self.engine.data
         data.mkdir(parents=True, exist_ok=True)
+
         for filename in self.catalog["plasma"]:
             with tempfile.TemporaryDirectory(dir=data) as tmp:
                 base = extract(ROOT / 'payload' / filename, self.catalog['archives'][filename],
                                Path(tmp), install=shared is None)
+
                 for part, parent, marker in (
                     ("icons", "icons", "index.theme"),
                     ("desktoptheme", "plasma/desktoptheme", "metadata.json"),
@@ -238,6 +269,7 @@ class Library:
                     ("Kvantum", "Kvantum", None),
                     ("wallpaper", "wallpapers", "metadata.json"),
                 ):
+
                     for item in (base / part).glob("*"):
                         if not item.is_dir():
                             continue
@@ -250,13 +282,16 @@ class Library:
                         if not shared:
                             self.engine.safe(target)
                         deploy(item, target, marker or item.name + '.kvconfig')
+
                 for pattern in ('color-schemes/*.colors', 'wallpapers/*.jpg'):
+
                     for item in base.glob(pattern):
                         target = data / item.parent.name / item.name
                         if not shared:
                             self.engine.safe(target)
                         if not os.path.lexists(target):
                             publish_file(item, target)
+
         return "Installed RTD Plasma themes. Choose a look in Global Theme."
 
 
@@ -281,13 +316,16 @@ def install_shared_gtk(destination):
     destination.mkdir(parents=True, exist_ok=True)
     library = Library(None)
     by_archive = {}
+
     for name, (filename, member) in library.catalog['gtk'].items():
         target = destination / name
         if not (target / 'gtk-3.0/gtk.css').is_file():
             by_archive.setdefault(filename, []).append((target, member))
+
     for filename, members in by_archive.items():
         with tempfile.TemporaryDirectory(dir=destination) as tmp:
             pack = extract(ROOT / "payload" / filename, library.catalog['archives'][filename], Path(tmp), install=False)
+
             for target, member in members:
                 deploy(pack / member, target, 'gtk-3.0/gtk.css')
 
@@ -306,12 +344,14 @@ def install_gallery_assets(action, share):
         with tempfile.TemporaryDirectory(dir=icons) as tmp:
             stage = Path(tmp) / 'icons'
             names = extract_icons(ROOT, stage)
+
             for name in names:
                 dest = icons / name
                 if not os.path.lexists(dest):
                     (stage / name).rename(dest)
                 elif not (dest / 'index.theme').is_file():
                     raise StudioError(f'Incomplete existing icon theme: {dest}')
+
         return
 
     from wallpaper_catalog import wallpaper_xml
@@ -326,12 +366,14 @@ def install_gallery_assets(action, share):
         paths = [directory / p.name for p in files]
         staged = Path(tmp) / catalog.name
         staged.write_text(wallpaper_xml(paths, catalog.parent))
+
         for source, target in zip(files, paths):
             publish_file(source, target)
             link = share / 'wallpapers' / target.name
             link.parent.mkdir(parents=True, exist_ok=True)
             if not os.path.lexists(link):
                 link.symlink_to(target)
+
         publish_file(staged, catalog)
 
 
@@ -361,6 +403,7 @@ if __name__ == '__main__':
     sys.modules['theme_archives'] = sys.modules[__name__]
     os.umask(0o022)
     try:
+
         for action in sys.argv[1:]:
             print(f'Preparing RTD {action}…', flush=True)
             try:
@@ -369,5 +412,6 @@ if __name__ == '__main__':
                 import install_support
                 install_support.install_reader(ask=True)
                 install_shared(action)
+
     except (OSError, ValueError, StudioError, requirements.Cancelled) as error:
         sys.exit(f'RTD Themes: {error}')

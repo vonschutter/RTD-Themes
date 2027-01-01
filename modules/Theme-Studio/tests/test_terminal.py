@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_terminal.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Check the legacy OEM switches without changing the workstation.
+#:: Value:        Protect existing terminal settings during OEM setup.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_terminal.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Check the legacy OEM switches without changing the workstation.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_terminal.py.
@@ -21,17 +33,20 @@ import theme_archives
 
 class TerminalTests(unittest.TestCase):
     def setUp(self):
+        # Prepare the terminal switch fixture without changing live settings.
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
 
     def test_terminal_aliases_dispatch_fonts_first_and_stop_on_failure(self):
+        # Check terminal aliases dispatch fonts first and stop on failure.
         if not os.geteuid():
             self.skipTest('requires unprivileged dispatch')
         # Intercept elevation and always fail it. No user prompt should run.
         sudo = self.home / 'sudo'
         sudo.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\nexit 19\n')
         sudo.chmod(0o755)
+
         for option in ('--bash', '--term', '--terminal', '--all', '--fonts'):
             with self.subTest(option=option):
                 result = subprocess.run(['bash', ROOT / 'plus-themes.sh', option], capture_output=True,
@@ -41,10 +56,12 @@ class TerminalTests(unittest.TestCase):
                 self.assertEqual(calls, ['fonts'] if option == '--fonts' else ['fonts', 'starship'])
 
     def test_unknown_arguments_never_trigger_auto_install(self):
+        # Check unknown arguments never trigger auto install.
         result = subprocess.run(['bash', ROOT / 'plus-themes.sh', '--fonts', '--other'], capture_output=True)
         self.assertEqual(result.returncode, 2)
 
     def test_shared_files_do_not_overwrite_local_content(self):
+        # Check shared files do not overwrite local content.
         source, target = self.home / 'source', self.home / 'target'
         source.write_bytes(b'new')
         target.write_bytes(b'personal')
@@ -54,6 +71,7 @@ class TerminalTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'requires the bundled fonts and Fontconfig')
     def test_starship_sees_real_fonts(self):
+        # Check Starship sees real fonts.
         config = self.home / 'fonts.conf'
         fonts = self.home / 'fonts'
         config.write_text(f'<fontconfig><dir>{fonts}</dir><cachedir>{self.home}/cache</cachedir></fontconfig>')

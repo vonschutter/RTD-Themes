@@ -1,4 +1,16 @@
 #!/usr/bin/env python3
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  studio.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Theme Studio Plus! user-local appearance engine and CLI.
+#:: Value:        Apply a selected look with a recoverable record of prior settings.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio list os
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Theme Studio Plus! user-local appearance engine and CLI.
 
 Run rtd-theme-studio list os as a desktop user to inspect available looks.
@@ -66,14 +78,17 @@ def moved_media():
     wallpapers, icons = {}, {}
     if presets.ROOT.name == 'themes':
         old = presets.ROOT.parent / 'modules/Theme-Studio/Media_files'
+
         for item in presets.plus_themes() + presets.os_looks():
             path = Path(item['wallpaper'])
             if path.is_relative_to(presets.MEDIA) and path.is_file():
                 wallpapers[old / path.relative_to(presets.MEDIA)] = path
+
         for mode in ('light', 'dark'):
             path = presets.MEDIA / f'start-{mode}.svg'
             if path.is_file():
                 icons[quote(str(old / path.name))] = quote(str(path))
+
     uris = {quote(before.as_uri()): quote(after.as_uri()) for before, after in wallpapers.items()}
     return wallpapers, {**dict.fromkeys(WALLPAPERS, uris), PANEL_ICON: icons}
 
@@ -83,6 +98,7 @@ class StudioError(Exception):
 
 
 def atomic_json(path, data):
+    """Publish metadata by replacing the destination atomically."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
     try:
@@ -97,6 +113,7 @@ def atomic_json(path, data):
 
 
 def read_json(path, default):
+    """Read stored JSON with the supplied fallback."""
     if not path.exists():
         return default
     try:
@@ -106,6 +123,7 @@ def read_json(path, default):
 
 
 def run(argv, **kwargs):
+    """Run an external desktop utility."""
     kwargs.setdefault('input', '')
     try:
         result = subprocess.run(argv, text=True, stdout=subprocess.PIPE,
@@ -119,6 +137,7 @@ def run(argv, **kwargs):
 
 
 def catalog():
+    """Load appearance choices from the catalog."""
     return read_json(HERE / 'catalog.json', [])
 
 
@@ -126,12 +145,15 @@ def file_digest(path):
     """Hash large theme and font packs without a second copy in memory."""
     digest = hashlib.sha256()
     with path.open('rb') as stream:
+
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(chunk)
+
     return digest.hexdigest()
 
 
 def asset_cache(kind):
+    """Locate the user asset cache."""
     root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
     return root / 'rtd-theme-studio' / kind
 
@@ -181,12 +203,14 @@ def family_source(entry, stage):
     try:
         with urllib.request.urlopen(url, timeout=45) as response, archive.open('wb') as output:
             total = 0
+
             while chunk := response.read(1024 * 1024):
                 total += len(chunk)
                 if total > 250 * 1024 * 1024:
                     raise StudioError('Download exceeds 250 MiB limit.')
                 digest.update(chunk)
                 output.write(chunk)
+
     except OSError as error:
         raise StudioError(f'Download failed: {error}. Restore the bundled archive or retry online.') from error
     if cache_copy(archive, cached):
@@ -226,6 +250,7 @@ def extract_archive(archive, destination, exclude_top=(), link_prefixes=None):
         if len(members) > 150000 or sum(m.size for m in members) > 1500 * 1024 * 1024:
             raise StudioError('Archive exceeds the extraction limit.')
         links = []
+
         for member in members:
             name = PurePosixPath(member.name)
             if name.is_absolute() or '..' in name.parts:
@@ -244,17 +269,21 @@ def extract_archive(archive, destination, exclude_top=(), link_prefixes=None):
                 links.append((target, member.linkname))
             else:
                 raise StudioError('Archive contains a device, hard link, or unsupported entry.')
+
         for target, link in links:
+
             for prefix, relative in (link_prefixes or {}).items():
                 if link.startswith(prefix):
                     root_name = target.relative_to(destination).parts[0]
                     fixed = destination / root_name / relative / link[len(prefix):]
                     link = os.path.relpath(fixed, target.parent)
                     break
+
             if Path(link).is_absolute() or not (target.parent / link).resolve().is_relative_to(destination.resolve()):
                 raise StudioError('Unsafe symbolic link in theme archive.')
             target.parent.mkdir(parents=True, exist_ok=True)
             target.symlink_to(link)
+
         for target, _ in links:
             try:
                 if not target.resolve().is_relative_to(destination.resolve()):
@@ -273,6 +302,7 @@ def copy_assets(source, destination, boundary, kind, sibling_roots=None):
     link_roots = {source_root: destination, **(sibling_roots or {})}
 
     def copy(item, target, ancestors, depth=0):
+        """Copy the selected asset into place."""
         nonlocal count, total, skipped
         try:
             resolved = item.resolve()
@@ -286,11 +316,13 @@ def copy_assets(source, destination, boundary, kind, sibling_roots=None):
         if item.is_symlink() and kind == 'icons':
             if item.is_dir() and resolved in ancestors:
                 raise StudioError('Cyclic asset directory link.')
+
             for original, installed in link_roots.items():
                 if resolved.is_relative_to(original):
                     mapped = installed / resolved.relative_to(original)
                     target.symlink_to(os.path.relpath(mapped, target.parent))
                     return
+
         count += 1
         if count > 150000 or depth > 50:
             raise StudioError('Asset tree exceeds safety limits.')
@@ -298,10 +330,12 @@ def copy_assets(source, destination, boundary, kind, sibling_roots=None):
             if resolved in ancestors:
                 raise StudioError('Cyclic asset directory link.')
             target.mkdir()
+
             for child in sorted(item.iterdir()):
                 if depth == 0 and kind == 'theme' and child.name not in runtime and not re.match(r'(licen[sc]e|copying|notice)', child.name, re.I):
                     continue
                 copy(child, target / child.name, ancestors | {resolved}, depth + 1)
+
         elif item.is_file():
             total += item.stat().st_size
             if total > 1500 * 1024 * 1024:
@@ -317,10 +351,12 @@ def copy_assets(source, destination, boundary, kind, sibling_roots=None):
 
 def normalize_build_links(output, source):
     """Translate absolute paths emitted inside the sandbox to staged relative links."""
+
     for path in output.rglob('*'):
         if not path.is_symlink():
             continue
         link = os.readlink(path)
+
         for prefix, directory in (('/output/', output), ('/source/', source)):
             if link.startswith(prefix):
                 target = directory / link[len(prefix):]
@@ -335,6 +371,7 @@ def normalize_build_links(output, source):
 
 class Settings:
     def __init__(self):
+        """Initialize the desktop settings adapter."""
         try:
             from gi.repository import Gio, GLib
         except ImportError as error:
@@ -345,11 +382,14 @@ class Settings:
         self.load_shell_schema()
 
     def load_shell_schema(self):
+        """Locate the User Themes settings schema."""
         from gnome_extensions import SCHEMAS, roots
         data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
         self.source = self.Gio.SettingsSchemaSource.get_default()
+
         for uuid, (schema, _) in SCHEMAS.items():
             self.cache.pop(schema, None)
+
             for root in roots(data):
                 extension = root / uuid
                 if not (extension / 'metadata.json').is_file():
@@ -365,6 +405,7 @@ class Settings:
                 break
 
     def setting(self, schema):
+        """Resolve a settings object for the requested schema."""
         if schema not in self.cache:
             definition = self.source.lookup(schema, True) if self.source else None
             if not definition:
@@ -373,15 +414,18 @@ class Settings:
         return self.cache[schema]
 
     def has(self, schema, key):
+        """Check whether the requested key is available."""
         try:
             return self.setting(schema).props.settings_schema.has_key(key)
         except StudioError:
             return False
 
     def get(self, schema, key):
+        """Read the current desktop preference."""
         return self.setting(schema).get_value(key).print_(True)
 
     def check(self, schema, key, value):
+        """Validate a value before changing the desktop."""
         settings = self.setting(schema)
         if not self.has(schema, key) or not settings.is_writable(key):
             raise StudioError(f'Setting is unavailable or locked: {schema} / {key}')
@@ -395,6 +439,7 @@ class Settings:
         return parsed
 
     def set(self, schema, key, value):
+        """Write a supported desktop preference."""
         parsed = self.check(schema, key, value)
         if not self.setting(schema).set_value(key, parsed):
             raise StudioError(f'Could not write {schema} / {key}')
@@ -403,6 +448,7 @@ class Settings:
             raise StudioError(f'GNOME did not persist {key}; check the session D-Bus connection.')
 
     def default(self, schema, key):
+        """Read the default for a desktop key."""
         return self.setting(schema).get_default_value(key).print_(True)
 
 
@@ -411,6 +457,7 @@ class Studio:
 
     # Paths, locking and inventory
     def __init__(self, home=None, settings=None):
+        """Initialize per-account paths and appearance state."""
         self.home = Path(home or Path.home()).resolve()
         self.data = self._xdg('XDG_DATA_HOME', '.local/share')
         self.config = self._xdg('XDG_CONFIG_HOME', '.config')
@@ -419,6 +466,7 @@ class Studio:
         self.settings_backend = settings
 
     def _xdg(self, variable, fallback):
+        """Resolve a user directory with its XDG fallback."""
         path = Path(os.environ.get(variable, str(self.home / fallback)))
         if not path.is_absolute() or not path.resolve().is_relative_to(self.home):
             raise StudioError(f'{variable} must be an absolute directory inside your home.')
@@ -426,17 +474,20 @@ class Studio:
 
     @property
     def settings(self):
+        """Access the active desktop settings adapter."""
         if self.settings_backend is None:
             self.settings_backend = Settings()
         return self.settings_backend
 
     def safe(self, path):
+        """Check that a destination belongs to the managed area."""
         if not path.resolve().is_relative_to(self.home):
             raise StudioError(f'Refusing to modify a path outside your home: {path}')
         return path
 
     @contextlib.contextmanager
     def lock(self):
+        """Serialize changes to the user’s appearance state."""
         self.safe(self.state).mkdir(parents=True, exist_ok=True)
         with (self.state / 'lock').open('a') as stream:
             try:
@@ -446,6 +497,7 @@ class Studio:
             yield
 
     def registry(self):
+        """Read the registry of installed assets."""
         registry = read_json(self.state / 'installed.json', {})
         if not isinstance(registry, dict) or any(
             not isinstance(key, str) or not isinstance(entry, dict)
@@ -457,30 +509,38 @@ class Studio:
         return registry
 
     def installed(self):
+        """List installed appearance choices."""
         result = {key: {} for key in ('gtk', 'shell', 'icons', 'cursor')}
         roots = [self.data, self.home / '.local/share', Path('/usr/local/share'), Path('/usr/share')]
         theme_roots = [self.home / '.themes'] + [root / 'themes' for root in roots]
         icon_roots = [self.home / '.icons'] + [root / 'icons' for root in roots]
+
         for root in reversed(theme_roots):
             if root.is_dir():
+
                 for path in sorted(root.iterdir()):
                     if (path / 'gtk-3.0/gtk.css').is_file() or (path / 'gtk-4.0/gtk.css').is_file():
                         result['gtk'][path.name] = str(path)
+
         from gnome_extensions import shell_inventory
         result['shell'] = shell_inventory(self.home, self.data)
+
         for root in reversed(icon_roots):
             if root.is_dir():
+
                 for path in sorted(root.iterdir()):
                     if (path / 'index.theme').is_file():
                         result['icons'][path.name] = str(path)
                     if (path / 'cursors').is_dir():
                         result['cursor'][path.name] = str(path)
+
         # GTK's built-in Adwaita styles do not require external CSS files.
         result['gtk'].setdefault('Adwaita', '')
         result['gtk'].setdefault('Adwaita-dark', '')
         return result
 
     def wallpaper(self, look):
+        """Resolve the picture for a selected look."""
         path = self.safe(self.assets / 'wallpapers' / (look['id'] + '.svg'))
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -494,6 +554,7 @@ class Studio:
     # Family installation, isolated builds and removal
 
     def install(self, family_id, profile="default", *, reinstall=False):
+        """Install the chosen family into user storage."""
         if os.geteuid() == 0:
             raise StudioError('Refusing to install a per-user theme with administrator privileges.')
         entry = next((e for e in catalog() if e['id'] == family_id), None)
@@ -507,8 +568,10 @@ class Studio:
                 name, _ = pack
                 if profile == 'all-colors':
                     palettes = presets.plus_themes()
+
                     for item in palettes:
                         presets.palette_icons(self, item, pack=pack)
+
                     return f'Prepared {len(palettes)} folder palettes sharing {name}. Select one in Customize.'
                 return f'{name} is ready. Select it in Customize or use Plus! to tint folders.'
         if not entry.get('revision'):
@@ -550,41 +613,52 @@ class Studio:
                 destination = self.safe(self.data / ('themes' if entry['kind'] == 'theme' else 'icons'))
                 destination.mkdir(parents=True, exist_ok=True)
                 previous = [Path(p) for p in registry.get(family_id, {}).get('paths', [])]
+
                 for path in previous:
                     if path.parent != destination or path.name in ('.', '..') or path.is_symlink() or (
                             path.exists() and not path.is_dir()):
                         raise StudioError(f'Invalid managed directory: {path}')
                     self.safe(path)
+
                 targets = []
+
                 for candidate in candidates:
                     name = entry['name'].replace(' ', '-') if candidate == root else candidate.name
                     target = self.safe(destination / name)
                     if (target.exists() and target not in previous) or target.is_symlink() or target in targets:
                         raise StudioError(f'Will not overwrite an existing theme: {target}')
                     targets.append(target)
+
                 sibling_roots = {candidate.resolve(): target for candidate, target in zip(candidates, targets)}
+
                 for path in previous:
                     if path not in targets:
                         self.check_unused(path)
+
                 copied = []
                 backups = {}
                 skipped = 0
                 try:
                     # Move only receipt-owned directories; a failed rebuild
                     # must leave even a partially damaged installation usable.
+
                     for path in previous:
                         if path.exists():
                             backup = destination / ('.rtd-backup-' + uuid.uuid4().hex)
                             path.rename(backup)
                             backups[path] = backup
+
                     for candidate, target in zip(candidates, targets):
                         copied.append(target)
                         skipped += copy_assets(candidate, target, stage, entry['kind'], sibling_roots)
+
                     notice_dir = self.safe(self.assets / 'sources' / family_id)
                     notice_dir.mkdir(parents=True, exist_ok=True)
+
                     for item in root.iterdir():
                         if item.is_file() and re.match(r'(licen[sc]e|copying|notice|readme|authors|credits)', item.name, re.I):
                             shutil.copy2(item, notice_dir / item.name)
+
                     if family_id == 'tela-circle':
                         # Supply only the GPLv3 text, not the following LGPL supplement.
                         license_text = (presets.ROOT / 'LICENSE').read_bytes()
@@ -593,20 +667,26 @@ class Studio:
                                                revision=entry['revision'], sha256=digest, profile=profile)
                     atomic_json(self.state / 'installed.json', registry)
                 except Exception:
+
                     for target in copied:
                         if target.exists():
                             shutil.rmtree(target)
+
                     for path, backup in backups.items():
                         backup.rename(path)
+
                     raise
+
                 for backup in backups.values():
                     shutil.rmtree(backup)
+
                 message = f"Installed {len(targets)} variants of {entry['name']}. Select an installed variant to apply."
                 if skipped:
                     message += f' Omitted {skipped} dangling upstream asset links; missing icons use theme inheritance.'
                 return message
 
     def build(self, source, output, entry, profile="default"):
+        """Prepare the files required by a catalog entry."""
         if os.geteuid() == 0:
             raise StudioError('Refusing to build a per-user theme with administrator privileges.')
         requirements.require('bwrap', *entry.get('requires', []))
@@ -619,14 +699,17 @@ class Studio:
                 '--setenv', 'LANG', 'C.UTF-8', '--setenv', 'TERM', 'dumb', '--setenv', 'BATCH_MODE', 'true',
                 '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
                 '--dir', '/home', '--dir', '/home/builder']
+
         for name in ('usr', 'bin', 'lib', 'lib64', 'etc'):
             path = Path('/') / name
             if path.exists():
                 args += ['--ro-bind', str(path), str(path)]
+
         for command in ('sudo', 'pkexec', 'apt', 'apt-get', 'dnf', 'yum', 'pacman', 'zypper', 'swupd', 'xbps-install'):
             executable = Path('/usr/bin') / command
             if executable.exists():
                 args += ['--ro-bind', '/usr/bin/false', str(executable.resolve())]
+
         args += ['--bind', str(source), '/source', '--bind', str(output), '/output', '--chdir', '/source' + ('/' + build_dir if build_dir != '.' else ''),
                  'bash', './install.sh']
         options = entry.get('profiles', {'default': []})[profile]
@@ -644,10 +727,13 @@ class Studio:
             ) from error
 
     def check_unused(self, path):
+        """Reject removal of assets still in use."""
+
         for schema, key in ((INTERFACE, 'gtk-theme'), (INTERFACE, 'icon-theme'),
                             (INTERFACE, 'cursor-theme'), (SHELL, 'name')):
             if self.settings.has(schema, key) and self.settings.get(schema, key) == quote(path.name):
                 raise StudioError('This family is active. Apply another look or reset before removing it.')
+
         if path.parent == self.data / 'icons' and self.settings.has(INTERFACE, 'icon-theme'):
             active = self.settings.get(INTERFACE, 'icon-theme').strip("'")
             if presets.inherited_icons(self, active) == path.name:
@@ -657,36 +743,44 @@ class Studio:
             raise StudioError('GTK4 styling still uses this family. Reset styling before removal.')
 
     def uninstall(self, family_id):
+        """Remove the selected managed assets."""
         with self.lock():
             registry = self.registry()
             if family_id not in registry:
                 raise StudioError('Only families installed by Theme Studio Plus! can be removed.')
             paths = [Path(p) for p in registry[family_id]['paths']]
+
             for path in paths:
                 if (path.parent not in (self.data / 'themes', self.data / 'icons') or path.name == '..'
                         or path.is_symlink() or (path.exists() and not path.is_dir())):
                     raise StudioError('Invalid managed asset path; refusing removal.')
                 self.safe(path)
                 self.check_unused(path)
+
             # A failed rename or registry write must not leave a half-removed family.
             retired = []
             with contextlib.ExitStack() as undo:
+
                 for path in paths:
                     if path.exists():
                         backup = path.with_name('.rtd-remove-' + uuid.uuid4().hex)
                         path.rename(backup)
                         undo.callback(backup.rename, path)
                         retired.append(backup)
+
                 del registry[family_id]
                 atomic_json(self.state / 'installed.json', registry)
                 undo.pop_all()
+
             for backup in retired:
                 shutil.rmtree(backup)
+
             return 'Removed managed family.'
 
     # Undo journal and appearance transactions
 
     def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None, defaults=None, plus=None, login=None):
+        """Capture settings and files needed for Undo."""
         folder = self.safe(self.state / 'history' / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8]))
         folder.mkdir(parents=True)
         settings = [[schema, key, self.settings.get(schema, key)] for schema, key, _ in changes]
@@ -703,6 +797,7 @@ class Studio:
         if defaults is not None:
             snapshot['defaults'] = True
             snapshot['created_styles'] = []
+
             for relative in defaults:
                 original = self.config / relative
                 if not original.is_symlink() and not original.exists():
@@ -711,6 +806,7 @@ class Studio:
                 backup = folder / relative
                 backup.parent.mkdir(exist_ok=True)
                 shutil.copy2(original, backup, follow_symlinks=False)
+
         if include_gtk3:
             path = self.safe(self.config / 'gtk-3.0/gtk.css')
             snapshot['gtk3_exists'] = path.is_file()
@@ -725,48 +821,58 @@ class Studio:
         if gtk.exists():
             backup = folder / 'gtk-4.0'
             backup.mkdir()
+
             for name in ('gtk.css', 'gtk-dark.css'):
                 path = gtk / name
                 if path.is_file() or path.is_symlink():
                     shutil.copy2(path, backup / name, follow_symlinks=False)
+
         atomic_json(folder / 'snapshot.json', dict(snapshot, gtk4_exists=gtk.exists()))
         return folder
 
     def restore_files(self, folder, snapshot):
+        """Restore saved files after a failed or reversed change."""
         target = self.safe(self.config / 'gtk-4.0')
         if target.is_symlink():
             raise StudioError('GTK4 configuration became a symlink; refusing to replace it.')
         if snapshot['gtk4_exists']:
             target.mkdir(parents=True, exist_ok=True)
+
         for name in ('gtk.css', 'gtk-dark.css'):
             path = target / name
             backup = folder / 'gtk-4.0' / name
             path.unlink(missing_ok=True)
             if backup.is_file() or backup.is_symlink():
                 shutil.copy2(backup, path, follow_symlinks=False)
+
         if not snapshot['gtk4_exists'] and target.exists() and not any(target.iterdir()):
             target.rmdir()
 
     def rollback(self, folder):
+        """Reinstate the state saved before the operation."""
         snapshot = read_json(folder / 'snapshot.json', None)
         if not snapshot:
             raise StudioError('Snapshot is missing.')
         failures = []
         _, moves = moved_media()
+
         for schema, key, value in reversed(snapshot['settings']):
             try:
                 self.settings.set(schema, key, moves.get((schema, key), {}).get(value, value))
             except StudioError as error:
                 failures.append(str(error))
+
         if 'sound_login' in snapshot:
             from sound_themes import set_login
             set_login(self, snapshot['sound_login'])
         if 'plus' in snapshot:
             from gtk4_styles import highlight_css
+
             for version in ('gtk-3.0', 'gtk-4.0'):
                 if version in snapshot['plus']:
                     path = self.safe(self.config / version / 'gtk.css')
                     highlight_css(path, snapshot['plus'][version])
+
         if snapshot.get('defaults'):
             self.restore_defaults(folder, snapshot.get('created_styles', ()))
         if 'gtk4_exists' in snapshot:
@@ -786,15 +892,19 @@ class Studio:
             raise StudioError('Some settings could not be restored: ' + '; '.join(failures))
 
     def layout_file(self):
+        """Resolve the saved desktop layout path."""
         return self.safe(self.state.parent / 'rtd-themes/layout.json')
 
     def prior_layout(self):
+        """Read the layout in effect before the current preset."""
         previous = read_json(self.layout_file(), None)
         if previous is not None:
             icons = moved_media()[1][PANEL_ICON]
+
             for pref in previous.get('preferences', []):
                 if tuple(pref[:2]) == PANEL_ICON:
                     pref[2:] = [icons.get(value, value) for value in pref[2:]]
+
             return previous
         # The previous release captured layout settings for Undo, but did not
         # keep a separate baseline. Reuse that snapshot on the first upgrade.
@@ -812,15 +922,18 @@ class Studio:
         if not prefs:
             return {}
         baseline = {'preferences': prefs}
+
         for schema, key, value in saved:
             if schema == GNOME_SHELL and key in LISTS:
                 items = GLib.Variant.parse(None, value, None, None).unpack()
                 baseline[key] = [item for item in items if item in DASH]
+
         return baseline
 
     def transaction(self, changes, gtk4=None, reset_gtk4=False, look=None, plus_style=None, compact=None, defaults=False,
                     complete=False, layout=None, controllers=(), required_extensions=(),
                     success='Appearance applied. Reopen any apps that still show the previous style.', owner=None, login=None):
+        """Apply the changes as one reversible operation."""
         from desktop import ensure_overview, transition
         with self.lock():
             pending = self.state / 'pending.json'
@@ -840,8 +953,10 @@ class Studio:
                 if paint:
                     previous = prior
                     changes = paint + changes
+
             for schema, key, value in changes:
                 self.settings.check(schema, key, value)
+
             from gtk4_styles import (COMPACT_START, PLUS_START, PLUS_END, compact_gtk3,
                                      default_overrides, highlight_css, split_block)
             # Plan the reset and replacement together. Never call reset()
@@ -858,6 +973,7 @@ class Studio:
             edit_gtk3 = False
             plus = {}
             if plus_style is not None:
+
                 for version in ('gtk-3.0', 'gtk-4.0'):
                     path = self.config / version / 'gtk.css'
                     if path.is_symlink() or path.parent.is_symlink():
@@ -866,6 +982,7 @@ class Studio:
                     _, previous_style = split_block(self.safe(path), PLUS_START, PLUS_END)
                     if plus_style or previous_style is not None:
                         plus[version] = previous_style or ''
+
                 if not plus and not changes:
                     if plus_style:
                         raise StudioError('Both GTK styles are linked. The original files were left untouched.')
@@ -894,18 +1011,22 @@ class Studio:
                         shutil.copytree(folder, baseline, symlinks=True)
                     target = self.safe(self.config / 'gtk-4.0')
                     target.mkdir(parents=True, exist_ok=True)
+
                     for name in ('gtk.css', 'gtk-dark.css'):
                         css = target / name
                         css.unlink(missing_ok=True)
                         css.write_text(stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')))
+
                 for version in plus:
                     highlight_css(self.config / version / 'gtk.css', plus_style)
+
                 if reset_gtk4 and not clean:
                     self.clear_gtk4()
                 if controllers:
                     # Preserve snapshot order for Undo. The extension list must
                     # take effect before the final Shell stylesheet selection.
                     changes = sorted(changes, key=lambda change: change[:2] == (SHELL, 'name'))
+
                 for schema, key, value in changes:
                     if controllers and schema == SHELL and key == 'name':
                         from gnome_extensions import wait_for_controllers
@@ -920,6 +1041,7 @@ class Studio:
                     if schema == 'org.gnome.shell':
                         from gnome_extensions import settle
                         settle(key)
+
                 if required_extensions:
                     from gnome_extensions import status
                     pending_activation = status(required_extensions)
@@ -947,21 +1069,27 @@ class Studio:
         return success
 
     def gtk4_baselines(self):
+        """Collect saved GTK 4 settings by target."""
         # Older releases kept a private original; the successor shared it
         # with an earlier release. Both can exist after an upgrade.
         return (self.state / 'gtk4-original', self.state.parent / 'rtd-themes/gtk4-original')
 
     def gtk4_baseline(self):
+        """Resolve the baseline for one GTK 4 target."""
         previous, shared = self.gtk4_baselines()
         return self.safe(previous if previous.exists() else shared)
 
     def apply_defaults(self, folder, overrides):
+        """Apply the selected desktop defaults."""
         # A reset is not a switch to a GTK3-only theme. Restoring an old
         # baseline here (or on a subsequent switch) can re-pin dark widgets.
+
         for baseline in self.gtk4_baselines():
             if baseline.exists():
                 self.safe(baseline).rename(folder / baseline.parent.name)
+
         from gtk4_styles import replace_override
+
         for relative, contents in overrides.items():
             path = self.config / relative
             if contents is not None:
@@ -969,7 +1097,9 @@ class Studio:
             replace_override(path, contents)
 
     def restore_defaults(self, folder, created):
+        """Reinstate preferences saved before customization."""
         from gtk4_styles import GTK_FILES
+
         for relative in GTK_FILES:
             backup = folder / relative
             path = self.config / relative
@@ -989,6 +1119,7 @@ class Studio:
                 temporary = Path(stage) / path.name
                 shutil.copy2(backup, temporary, follow_symlinks=False)
                 temporary.replace(path)
+
         for baseline in self.gtk4_baselines():
             saved = folder / baseline.parent.name
             if saved.exists():
@@ -997,10 +1128,12 @@ class Studio:
                 saved.rename(self.safe(baseline))
 
     def clear_gtk4(self):
+        """Remove Studio-managed GTK 4 overrides."""
         # Restore the user's original files when removing our override.
         from gtk4_styles import highlight_css
         baseline = self.gtk4_baseline()
         target = self.safe(self.config / 'gtk-4.0')
+
         for name in ('gtk.css', 'gtk-dark.css'):
             path = target / name
             if path.is_file() and not path.is_symlink() and path.read_text().startswith('/* RTD Theme Studio */'):
@@ -1011,6 +1144,7 @@ class Studio:
                 if original.is_symlink() or (original.is_file() and not original.read_bytes().startswith(
                         b'/* RTD Theme Studio */')):
                     shutil.copy2(original, path, follow_symlinks=False)
+
         # A first OS look can have been applied on top of a Plus! selection.
         if not (target / 'gtk.css').is_symlink():
             highlight_css(target / 'gtk.css')
@@ -1020,6 +1154,7 @@ class Studio:
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
               wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, plus_style=None, complete=False,
               sounds=None, sound_directory=None, login=None, sound_files=None, look=None):
+        """Apply the requested set of appearance elements."""
         if gtk:
             from theme_archives import Library
             Library(self).prepare({'gtk': gtk})
@@ -1041,10 +1176,12 @@ class Studio:
                 changes.append((WM, 'button-layout', quote(':minimize,maximize,close')))
             if shell is None:
                 shell = ''
+
             for value, key in ((cursor, 'cursor-theme'), (accent, 'accent-color'),
                                (icons, 'icon-theme'), (mode, 'color-scheme')):
                 if value is None and self.settings.has(INTERFACE, key):
                     changes.append((INTERFACE, key, self.settings.default(INTERFACE, key)))
+
         for kind, value, schema, key in [('gtk', gtk, INTERFACE, 'gtk-theme'),
                                          ('icons', icons, INTERFACE, 'icon-theme'),
                                          ('cursor', cursor, INTERFACE, 'cursor-theme'),
@@ -1058,6 +1195,7 @@ class Studio:
             changes.append((schema, key, quote(value)))
             if complete and kind == 'gtk' and self.settings.has(WM, 'theme'):
                 changes.append((WM, 'theme', quote(value)))
+
         if mode is not None:
             schemes = {'dark': 'prefer-dark', 'light': 'default', 'prefer-light': 'prefer-light'}
             if mode not in schemes:
@@ -1154,6 +1292,7 @@ class Studio:
         return message + notice
 
     def apply_look(self, look_id):
+        """Activate a complete saved look."""
         look = next((item for item in looks() if item['id'] == look_id), None)
         if not look:
             saved = read_json(self.assets / 'looks.json', {})
@@ -1167,8 +1306,10 @@ class Studio:
                 raise StudioError('Invalid saved-look setting values.')
             if not isinstance(look.get('families', []), list) or not isinstance(look.get('profiles', {}), dict):
                 raise StudioError('Invalid saved-look dependencies.')
+
             for family in look.get('families', []):
                 self.install(family, look.get('profiles', {}).get(family, 'default'))
+
             values = look['settings']
             if values.get('wallpaper'):
                 wallpapers, _ = moved_media()
@@ -1182,16 +1323,20 @@ class Studio:
                         raise StudioError('The saved icon family is missing. Reinstall it in Icons and retry.')
                     values['icons'] = presets.look_icons(self, style, base)
             return self.apply(complete=True, **values)
+
         for family in (look['theme_family'], look['icon_family']):
             self.install(family)
+
         registry = self.registry()
         inventory = self.installed()
         def variant(family, kind):
+            """Choose a variant matching the requested appearance."""
             available = [Path(path).name for path in registry[family]['paths'] if Path(path).name in inventory[kind]]
             if not available:
                 raise StudioError(f'No {kind} variants found for {family}.')
             # Prefer matching light/dark names, then the shortest standard variant.
             def score(name):
+                """Rank the available variants."""
                 lowered = name.lower()
                 matches = ('dark' in lowered) if look['mode'] == 'dark' else ('light' in lowered)
                 opposite = ('light' in lowered) if look['mode'] == 'dark' else ('dark' in lowered)
@@ -1208,11 +1353,13 @@ class Studio:
         return message
 
     def save_look(self, name):
+        """Store the current appearance as a named look."""
         if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}', name) or name in {x['id'] for x in looks()}:
             raise StudioError('Use a unique lowercase look ID (letters, numbers and hyphens, max 64 characters).')
         # Values are strings in GVariant syntax; use GLib rather than evaluating text.
         from gi.repository import GLib
         values = {}
+
         for field, schema, key in [('gtk', INTERFACE, 'gtk-theme'), ('icons', INTERFACE, 'icon-theme'),
                                     ('cursor', INTERFACE, 'cursor-theme'), ('shell', SHELL, 'name'),
                                     ('accent', INTERFACE, 'accent-color'), ('wallpaper', BACKGROUND, 'picture-uri')]:
@@ -1225,14 +1372,17 @@ class Studio:
                         continue
                     value = unquote(uri.path)
                 values[field] = value
+
         css = self.config / 'gtk-4.0/gtk.css'
         contents = css.read_text() if css.is_file() else ''
         if contents.startswith('/* RTD Theme Studio */'):
+
             for theme, path in self.installed()['gtk'].items():
                 if path and (Path(path) / 'gtk-4.0/gtk.css').as_uri() in contents:
                     values['gtk4'] = True
                     values['gtk4_theme'] = theme
                     break
+
         values['mode'] = 'dark' if 'prefer-dark' in self.settings.get(INTERFACE, 'color-scheme') else 'light'
         registry = self.registry()
         selected = {values.get(k) for k in ('gtk', 'icons', 'cursor', 'shell', 'gtk4_theme')}
@@ -1252,15 +1402,19 @@ class Studio:
         return f'Saved {name}.'
 
     def clear_plus_colors(self):
+        """Remove Plus! palette overrides."""
         return self.transaction([], plus_style='', success='Plus! window colors removed. Restart open apps.')
 
     def reset(self, ubuntu=False):
+        """Restore the desktop from its saved defaults."""
         changes = []
         inventory = self.installed()
         if ubuntu and ('Yaru' not in inventory['gtk'] or 'Yaru' not in inventory['icons']):
             raise StudioError('Ubuntu reset requires the Yaru GTK and icon themes to be installed.')
+
         for schema, keys in [(INTERFACE, ('gtk-theme', 'icon-theme', 'cursor-theme', 'color-scheme', 'accent-color')),
                              (BACKGROUND, ('picture-uri', 'picture-uri-dark', 'picture-options')), (WM, ('theme', 'button-layout')), (SHELL, ('name',))]:
+
             for key in keys:
                 if self.settings.has(schema, key):
                     value = self.settings.default(schema, key)
@@ -1271,6 +1425,7 @@ class Studio:
                     if key == 'name':
                         value = quote('')
                     changes.append((schema, key, value))
+
         from sound_themes import default_changes
         audio = default_changes(self)
         return self.transaction(changes + audio, defaults=True, complete=True, login=False if audio else None, success=(
@@ -1278,12 +1433,14 @@ class Studio:
             'run nautilus --quit, then open Files again. Undo restores the previous appearance.'))
 
     def owns_change(self, owner):
+        """Check whether Studio owns the pending change."""
         record = read_json(self.state / 'last.json', {})
         if record.get('owner') != owner or not record.get('applied'):
             return False
         return all(self.settings.get(schema, key) == value for schema, key, value in record['applied'])
 
     def recover(self, undo=False, owner=None):
+        """Recover the last interrupted appearance transaction."""
         with self.lock():
             pointer = self.state / ('last.json' if undo else 'pending.json')
             if undo and (self.state / 'pending.json').exists():
@@ -1307,14 +1464,17 @@ class Studio:
         """Repair only stale RTD settings; never apply a look or replace the Undo pointer."""
         _, moves = moved_media()
         pending = []
+
         for (schema, key), replacements in moves.items():
             if replacements and self.settings.has(schema, key):
                 current = self.settings.get(schema, key)
                 if current in replacements:
                     pending.append((schema, key, current, replacements[current]))
+
         if not pending:
             return
         with self.lock():
+
             for schema, key, before, after in pending:
                 if self.settings.get(schema, key) == before:
                     self.settings.set(schema, key, after)
@@ -1327,6 +1487,7 @@ class Studio:
         old = presets.ROOT.parent / 'modules/Theme-Studio'
         entries = ((self.data / 'applications/rtd-theme-studio.desktop', launcher),
                    (self.config / 'autostart/rtd-studio-sound.desktop', sound_themes.login_text))
+
         for path, render in entries:
             if path.is_symlink() or not path.is_file() or self.safe(path).read_bytes() != render(old).encode():
                 continue
@@ -1336,6 +1497,7 @@ class Studio:
                 candidate.replace(path)
 
     def add_launcher(self):
+        """Register the selected shortcut."""
         path = self.safe(self.data / 'applications/rtd-theme-studio.desktop')
         if path.is_symlink():
             raise StudioError('The app launcher is a symbolic link; refusing to overwrite its target.')
@@ -1367,16 +1529,19 @@ def launcher(folder):
 
 
 def quote(value):
+    """Quote a value for the generated launcher."""
     return "'" + value.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 
 # Interactive terminal and command-line dispatch
 
 def terminal(studio):
+    """Dispatch a terminal customization request."""
     actions = ['Browse/apply looks', 'Install a theme/icon family', 'Apply individual elements',
                'Remove a managed family', 'Save current look', 'Undo last change',
                'Reset Ubuntu appearance', 'Reset distribution appearance', 'Recover interrupted change', 'Add to app grid',
                'OS Look', 'Plus! 98', 'Terminal theme', 'Install fonts', 'Undo terminal theme']
+
     while True:
         print('\nTheme Studio Plus!\n' + '\n'.join(f'{i+1}. {name}' for i, name in enumerate(actions)) + '\n0. Exit')
         choice = input('Choose: ').strip()
@@ -1397,15 +1562,18 @@ def terminal(studio):
             elif choice == '3':
                 inventory = studio.installed()
                 values = {}
+
                 for key in ('gtk', 'shell', 'icons', 'cursor'):
                     print(f'{key}: ' + ', '.join(inventory[key]))
                     value = input(f'{key} (blank keeps current): ').strip()
                     if value:
                         values[key] = value
+
                 for key in ('mode', 'accent', 'wallpaper'):
                     value = input(f'{key} (blank keeps current): ').strip()
                     if value:
                         values[key] = value
+
                 values['gtk4'] = False if input('Apply available GTK4 CSS too? [Y/n]: ').lower() == 'n' else None
                 print(studio.apply(**values))
             elif choice == '4':
@@ -1452,6 +1620,7 @@ def terminal(studio):
 
 
 def main(argv=None):
+    """Parse and execute a Theme Studio command."""
     import terminal_assets as assets
     import terminal_themes as themes
     import sound_themes
@@ -1473,6 +1642,7 @@ def main(argv=None):
     slides.add_argument('--fade', type=int, default=5, help='Transition seconds, 0 for instant')
     slides.add_argument('--shuffle', action='store_true')
     slides.add_argument('--appearance', choices=['both', 'light', 'dark'], default='both')
+
     for name in ('install', 'uninstall', 'apply-look', 'apply-os', 'apply-plus', 'save-look'):
         p = sub.add_parser(name)
         p.add_argument('id')
@@ -1492,9 +1662,11 @@ def main(argv=None):
             audio.add_argument('--sounds', choices=list(sound_themes.PACKS), help='Override the paired sound theme')
             audio.add_argument('--no-sounds', dest='sounds', action='store_const', const=False,
                                help='Keep existing sound and login settings')
+
     sub.add_parser('reset-sounds', help='Clear Studio sound associations and login playback')
     sub.add_parser('migrate-launchers', help='Repair moved Studio shortcuts, wallpapers and panel icons')
     sub.add_parser('play-login', help='Play the active Studio login clip without prompts')
+
     for command in ('apply-sounds', 'preview-sound'):
         p = sub.add_parser(command)
         p.add_argument('pack', choices=list(sound_themes.PACKS))
@@ -1506,6 +1678,7 @@ def main(argv=None):
                            help='Enable or remove the managed login sound; omit to keep current behavior')
         else:
             p.add_argument('--event', default='desktop-login', choices=list(sound_themes.ALIASES))
+
     term = sub.add_parser('apply-terminal', help='Style a default terminal profile and/or interactive prompt')
     term.add_argument('--target', choices=['auto', *themes.TARGETS], default='auto')
     term.add_argument('--shell', choices=themes.SHELLS)
@@ -1520,8 +1693,10 @@ def main(argv=None):
     fonts = sub.add_parser('install-font', help='Install a bundled or online font family')
     fonts.add_argument('id', choices=[*assets.FAMILIES, 'bundled', 'microsoft-core'])
     apply = sub.add_parser('apply', help='Mix individual installed components')
+
     for key in ('gtk', 'shell', 'icons', 'cursor', 'wallpaper'):
         apply.add_argument('--' + key)
+
     apply.add_argument('--mode', choices=['light', 'dark'])
     apply.add_argument('--accent', choices=ACCENTS)
     apply.add_argument('--gtk4', action=argparse.BooleanOptionalAction, default=None,
@@ -1530,8 +1705,10 @@ def main(argv=None):
     sub.add_parser('clear-plus-colors', help='Remove only the Plus! GTK color overlay')
     reset = sub.add_parser('reset', help='Restore desktop defaults and set aside user GTK styles and theme settings (undoable)')
     reset.add_argument('--ubuntu', action='store_true')
+
     for name in ('undo', 'recover', 'add-launcher'):
         sub.add_parser(name)
+
     args = parser.parse_args(argv)
     if args.terminal and args.command:
         parser.error('--terminal cannot be combined with a subcommand')

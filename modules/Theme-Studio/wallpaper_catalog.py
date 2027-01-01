@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  wallpaper_catalog.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Render GNOME wallpaper registrations and recognize older RTD output.
+#:: Value:        Keep both installation modes on the same wallpaper registration format.
+#:: Usage:        Call from the installer or supply image names on standard input.
+#:: Examples:     echo '["sky.jpg"]' | python3 wallpaper_catalog.py /photos /registry
+#:: Dependencies: Python 3.10+ and the standard library.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Render GNOME wallpaper registrations and recognize older RTD output.
 
 Both install modes use wallpaper_xml(pictures, directory) to avoid duplicates
@@ -24,6 +36,7 @@ def wallpaper_xml(pictures, directory, *, compact=False):
         except ET.ParseError:
             print(f'Ignoring malformed {legacy}; leaving it unchanged.', file=sys.stderr)
     catalog = ET.Element('wallpapers')
+
     for photo in sorted(set(pictures)):
         if str(photo) in existing:
             continue
@@ -37,6 +50,7 @@ def wallpaper_xml(pictures, directory, *, compact=False):
             ET.SubElement(entry, 'pcolor').text = '#000000'
             ET.SubElement(entry, 'scolor').text = '#000000'
             ET.SubElement(entry, 'shade_type').text = 'solid'
+
     if hasattr(ET, 'indent'):
         ET.indent(catalog)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">\n'
@@ -52,10 +66,12 @@ def legacy_catalog_digest(path, folder, names):
         return None
     pictures = [folder / name for name in names]
     original = path.read_bytes()
+
     for compact in (True, False):
         xml = wallpaper_xml(pictures, path.parent, compact=compact)
         if original == xml.replace('<!-- X-RTD-Managed=true -->\n', '', 1).encode('utf-8'):
             return hashlib.sha256(original).hexdigest()
+
     return None
 
 

@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  gtk4_styles.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Generate reversible GTK styles and select readable palette foregrounds.
+#:: Value:        Keep user CSS outside managed blocks intact.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio apply-plus jazz --tint-only
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Generate reversible GTK styles and select readable palette foregrounds.
 
 Use rtd-theme-studio apply-plus jazz --tint-only or clear-plus-colors. Python 3 and PyGObject;
@@ -35,7 +47,9 @@ def unpack_resources(bundle, cache):
     total = 0
 
     def unpack(prefix, dest):
+        """Decode a saved GTK setting."""
         nonlocal total
+
         for child in resources.enumerate_children(prefix, 0):
             name = child.removesuffix('/')
             if not name or name in ('.', '..') or '/' in name:
@@ -70,11 +84,13 @@ CLEANED = '/* RTD GTK4 compatibility */'
 
 
 def clean_legacy(text):
+    """Remove obsolete managed style fragments."""
     return re.sub(r'(?m)^\s*(?:-(?:Gtk|NaTrayApplet|UnityDecoration|gtk-outline-radius|treeview-)[\w-]*:|'
                   r'background-image: -gtk-gradient\()[^;]*;', '', text)
 
 
 def prepare_legacy(source):
+    """Prepare the older GTK compatibility layer."""
     # GTK loads a named theme before user CSS. Clean newly staged files too,
     # so the first pass does not emit GTK3-only property errors on launch.
     path = source / 'gtk-4.0/gtk.css'
@@ -85,6 +101,7 @@ def prepare_legacy(source):
 
 
 def stylesheet(theme_dir, name, cache):
+    """Render the stylesheet for the selected appearance."""
     text = theme_css(theme_dir, name, cache)
     if theme_dir == HERE or theme_dir.parent.name in COMPACT:
         text += '\n' + (HERE / 'compact.css').read_text() + (HERE / 'compact-controls.css').read_text()
@@ -105,6 +122,7 @@ window.background.nautilus-window .sidebar-pane .navigation-sidebar > row image 
 
 
 def theme_css(theme_dir, name, cache):
+    """Build CSS for the requested theme."""
     source = theme_dir / name
     if not source.is_file():
         source = theme_dir / 'gtk.css'
@@ -148,8 +166,10 @@ GTK_FILES = tuple(Path(version) / name for version in ('gtk-3.0', 'gtk-4.0')
 
 
 def without_theme_keys(contents):
+    """Preserve settings unrelated to theme selection."""
     settings = False
     kept = []
+
     for line in contents.splitlines(keepends=True):
         stripped = line.strip()
         if stripped.startswith(b'['):
@@ -158,12 +178,14 @@ def without_theme_keys(contents):
         if settings and separator and key.strip() in THEME_KEYS:
             continue
         kept.append(line)
+
     return b''.join(kept)
 
 
 def default_overrides(config):
     """Plan a clean reset without following a CSS link or modifying its source."""
     edits = {}
+
     for relative in GTK_FILES:
         path = config / relative
         if path.parent.is_symlink():
@@ -182,6 +204,7 @@ def default_overrides(config):
                 edits[relative] = None
         elif path.exists():
             raise ValueError(f'Expected a GTK configuration file: {path}')
+
     return edits
 
 
@@ -199,6 +222,7 @@ def replace_override(path, contents):
 
 
 def split_block(path, start_marker, end_marker):
+    """Separate managed CSS from user rules."""
     text = path.read_bytes() if path.exists() else b''
     before, start, tail = text.partition(start_marker.encode())
     if start:
@@ -222,11 +246,13 @@ def managed_block(path, start_marker, end_marker, contents):
 
 
 def compact_gtk3(path, enabled):
+    """Render compact controls for GTK 3."""
     return managed_block(path, COMPACT_START, COMPACT_END,
                          (HERE / 'compact.css').read_text() if enabled else '')
 
 
 def luminance(color):
+    """Calculate relative brightness for contrast selection."""
     if not re.fullmatch('#[0-9a-fA-F]{6}', color):
         raise ValueError('Invalid Plus! color.')
     channels = [int(color[n:n+2], 16) / 255 for n in (1, 3, 5)]
@@ -245,6 +271,7 @@ TINT_STRENGTH = .08
 def tint_sample(base, tint):
     """Preview a translucent wash over an example surface, not a forced GTK color."""
     def blend(i):
+        """Interpolate the two palette colors."""
         start, end = int(base[i:i+2], 16), int(tint[i:i+2], 16)
         return round(start + (end - start) * TINT_STRENGTH)
     return '#' + ''.join(f'{blend(i):02x}' for i in (1, 3, 5))
@@ -259,6 +286,7 @@ def plus_css(color, tint=None, *, scope=''):
         # preference. Applications can independently follow light or dark mode.
         # Avoid title bars, buttons, selection states, icons and text colors.
         def wash(strength):
+            """Tint the base surface with the selected accent."""
             stop = f'alpha({tint}, {strength})'
             return f'background-image: linear-gradient({stop}, {stop});'
         window = scope or 'window'
@@ -285,6 +313,7 @@ switch:checked, progressbar progress, scale highlight {{
 
 
 def highlight_css(path, text=''):
+    """Render highlight rules with legible foreground colors."""
     if path.parent.is_symlink() or path.is_symlink():
         raise ValueError(f'Cannot edit a linked GTK style: {path}')
     return managed_block(path, PLUS_START, PLUS_END, text)
@@ -303,8 +332,10 @@ def full_look_overrides(config, look, gtk4, compact, cache):
         overrides[Path('gtk-4.0/gtk.css')] = look_css(look).encode()
     elif gtk4:
         # Only a saved custom selection can explicitly request a complete import.
+
         for name in ('gtk.css', 'gtk-dark.css'):
             overrides[Path('gtk-4.0') / name] = stylesheet(gtk4, name, cache).encode()
+
     if compact:
         overrides[Path('gtk-3.0/gtk.css')] = (
             COMPACT_START + (HERE / 'compact.css').read_text() + COMPACT_END).encode()
@@ -329,6 +360,7 @@ def look_css(look):
     if look['layout'] == 'dock':
         # Paint circles at a fixed radius, not 50% of a button stretched by
         # the header bar. The hit area and accessible actions stay native.
+
         for action, color in [('close', '#ff605c'), ('minimize', '#ffbd44'), ('maximize', '#00ca4e')]:
             css += f"""
 {scope} headerbar windowcontrols button.{action} > image {{
@@ -337,6 +369,7 @@ def look_css(look):
 }}
 {scope} headerbar windowcontrols button.{action}:hover > image {{ color: #242424; }}
 """
+
         return css + f"""
 {scope} headerbar windowcontrols.start > button {{
   background: none; padding: 0; min-width: 20px; margin: 0 1px;

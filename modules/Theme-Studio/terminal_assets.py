@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  terminal_assets.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Install fonts and Starship for Theme Studio without running archive scripts.
+#:: Value:        Provision only the terminal assets the user requests.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Install fonts and Starship for Theme Studio without running archive scripts.
 
 Examples: rtd-theme-studio install-font bundled; rtd-theme-studio install-font hack.
@@ -49,11 +61,13 @@ STARSHIP = {
 
 
 def approve(message):
+    """Ask before installing a terminal dependency."""
     if not requirements.confirm(message):
         raise requirements.Cancelled('Installation cancelled. Your terminal settings have not changed.')
 
 
 def download(url, target, expected):
+    """Fetch the selected terminal asset."""
     kind = 'bash' if target.name.endswith('.tar.gz') else 'font'
     cached = asset_cache(kind) / expected
     if (cached.is_file() and not cached.is_symlink() and cached.stat().st_size <= 16 * 1024**2
@@ -71,10 +85,12 @@ def download(url, target, expected):
 
 
 def unpack(archive, sha, stage, patterns):
+    """Extract a verified font or prompt archive."""
     # Filter this large solid archive when possible. The shared reader also
     # handles installations that have only libarchive/GnomeAutoar.
     if file_digest(archive) != sha:
         raise StudioError(f'Checksum mismatch for {archive.name}. Repair RTD before retrying.')
+
     for tool in ('7zz', '7z', '7za', '7zr'):
         if shutil.which(tool):
             dest = stage / tool
@@ -84,11 +100,13 @@ def unpack(archive, sha, stage, patterns):
                     return dest / archive.stem
             except StudioError:
                 continue
+
     from theme_archives import extract
     return extract(archive, sha, stage)
 
 
 def installed_fonts(mono=False):
+    """List the fonts available to the desktop."""
     if not shutil.which('fc-list'):
         return set()
     rows = run(['fc-list', '-f', '%{family[0]}\\n', *([':spacing=100'] if mono else [])])
@@ -107,6 +125,7 @@ def core_fonts():
         raise StudioError('Microsoft Core Fonts needs sudo. Ask your administrator to install ttf-mscorefonts-installer.')
     if not sys.stdin.isatty() or hasattr(requirements.dialog, 'confirm'):
         # Use a foreground terminal for debconf. Never pre-accept the EULA.
+
         for terminal in (['ptyxis', '--standalone', '--'], ['gnome-terminal', '--wait', '--'],
                          ['tilix', '--new-process', '-e'], ['xterm', '-e']):
             if requirements.system_tool(terminal[0]):
@@ -115,6 +134,7 @@ def core_fonts():
         else:
             requirements.require('xterm')
             command = [requirements.system_tool('xterm'), '-e', *command]
+
     approve('Install Microsoft Core Fonts (including Courier New, Arial and Times New Roman) system-wide '
             'using ttf-mscorefonts-installer? Review the package and licence prompts in the terminal.')
     if subprocess.run(command, check=False).returncode or not {'Courier New', 'Arial', 'Times New Roman'} <= installed_fonts():
@@ -123,6 +143,7 @@ def core_fonts():
 
 
 def install_font(studio, key):
+    """Install the chosen terminal font."""
     if os.geteuid() == 0:
         raise StudioError('Install fonts from your normal account.')
     if key not in (*FAMILIES, 'bundled', 'microsoft-core'):
@@ -152,6 +173,7 @@ def install_font(studio, key):
             patterns = ['-ir!' + LOCAL_FILES[k] for k in local]
             root = unpack(FONT_ARCHIVE, FONT_SHA, stage, [*patterns, '-ir!*LICENSE*', '-ir!*OFL*'])
         prepared = []
+
         for k in missing:
             family = FAMILIES[k]
             target = directory / ('RTD-' + k)
@@ -160,35 +182,45 @@ def install_font(studio, key):
             fonts = stage / k
             fonts.mkdir()
             if k in local:
+
                 for file in root.rglob(LOCAL_FILES[k]):
                     if file.suffix.lower() not in ('.otf', '.ttf') or file.is_symlink():
                         continue
                     shutil.copyfile(file, fonts / file.name)
+
                     for notice in file.parent.iterdir():
                         if notice.name.lower().startswith(('license', 'ofl')) and notice.is_file():
                             shutil.copyfile(notice, fonts / notice.name)
+
                 if (root / 'LICENSE').is_file():
                     shutil.copyfile(root / 'LICENSE', fonts / 'Nerd-Fonts-LICENSE')
             else:
                 entry = FONTS[k]
+
                 for filename, digest in entry['files'].items():
                     download(entry['base'] + urllib.parse.quote(filename), fonts / filename, digest)
+
             files = list(fonts.glob('*.[ot]tf'))
             if not files or not any(family in run(['fc-scan', '-f', '%{family[0]}\\n', str(f)]).splitlines() for f in files):
                 raise StudioError(f'Cannot verify the font family {family}.')
             prepared.append((fonts, target))
+
         published = []
         try:
+
             for fonts, target in prepared:
                 fonts.rename(target)
                 published.append(target)
+
             run(['fc-cache', '-f', *map(str, published)])
             unavailable = set(FAMILIES[k] for k in missing) - installed_fonts()
             if unavailable:
                 raise StudioError('Fontconfig did not register: ' + ', '.join(sorted(unavailable)))
         except Exception:
+
             for target in published:
                 shutil.rmtree(target)
+
             raise
     return 'Installed for your account: ' + ', '.join(FAMILIES[k] for k in missing) + '.'
 
@@ -206,8 +238,10 @@ def install_shared_fonts(destination):
         sample = 'SauceCodeProNerdFont-Regular.ttf'
         if not any(p.name == sample for p in faces):
             raise StudioError('The bundled Nerd Fonts selection is incomplete.')
+
         for face in faces:
             theme_archives.publish_file(face, destination / face.name)
+
     run(['fc-cache', '-f', str(destination)])
     files = run(['fc-list', '-f', '%{file}\\n', 'SauceCodePro Nerd Font']).splitlines()
     if str(destination / sample) not in files:
@@ -233,7 +267,9 @@ def install_shared_starship(destination):
 
 
 def starship(studio):
+    """Prepare the Starship executable for the current platform."""
     binary = studio.safe(studio.assets / 'terminal/bin/starship')
+
     for candidate in (shutil.which('starship'), binary):
         if candidate and os.access(candidate, os.X_OK):
             try:
@@ -241,6 +277,7 @@ def starship(studio):
                     return str(candidate)
             except StudioError:
                 pass
+
     if binary.exists() or binary.is_symlink():
         raise StudioError(f'Cannot use the existing {binary}. Move it aside and retry.')
     arch = platform.machine()

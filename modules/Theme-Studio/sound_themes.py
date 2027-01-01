@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  sound_themes.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Install and preview per-user GNOME event schemes, with reversible login sounds.
+#:: Value:        Preview clips before changing login or event sounds.
+#:: Usage:        Use through Theme Studio as the desktop user, not as root.
+#:: Examples:     rtd-theme-studio
+#:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Install and preview per-user GNOME event schemes, with reversible login sounds.
 
 Use rtd-theme-studio apply-plus jazz, apply-sounds nature --login, or
@@ -130,6 +142,7 @@ def extract(source, destination):
             if len(entries) != 296 or sum(item.file_size for item in entries) > 32 * 1024**2:
                 raise StudioError('Unexpected sound collection size.')
             destination.mkdir()
+
             for item in entries:
                 directory, _, filename = item.filename.partition('/')
                 if (directory not in FOLDERS.values() or '/' in filename or '\\' in filename
@@ -140,12 +153,15 @@ def extract(source, destination):
                 with target.open('xb') as output:
                     output.write(bundle.read(item))
                 target.chmod(0o644)
+
     for folder in FOLDERS.values():
         scheme_clips(destination / folder)
+
     return len(entries)
 
 
 def collection():
+    """Resolve the selected event sound collection."""
     # Both installation modes publish the same themes/assets tree. Running a
     # source checkout directly needs no privileged extraction or second download.
     installed = ROOT / 'assets/sounds'
@@ -173,18 +189,23 @@ def scheme_clips(folder):
     files = {path.stem.casefold()[len(prefix):]: path for path in folder.glob('*.ogg')
              if path.stem.casefold().startswith(prefix) and not path.is_symlink() and path.is_file()}
     result = {}
+
     for event, choices in EVENTS.items():
         match = next((files[key] for key in choices if key in files), None)
         if not match:
             raise StudioError(f'Missing {event} in {folder.name}. Repair RTD Themes.')
         result[event] = match
+
     for parent, aliases in RELATED.items():
+
         for event in aliases.split():
             result[event] = result[parent]
+
     return result
 
 
 def clips(pack, directory=None):
+    """List available clips in the collection."""
     if pack not in PACKS:
         raise StudioError('Unknown sound theme.')
     if pack != 'local':
@@ -203,17 +224,21 @@ def clips(pack, directory=None):
     files = {path.stem.casefold(): path for path in sorted(folder.iterdir())
              if path.suffix.lower() in ('.oga', '.ogg', '.wav') and not path.is_symlink() and path.is_file()}
     result = {}
+
     for key, aliases in ALIASES.items():
+
         for name in (key, *aliases):
             if name.casefold() in files:
                 result[key] = files[name.casefold()]
                 break
+
     if not result:
         raise StudioError('No recognized event sounds. Try desktop-login.ogg or dialog-error.wav.')
     return result
 
 
 def read_clip(path):
+    """Read the selected audio clip."""
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 16 * 1024**2:
         raise StudioError(f'Expected a regular audio file under 16 MiB: {path.name}')
     data = path.read_bytes()
@@ -227,10 +252,12 @@ def read_clip(path):
 def selected(pack, directory=None, overrides=None):
     """Apply only explicit event choices, never infer paths from a clip name."""
     audio = clips(pack, directory)
+
     for event, path in (overrides or {}).items():
         if event not in ALIASES:
             raise StudioError(f'Unsupported sound event: {event}')
         audio[event] = Path(path).expanduser()
+
     return audio
 
 
@@ -247,7 +274,9 @@ def players(*, repair=True):
 
 
 def play(path, *, repair=True):
+    """Play a local sound with the available backend."""
     read_clip(path)
+
     for command in players(repair=repair):
         options = ['--file'] if Path(command).name == 'canberra-gtk-play' else []
         try:
@@ -259,15 +288,18 @@ def play(path, *, repair=True):
             continue
         if result.returncode == 0:
             return
+
     raise StudioError('Playback failed. Check the audio output and retry.')
 
 
 def preview_file(path):
+    """Locate a playable file for the preview."""
     play(path)
     return f'Played {path.name}'
 
 
 def preview(pack, event='desktop-login', directory=None, overrides=None):
+    """Audition the selected sound without applying the scheme."""
     audio = selected(pack, directory, overrides)
     if event not in audio:
         raise StudioError(f'No {event} sound in this theme. Available: {", ".join(audio)}')
@@ -291,6 +323,7 @@ def prepare(studio, pack, directory=None, overrides=None):
         stereo.mkdir(parents=True)
         (candidate / 'index.theme').write_text(index)
         samples = {}
+
         for event, path in sorted(events.items()):
             # Share a clip between aliases without embedding a link to the
             # installation or to the user's removable source directory.
@@ -316,12 +349,14 @@ def prepare(studio, pack, directory=None, overrides=None):
             expected = {p.relative_to(candidate) for p in candidate.rglob('*')}
             if {p.relative_to(target) for p in target.rglob('*')} != expected:
                 raise StudioError(f'Unexpected sound files in {target}. Move it aside and retry.')
+
             for relative in expected:
                 sample, installed = candidate / relative, target / relative
                 if installed.is_symlink() or (sample.is_file() and
                         (not installed.is_file() or installed.stat().st_size != sample.stat().st_size
                          or installed.read_bytes() != sample.read_bytes())):
                     raise StudioError(f'Modified sound theme at {target}. Move it aside and retry.')
+
         else:
             candidate.rename(target)
     return name, events
@@ -341,12 +376,14 @@ def active(studio):
 def applied_overrides(stereo, originals):
     """Read per-event customizations back from the active, immutable scheme."""
     changed = {}
+
     for path in stereo.glob('*'):
         if path.stem not in ALIASES or path.suffix not in ('.oga', '.wav') or path.is_symlink():
             continue
         original = originals.get(path.stem)
         if not original or not original.is_file() or read_clip(path) != read_clip(original):
             changed[path.stem] = path
+
     return changed
 
 
@@ -355,6 +392,7 @@ def play_login(studio):
     current = active(studio)
     if not current or studio.settings.get(SCHEMA, 'event-sounds') != 'true':
         return
+
     for suffix in ('oga', 'wav'):
         path = current[1] / ('desktop-login.' + suffix)
         if path.is_file():
@@ -374,6 +412,7 @@ X-RTD-Managed=true
 
 
 def login_text(folder=None):
+    """Render the login sound launcher."""
     # Use Studio's own code directly: a missing runtime must not launch its
     # package installer while the desktop is starting.
     from studio import desktop_argument
@@ -383,6 +422,7 @@ def login_text(folder=None):
 
 
 def login_entry(studio):
+    """Resolve the current login sound entry."""
     path = studio.safe(studio.config / 'autostart/rtd-studio-sound.desktop')
     known = [OLD_LOGIN, login_text()]
     if ROOT.name == 'themes':
@@ -393,10 +433,12 @@ def login_entry(studio):
 
 
 def previous_entry(studio):
+    """Read the entry saved before activation."""
     return studio.safe(studio.config / 'autostart/rtd-startup-sound.desktop')
 
 
 def login_state(studio):
+    """Report the effective login sound state."""
     entry = login_entry(studio)
     return {'enabled': entry.is_file(), 'old_format': entry.is_file() and entry.read_text() == OLD_LOGIN,
             'oem': previous_entry(studio).is_file()}
@@ -431,6 +473,7 @@ def set_login(studio, enabled):
 
 
 def changes(studio, pack, directory, login, overrides=None):
+    """Collect the file changes for this sound scheme."""
     name, events = prepare(studio, pack, directory, overrides)
     if login:
         if 'desktop-login' not in events:
@@ -451,6 +494,7 @@ def default_changes(studio):
 
 
 def reset(studio):
+    """Restore the prior event and login sounds."""
     changeset = default_changes(studio)
     if not changeset and not login_entry(studio).exists():
         return 'No Studio sound associations to clear.'

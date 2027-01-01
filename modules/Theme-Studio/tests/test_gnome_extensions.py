@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_gnome_extensions.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Exercise Shell discovery, activation and repair without a live Shell.
+#:: Value:        Catch regressions in GNOME extensions before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_gnome_extensions.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Exercise Shell discovery, activation and repair without a live Shell.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_gnome_extensions.py.
@@ -21,6 +33,7 @@ from studio import Settings, StudioError
 
 class ExtensionTests(unittest.TestCase):
     def setUp(self):
+        # Prepare an isolated Shell extension tree.
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.data = Path(tmp.name)
@@ -33,14 +46,17 @@ class ExtensionTests(unittest.TestCase):
             patch.object(ext, 'shell_version', return_value='50'),
             patch.object(ext.os, 'geteuid', return_value=1000),
         ]
+
         for mock in mocks:
             mock.start()
             self.addCleanup(mock.stop)
 
     def metadata(self, uuid, version='50'):
+        # Build extension metadata for a synthetic release.
         return json.dumps({'uuid': uuid, 'shell-version': [version], 'name': 'Test', 'description': 'Test'})
 
     def bundle(self, uuid):
+        # Construct the test extension archive.
         payload = io.BytesIO()
         with zipfile.ZipFile(payload, 'w') as archive:
             archive.writestr('metadata.json', self.metadata(uuid))
@@ -48,9 +64,11 @@ class ExtensionTests(unittest.TestCase):
         return payload.getvalue()
 
     def info(self, uuid, version='50'):
+        # Return the requested extension release details.
         return json.dumps({'uuid': uuid, 'shell_version_map': {version: {'pk': 1234}}}).encode()
 
     def test_existing_system_extension_needs_no_download(self):
+        # Check existing system extension needs no download.
         path = self.system / ext.USER_THEMES
         path.mkdir(parents=True)
         (path / 'metadata.json').write_text(self.metadata(ext.USER_THEMES))
@@ -59,6 +77,7 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(ext.ensure(self.data, [ext.USER_THEMES]), {ext.USER_THEMES: path})
 
     def recovery_studio(self):
+        # Prepare a Studio instance for the recovery scenario.
         studio = Mock(home=self.data / 'home', data=self.data)
         studio.settings.has.side_effect = lambda schema, key: key == 'name'
         studio.settings.setting.return_value.get_string.return_value = 'Orchis-Dark'
@@ -68,11 +87,14 @@ class ExtensionTests(unittest.TestCase):
         return studio, css
 
     def test_shell_picker_matches_user_themes_precedence_and_mode_css(self):
+        # Check shell picker matches user themes precedence and mode CSS.
         home = self.data / 'home'
+
         for root in (home / '.themes', self.data / 'themes', self.system / 'themes'):
             css = root / 'Shared/gnome-shell/gnome-shell.css'
             css.parent.mkdir(parents=True)
             css.touch()
+
         mode = self.system / 'gnome-shell/theme/Mode.css'
         mode.parent.mkdir(parents=True)
         mode.touch()
@@ -83,13 +105,16 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(ext.shell_stylesheets(home, self.data, 'Mode'), [mode])
 
     def test_shell_status_distinguishes_theme_and_extension_copies(self):
+        # Check shell status distinguishes theme and extension copies.
         studio, css = self.recovery_studio()
         priority = studio.home / '.themes/Orchis-Dark/gnome-shell/gnome-shell.css'
         priority.parent.mkdir(parents=True)
         priority.touch()
+
         for root in (self.user, self.system):
             (root / ext.USER_THEMES).mkdir(parents=True)
             (root / ext.USER_THEMES / 'extension.js').touch()
+
         session = Mock()
         session.call.side_effect = [{'state': 1, 'path': str(self.user / ext.USER_THEMES)}, {}]
         with patch.object(ext, 'live_shell', return_value=session), \
@@ -103,6 +128,7 @@ class ExtensionTests(unittest.TestCase):
         studio.transaction.assert_not_called()
 
     def test_recovery_requires_a_stylesheet_and_consent(self):
+        # Check recovery requires a stylesheet and consent.
         studio, css = self.recovery_studio()
         with patch.object(ext.requirements, 'confirm', return_value=False) as confirm, \
                 patch.dict(os.environ, XDG_DATA_DIRS=str(self.system)):
@@ -116,6 +142,7 @@ class ExtensionTests(unittest.TestCase):
         studio.transaction.assert_not_called()
 
     def test_recovery_is_user_only_and_has_no_theme_setting(self):
+        # Check recovery is user only and has no theme setting.
         studio, _ = self.recovery_studio()
         studio.settings.get.return_value = "['other']"
         with patch.object(ext, 'ensure') as ensure, patch.object(ext, 'status', return_value=''):
@@ -131,6 +158,7 @@ class ExtensionTests(unittest.TestCase):
             required_extensions=[ext.USER_THEMES, ext.RECOVERY], success='Shell theme recovery enabled.')
 
     def test_recovery_preserves_an_existing_different_extension(self):
+        # Check recovery preserves an existing different extension.
         studio, _ = self.recovery_studio()
         script = self.user / ext.RECOVERY / 'extension.js'
         script.parent.mkdir(parents=True)
@@ -142,6 +170,7 @@ class ExtensionTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('gnome-extensions'), 'requires GNOME extension CLI')
     def test_matching_download_upgrades_stale_user_copy_with_backup(self):
+        # Check matching download upgrades stale user copy with backup.
         path = self.user / ext.PANEL
         path.mkdir(parents=True)
         (path / 'metadata.json').write_text(self.metadata(ext.PANEL, '45'))
@@ -154,6 +183,8 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(next(self.data.glob('rtd-extension-backup-*/*/example')).read_text(), 'kept')
 
     def test_no_incompatible_or_substituted_download(self):
+        # Reject incompatible releases and substituted downloads.
+
         for responses in ([self.info(ext.DOCK, '49')], [self.info(ext.PANEL)],
                           [self.info(ext.DOCK), self.bundle(ext.PANEL)]):
             with self.subTest(responses=len(responses)), patch.object(ext, 'fetch', side_effect=responses), \
@@ -163,12 +194,14 @@ class ExtensionTests(unittest.TestCase):
                 self.assertFalse((self.user / ext.DOCK).exists())
 
     def test_remote_install_uses_running_shell_and_verifies_files(self):
+        # Check remote install uses running shell and verifies files.
         session = Mock()
         session.settings.props.settings_schema.has_key.return_value = False
         session.call.return_value = {}
         path = self.user / ext.DOCK
 
         def install(uuid):
+            # Record the requested extension installation.
             path.mkdir(parents=True)
             (path / 'metadata.json').write_text(self.metadata(uuid))
             (path / 'extension.js').touch()
@@ -179,6 +212,7 @@ class ExtensionTests(unittest.TestCase):
             session.install.assert_called_once_with(ext.DOCK)
 
     def test_native_download_failure_retries_the_requested_bundle(self):
+        # Check native download failure retries the requested bundle.
         session = Mock()
         session.settings.props.settings_schema.has_key.return_value = False
         session.call.return_value = {}
@@ -189,6 +223,7 @@ class ExtensionTests(unittest.TestCase):
         install.assert_called_once_with(self.data, ext.PANEL, '50')
 
     def test_layout_schema_is_repaired_and_checked_again(self):
+        # Check layout schema is repaired and checked again.
         studio = Mock(data=self.data, settings=Mock(spec=Settings))
         studio.settings.has.side_effect = [True, False, True]
         with patch.object(ext, 'ensure'), patch.object(ext, 'install') as install:
@@ -199,6 +234,7 @@ class ExtensionTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('glib-compile-schemas'), 'requires GLib schema compiler')
     def test_corrupt_user_schema_is_recompiled_without_downloading(self):
+        # Check corrupt user schema is recompiled without downloading.
         path = self.user / ext.USER_THEMES
         schemas = path / 'schemas'
         schemas.mkdir(parents=True)
@@ -213,6 +249,7 @@ class ExtensionTests(unittest.TestCase):
         self.assertTrue(ext.usable_cache(schemas, ext.USER_THEMES))
 
     def test_native_install_restores_activation_before_undo_snapshot(self):
+        # Check native install restores activation before undo snapshot.
         session = object.__new__(ext.ShellSession)
         state = {'enabled-extensions': ['other'], 'disabled-extensions': [ext.PANEL]}
         session.settings = Mock()
@@ -222,6 +259,7 @@ class ExtensionTests(unittest.TestCase):
         session.settings.get_boolean.return_value = False
 
         def remote(method, uuid):
+            # Serve fixture metadata in place of GNOME network requests.
             if method == 'GetExtensionInfo':
                 return {'state': 1}
             self.assertEqual((method, uuid), ('InstallRemoteExtension', ext.PANEL))
@@ -233,6 +271,7 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(state, {'enabled-extensions': ['other'], 'disabled-extensions': [ext.PANEL]})
 
     def test_cancelled_remote_install_does_not_fall_through(self):
+        # Check cancelled remote install does not fall through.
         session = object.__new__(ext.ShellSession)
         session.settings = Mock()
         session.settings.props.settings_schema.has_key.return_value = False
@@ -243,6 +282,7 @@ class ExtensionTests(unittest.TestCase):
                 ext.ensure(self.data, [ext.PANEL])
 
     def test_live_enable_verifies_state_before_reporting_success(self):
+        # Check live enable verifies state before reporting success.
         session = Mock()
         session.call.side_effect = [{'state': 6}, True, {'state': 1}]
         with patch.object(ext, 'live_shell', return_value=session), patch.object(ext, 'command', side_effect=AssertionError):
@@ -251,6 +291,7 @@ class ExtensionTests(unittest.TestCase):
                          call('EnableExtension', ext.DOCK), call('GetExtensionInfo', ext.DOCK)])
 
     def test_enabled_but_inactive_is_retried_without_touching_active_extensions(self):
+        # Check enabled but inactive is retried without touching active extensions.
         session = Mock()
         session.call.side_effect = [{'state': 1}, {'state': 2, 'enabled': True}, True,
                                     {'state': 1}, {'state': 1}]
@@ -260,6 +301,7 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(enables, [call('EnableExtension', ext.DOCK)])
 
     def test_failed_activation_is_not_reported_as_pending(self):
+        # Check failed activation is not reported as pending.
         session = Mock()
         with patch.object(ext, 'live_shell', return_value=session), patch.object(ext, 'command', side_effect=AssertionError):
             session.call.side_effect = [{'state': 6}, False]
@@ -272,6 +314,7 @@ class ExtensionTests(unittest.TestCase):
             self.assertIn('activation pending', ext.status([ext.PANEL]))
 
     def test_cli_fallback_enables_only_inactive_registered_dependencies(self):
+        # Check CLI fallback enables only inactive registered dependencies.
         responses = [ext.USER_THEMES, ext.USER_THEMES + '\n' + ext.DOCK, '', ext.USER_THEMES + '\n' + ext.DOCK]
         with patch.object(ext, 'desktop_session', return_value=True), \
                 patch.object(ext, 'command', side_effect=responses) as cli:
@@ -279,6 +322,7 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(cli.call_args_list[2], call('gnome-extensions', 'enable', ext.DOCK))
 
     def test_theme_controller_must_finish_disabling(self):
+        # Check theme controller must finish disabling.
         session = Mock()
         controller = next(iter(ext.THEME_CONTROLLERS))
         session.call.side_effect = [{'state': 1}, {'state': 8}, {'state': 2}]

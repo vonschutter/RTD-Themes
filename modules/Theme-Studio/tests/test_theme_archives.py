@@ -1,3 +1,15 @@
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+#::  test_theme_archives.py // Linux
+#:: Author(s):    RTD team
+#:: Version:      Repository revision
+#::
+#:: Purpose:      Test offline Theme Studio assets without changing the live desktop.
+#:: Value:        Catch regressions in theme archives before deployment.
+#:: Usage:        Run from the checkout as a normal user, without sudo.
+#:: Examples:     python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_theme_archives.py
+#:: Dependencies: Python 3 unittest and the local Theme Studio sources.
+#:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
 """Test offline Theme Studio assets without changing the live desktop.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_theme_archives.py
@@ -24,28 +36,35 @@ import gnome_extensions as extensions
 
 class Settings:
     def __init__(self):
+        # Initialize the in-memory desktop settings.
         self.values = {"enabled-extensions": "['unrelated', 'ubuntu-dock@ubuntu.com']",
                        "disabled-extensions": repr([extensions.USER_THEMES, "another"]),
                        "disable-user-extensions": "true"}
 
     def has(self, schema, key):
+        # Report whether a fixture key exists.
         return True
 
     def get(self, schema, key):
+        # Read a test setting.
         return self.values.get(key, "'original'")
 
     def default(self, schema, key):
+        # Return the simulated desktop default.
         return "'default'"
 
     def check(self, schema, key, value):
+        # Check the requested setting against fixture data.
         pass
 
     def set(self, schema, key, value):
+        # Store a change in the simulated desktop.
         self.values[key] = value
 
 
 class ArchiveTests(unittest.TestCase):
     def setUp(self):
+        # Prepare isolated theme archives and installation paths.
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         home = Path(temp.name)
@@ -58,6 +77,7 @@ class ArchiveTests(unittest.TestCase):
         self.library.engine.settings_backend = self.settings
 
     def test_layout_alone_preserves_other_extensions_and_undo(self):
+        # Check layout alone preserves other extensions and undo.
         before = self.settings.values.copy()
         with patch.object(extensions, "ensure") as ensure, patch.object(extensions, "status", return_value=""):
             self.library.engine.apply(layout="panel")
@@ -70,7 +90,9 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(self.settings.values, before)
 
     def test_shell_only_installs_matching_theme_and_queues_activation(self):
+        # Check shell only installs matching theme and queues activation.
         def unpack(filename, dest):
+            # Exercise extraction into the private staging directory.
             css = dest / "Windows-95/gnome-shell/gnome-shell.css"
             css.parent.mkdir(parents=True)
             css.write_text("stage {}")
@@ -89,6 +111,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertNotIn("gtk-theme", self.settings.values)
 
     def test_denied_panel_activation_rolls_back_before_committing_layout(self):
+        # Check denied panel activation rolls back before committing layout.
         before = self.settings.values.copy()
         engine = self.library.engine
         with patch.object(extensions, "ensure"), \
@@ -101,6 +124,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertFalse((engine.state / "last.json").exists())
 
     def test_gtk4_changes_are_reversible_and_only_touch_styles(self):
+        # Check GTK4 changes are reversible and only touch styles.
         engine = self.library.engine
         css = engine.config / "gtk-4.0/gtk.css"
         css.parent.mkdir(parents=True)
@@ -125,6 +149,7 @@ class ArchiveTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("glib-compile-resources"), "requires GLib resource compiler")
     def test_gresource_based_styles_work_without_gtk_registering_the_theme(self):
+        # Check gresource based styles work without GTK registering the theme.
         engine = self.library.engine
         root = engine.data / "themes/Resource/gtk-4.0"
         root.mkdir(parents=True)
@@ -139,6 +164,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(imported.read_text(), "button { color: red; }")
 
     def test_studio_is_the_only_registered_theme_app_and_has_a_bundled_icon(self):
+        # Check studio is the only registered theme app and has a bundled icon.
         registries = list((theme_archives.ROOT / "modules").glob("*/*tools.json"))
         self.assertEqual(registries, [theme_archives.HERE / "tools.json"])
         tools = json.loads(registries[0].read_text())
@@ -153,6 +179,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertIn(f"Icon={theme_archives.HERE.parent}/Theme-Studio/Media_files/rtd-theme-studio.svg", launcher.read_text())
 
     def test_selective_apply_and_undo_preserve_unrelated_files(self):
+        # Check selective apply and undo preserve unrelated files.
         with patch.object(self.library, "unpack", side_effect=AssertionError("unexpected extraction")):
             self.library.engine.apply(wallpaper=str(wallpapers.rtd_directory() / "Redmond.png"))
         self.assertIn("picture-uri", self.settings.values)
@@ -165,6 +192,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(css.read_text(), "custom")
 
     def test_invalid_archive_cannot_install(self):
+        # Check invalid archive cannot install.
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
             bad = folder / "test.7z"
@@ -176,6 +204,8 @@ class ArchiveTests(unittest.TestCase):
     @patch.object(extensions, "ensure")
     @patch.object(extensions, "status", return_value="")
     def test_offline_assets(self, status, ensure):
+        # Check offline assets.
+
         for key, pack in self.library.catalog["packs"].items():
             with self.subTest(key=key):
                 # Exercise the bundled files even on a workstation that has
@@ -211,15 +241,19 @@ assert not missing, missing
                 if key == "classic-95":
                     self.assertEqual(pack["icons"], "Chicago95")
                     icons = self.library.engine.data / "icons/Chicago95"
+
                     for name in ("org.gnome.Nautilus", "org.gnome.Settings", "utilities-terminal"):
                         self.assertTrue((icons / "apps/48" / (name + ".png")).is_file())
+
                 self.library.engine.recover(undo=True)
                 self.assertFalse(css.exists())
 
     @unittest.skipUnless(os.getenv("RTD_TEST_ARCHIVES"), "set RTD_TEST_ARCHIVES=1 to unpack the release")
     def test_plasma_installer(self):
+        # Check plasma installer.
         subprocess.run([theme_archives.ROOT / "plus-themes.sh", "--install-plasma"],
                        env=dict(os.environ, XDG_CURRENT_DESKTOP="KDE"), check=True)
+
         for name in ("RTD-Crisp", "RTD-Win11-Light", "RTD-Win11-Dark", "com.github.vinceliuice.WhiteSur"):
             self.assertTrue((self.library.engine.data / "plasma/look-and-feel" / name / "metadata.json").is_file())
 
