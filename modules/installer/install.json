@@ -9,6 +9,7 @@
     "maintenance": "Keep paths relative to the checkout. Change the worker and this plan together when moving assets."
   },
   "version": 1,
+  "checkout": "incremental",
   "prefix": "themes",
   "required": [
     "plus-themes.sh",
@@ -42,16 +43,14 @@
     "modules/Theme-Studio/terminal_fonts.json",
     "modules/Theme-Studio/catalog.json",
     "modules/Theme-Studio/sources.json",
-    "modules/Theme-Studio/Media_files/rtd-theme-studio.svg"
+    "modules/Theme-Studio/Media_files/rtd-theme-studio.svg",
+    "modules/Theme-Studio/wallpaper_render.py"
   ],
   "commands": ["rtd-theme-studio"],
   "installer": "modules/installer/install.py",
   "assets": "themes/assets",
   "expanded": true,
   "exclude": [
-    "modules/Theme-Studio/dev/rebuild_sources.py",
-    "payload/sound/Events.zip",
-    "payload/wallpaper/Plus98.zip",
-    "payload/wallpaper/Classic.zip"
+    "modules/Theme-Studio/dev/rebuild_sources.py"
   ]
 }

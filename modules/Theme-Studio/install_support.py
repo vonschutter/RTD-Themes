@@ -4,18 +4,18 @@
 #:: Author(s):    RTD team
 #:: Version:      Repository revision
 #::
-#:: Purpose:      Prepare Theme Studio on a live Linux system, never in a redirected --root.
+#:: Purpose:      Prepare Theme Studio and offline wallpaper rendering on a live Linux system, never in a redirected --root.
 #:: Value:        Verify host tools before creating desktop integrations.
 #:: Usage:        Check from the checkout; live package repairs require authorization.
 #:: Examples:     python3 modules/Theme-Studio/install_support.py --check
 #:: Dependencies: Python 3.10+ and the host package manager.
 #:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
-"""Prepare Theme Studio on a live Linux system, never in a redirected --root.
+"""Prepare Theme Studio and offline wallpaper rendering on a live Linux system, never in a redirected --root.
 
 Called by the standalone and RTD Setup installers after checkout verification.
 Resolve missing tools in one native transaction and check the actual commands
-again. Only a host with GNOME Shell needs the three layout extensions. Prefer
+again. Only a host with GNOME Shell needs the four layout extensions. Prefer
 compatible existing copies, then distribution packages, then GNOME's versioned
 bundles. Prepare a local audio player and compatible GTK event support on GNOME.
 Do not start Shell, enable a layout, or write a user's settings here.
@@ -65,6 +65,7 @@ EXTENSIONS = {
     ext.USER_THEMES: ('User Themes', 'gnome-shell-extension-user-theme'),
     ext.PANEL: ('Dash to Panel', 'gnome-shell-extension-dash-to-panel'),
     ext.DOCK: ('Dash to Dock', 'gnome-shell-extension-dash-to-dock'),
+    ext.APPS_MENU: ('Apps Menu', 'gnome-shell-extension-apps-menu'),
 }
 LOCAL = Path('/usr/local/share/gnome-shell/extensions')
 SYSTEM = Path('/usr/share/gnome-shell/extensions')
@@ -87,6 +88,8 @@ def missing_packages(manager, gnome):
     """List unmet native package requirements."""
     index = MANAGERS[manager][0]
     packages = [] if gtk_ready() else list(GTK[index])
+    if not requirements.available('pillow'):
+        packages.append('python-pillow' if index == 3 else requirements.PROVIDERS['pillow'][index])
     commands = ['bwrap', 'gsettings', 'glib-compile-schemas', 'fc-list', 'fc-cache', 'fc-scan']
     if gnome:
         commands.append('gnome-extensions')
@@ -364,7 +367,7 @@ def prepare(*, check=False, ask=False):
         if ready(uuid, version):
             continue
         candidates = [provider]
-        if uuid == ext.USER_THEMES and manager in ('apt-get', 'pacman'):
+        if uuid in (ext.USER_THEMES, ext.APPS_MENU) and manager in ('apt-get', 'pacman'):
             candidates.append('gnome-shell-extensions')
 
         for package in candidates:

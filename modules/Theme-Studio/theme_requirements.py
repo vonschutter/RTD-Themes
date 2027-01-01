@@ -13,6 +13,7 @@
 """Resolve a selected theme's requirements without running the theme as root.
 
 Called by Studio or directly: python3 theme_requirements.py bsdtar.
+Use pillow for local wallpaper processing (JPEG and PNG support).
 Use nautilus-python instead of bsdtar to prepare the optional Files extension.
 Requires Python 3 and a supported system package manager. In unattended
 mode (RTD_NONINTERACTIVE=1) dependency repairs use sudo -n, never a dialog.
@@ -39,6 +40,7 @@ class Cancelled(Exception):
 
 # Executable -> package provider for APT, DNF/Yum and Zypper, respectively.
 PROVIDERS = {
+    'pillow': ('python3-pil', 'python3-pillow', 'python3-Pillow'),
     'nautilus-python': ('python3-nautilus', 'nautilus-python', 'nautilus-extension-python'),
     'canberra-gtk-play': ('gnome-session-canberra', 'libcanberra-gtk3', 'libcanberra-gtk3-0'),
     **{tool: ('fontconfig',) * 3 for tool in ('fc-list', 'fc-cache', 'fc-scan')},
@@ -109,6 +111,12 @@ def confirm(message, *, title='Install theme requirements?', action='Install and
 
 def available(command):
     """Probe the requested capability."""
+    if command == 'pillow':
+        try:
+            from PIL import Image, ImageFilter, features
+            return features.check('jpg') and features.check('zlib') and hasattr(ImageFilter, 'GaussianBlur')
+        except ImportError:
+            return False
     if command != 'nautilus-python':
         return bool(shutil.which(command))
     # This package is a shared library, not a command on PATH. Ensure the

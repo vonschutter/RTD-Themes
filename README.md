@@ -16,7 +16,7 @@ Give GNOME a familiar taskbar, switch to a Mac-style dock, or keep your layout a
 
 - **Start with a complete desktop.** Pick one of [30 coordinated Looks](doc/README.md#looks), or choose Windows 95 Classic, Windows 10 or Mac in [light or dark mode](doc/GALLERY.md#os-look).
 - **Keep your layout.** Use [Plus!](doc/README.md#plus-palettes) to pick individual parts of 19 palettes. Change [widgets, the GNOME panel or icons](doc/README.md#widget-themes-gnome-shell-themes-and-icons) independently.
-- **Rotate your backgrounds.** [Combine your own photos with bundled wallpapers](doc/README.md#wallpapers). The slideshow keeps running after you close Studio.
+- **Rotate your backgrounds.** [Combine your own photos with bundled wallpapers](doc/README.md#wallpapers). The entire library works offline. Reapply a picture or slideshow to fit a different screen, even without Wi-Fi.
 - **Choose what you hear.** [Preview event sounds](doc/README.md#sounds), replace just one alert or choose a sign-in sound.
 - **Keep a favorite combination.** [Customize](doc/README.md#customize) your desktop, then [save it in Library](doc/README.md#library-and-recovery) to use again.
 
@@ -34,7 +34,7 @@ Choose a palette, font and Bash or Zsh prompt. Terminal Undo is separate, so you
 
 **Already have RTD?** Press **Super** and search for **Theme Studio Plus!** first. If you find it, open it and [try your first change](doc/README.md#first-steps).
 
-To install Studio on its own, allow about **4 GiB** plus temporary space. **Installing Studio does not change your current desktop.**
+To install Studio on its own, allow about **4 GiB** for a typical install including staging, plus space for high-resolution output and upgrades. **Installing Studio does not change your current desktop.**
 
 1. Open a terminal on your GNOME desktop.
 2. Run the command below. It downloads the current installer from GitHub and runs it with Bash.
@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/vonschutter/RTD-Themes/main/plus-th
 2. For a first change, open **Wallpapers**, search for **Yosemite** and click **Set Wallpaper** under one picture.
 3. To put the previous background back, open **Library → Last Appearance Change → Undo** before applying anything else.
 
-**Update:** Close Studio. For standalone installations, repeat the [install command](#install-rtd-themes). If RTD Setup manages this computer, run `rtd-self-update`. Reopen Studio.
+**Update:** Close Studio. For standalone installations, repeat the [install command](#install-rtd-themes). If RTD Setup manages this computer, run `rtd-self-update`. The first upgrade to the offline library downloads its master images. Later updates reuse matching files instead of fetching the whole collection again. Reopen Studio.
 
 [Illustrated guide to all 11 pages](doc/README.md) · [Troubleshooting](doc/README.md#troubleshooting) · [KDE Plasma](doc/COMMANDS.md#kde-plasma)
 

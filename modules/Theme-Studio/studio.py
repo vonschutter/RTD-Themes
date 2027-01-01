@@ -1210,12 +1210,12 @@ class Studio:
         notice = ''
         if wallpaper:
             path = Path(wallpaper).expanduser().resolve()
-            from wallpapers import FORMATS, wallpaper_changes
+            from wallpapers import FORMATS, for_display, wallpaper_changes
             owned = path.parent == self.assets / 'slideshows' and path.suffix == '.xml' and path.is_file() and path.stem == file_digest(path)
             catalog = path.suffix == '.xml' and path.is_relative_to(presets.ROOT / 'assets/wallpapers')
             if not path.is_file() or not (path.suffix.lower() in FORMATS or owned or catalog):
                 raise StudioError('Select an existing picture or a Studio slideshow.')
-            wallpaper_keys = wallpaper_changes(self, path)
+            wallpaper_keys = wallpaper_changes(self, for_display(self, [path])[0])
             if not wallpaper_keys:
                 if not changes and plus_style is None:
                     raise StudioError('This desktop does not support wallpaper settings.')

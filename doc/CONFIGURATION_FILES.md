@@ -18,7 +18,7 @@ The family catalog remains an array for existing readers. Its file-wide notes ar
 | [terminal_fonts.json](../modules/Theme-Studio/terminal_fonts.json) | The terminal installer resolves a family, download base and expected digest for each font and licence file. |
 | [titus.toml](../modules/Theme-Studio/titus.toml) | Starship reads the selected prompt layout. Backslashes and line breaks inside the format string are significant. |
 | [metadata.json](../modules/Theme-Studio/unlock-recovery/metadata.json) | GNOME Shell uses the recovery extension UUID, compatible versions and session modes. The extension must remain user-session only. |
-| [manifest.json](../payload/wallpaper/manifest.json) | Wallpaper staging uses category counts, available resolution packs and image verification data. Update it with the matching payload. |
+| [manifest.json](../payload/wallpaper/manifest.json) | Wallpaper categories, stable filenames, optional shared sources and focal points, and a SHA-256 for each original. See [maintenance](MAINTENANCE.md#maintaining-the-offline-library). |
 
 Validate from the checkout with `python3 -B -m unittest discover -s modules/Theme-Studio/tests`. Do not replace missing or mismatched checksums merely to make validation pass.
 

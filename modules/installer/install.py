@@ -7,7 +7,7 @@
 #:: Value:        Use one preparation path for managed and standalone deployments.
 #:: Usage:        Use plus-themes.sh; live publication requires administrator access.
 #:: Examples:     bash plus-themes.sh --install --root "$HOME/.cache/rtd-stage"
-#:: Dependencies: Python 3.10+ and an archive reader and the verified Themes checkout.
+#:: Dependencies: Git, Python 3.10+, Pillow, an archive reader and the verified checkout.
 #:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 """Prepare RTD Themes once for both standalone and managed installations.
@@ -16,8 +16,9 @@ Use bash plus-themes.sh --install for a standalone installation, or add
 --root /path/to/test-root for an unprivileged test without host provisioning.
 Both modes publish modules and assets under /opt/rtd/themes. Updates migrate
 verified legacy assets and retarget their links without touching other data.
-Data from payload/ expands at the original installed paths. Each wallpaper set
-selects its best match for the same display and is independently reusable.
+The bootstrap invokes --checkout LIVE_THEMES managed|standalone in a filtered
+clone to reuse Git blobs. Keep the offline master library and adapt each picture
+to the physical display with Pillow, preserving stable public paths.
 Set RTD_WALLPAPER_SIZE=1920x1080 for redirected tests or unattended installs.
 Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
 to stage icons and verified Plus! audio and return registrations, never to publish live files. Include
@@ -40,6 +41,57 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 SOURCE = Path(__file__).resolve().parents[2]
+
+
+def checkout(live, mode):
+    """Populate a private, filtered clone using the installed tree as a blob cache.
+
+    Only HEAD's tracked regular files are candidates; never copy live Git config
+    or trust a receipt to establish identity. Git itself matches object IDs, so
+    modified, stale and missing files cannot replace requested content. Keep the
+    transient blobs outside the standalone Git receipt to avoid a second payload.
+    """
+    if mode not in ('managed', 'standalone') or not (SOURCE / '.git').is_dir():
+        raise ValueError('Expected a private Themes clone and an installation mode.')
+    git = ['git', '-c', 'credential.helper=', '-C', str(SOURCE)]
+    patterns = ['/*', '!/AGENTS.md', '!**/tests/', '!/modules/Theme-Studio/dev/']
+    if mode == 'standalone':
+        patterns.append('!/modules/installer/install.json')
+    else:
+        patterns.append('!**/.gitignore')
+    names = []
+    if live.is_dir() and live.resolve() == live:
+        tracked = subprocess.check_output([*git, 'ls-tree', '-rz', 'HEAD'])
+        for item in tracked.split(b'\0'):
+            if not item.startswith((b'100644 ', b'100755 ')):
+                continue
+            relative = os.fsdecode(item.split(b'\t', 1)[1])
+            path = live / relative
+            if (path.is_relative_to(live) and '\n' not in relative and path.is_file()
+                    and path.resolve() == path):
+                names.append(os.fsencode(path) + b'\n')
+    with tempfile.TemporaryDirectory(dir=SOURCE.parent) as objects:
+        env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_ASKPASS='',
+                   GIT_OBJECT_DIRECTORY=objects,
+                   GIT_ALTERNATE_OBJECT_DIRECTORIES=json.dumps(str(SOURCE / '.git/objects'), ensure_ascii=False))
+        if names:
+            print(f'Checking {len(names)} local files against main before downloading changes…', flush=True)
+            subprocess.run([*git, '-c', 'core.looseCompression=0', 'hash-object', '-w',
+                            '--no-filters', '--stdin-paths'], env=env, input=b''.join(names),
+                           stdout=subprocess.DEVNULL, check=True)
+        subprocess.run([*git, 'sparse-checkout', 'set', '--no-cone', *patterns], env=env, check=True)
+        subprocess.run([*git, 'diff-index', '--quiet', 'HEAD', '--'], env=env, check=True)
+
+
+# This first pass runs from a sparse clone before Studio modules are present.
+if __name__ == '__main__' and sys.argv[1:2] == ['--checkout']:
+    try:
+        checkout(Path(sys.argv[2]), sys.argv[3])
+    except (OSError, ValueError, IndexError, subprocess.CalledProcessError) as error:
+        sys.exit(f'Cannot stage Theme Studio files: {error}')
+    sys.exit(0)
+
+
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
 import wallpapers as gallery
@@ -164,6 +216,22 @@ def extract_icons(source, icons):
             else:
                 path.chmod(0o755 if name in dirs else 0o644)
 
+    # All editing has finished. Share only identical, read-only artwork within
+    # this generation. Never link to an older installation or a user's files.
+    artwork = {}
+    for folder, _, files in os.walk(icons):
+        for name in files:
+            path = Path(folder) / name
+            if path.suffix.lower() not in ('.png', '.svg') or path.is_symlink():
+                continue
+            original = artwork.setdefault(file_digest(path), path)
+            if path == original:
+                continue
+            try:
+                os.link(original, path.with_name('.rtd-' + name))
+            except OSError:
+                continue  # File systems without hard links keep their private copy.
+            path.with_name('.rtd-' + name).replace(path)
     return sorted(p.name for p in icons.iterdir())
 
 
@@ -198,16 +266,12 @@ def check_checkout(live, previous):
             f'Local changes in {live}. Back them up and restore the clean checkout before retrying.')
 
 
-def prepare_collection(source, new, assets, share, links, catalog, manifest, display):
-    """Reuse an identical library or extract exactly one size, then rebuild the native loops."""
-    if 'packs' not in manifest:  # Minimal component with only the RTD backgrounds.
-        return {}
-    size = gallery.nearest(display, manifest['packs'])
-    print(f'Preparing {size} wallpaper collection…', flush=True)
+def register_collection(new, assets, share, links, catalog):
+    """Rebuild desktop loops with final paths, never staging or cache paths."""
     library = new / 'wallpapers'
+    if not library.is_dir():
+        return
     destination = assets / 'wallpapers'
-    if not gallery.reuse_collection(destination, library, manifest, size):
-        gallery.unpack(source, library, manifest, size)
     links[share / 'backgrounds/RTD Collections'] = destination
     links[share / 'wallpapers/RTD Collections'] = destination
 
@@ -218,8 +282,6 @@ def prepare_collection(source, new, assets, share, links, catalog, manifest, dis
             animation = category / ('RTD ' + category.name + ' Slideshow.xml')
             animation.write_bytes(gallery.slideshow_xml(paths, 900, 5))
             catalog.append(destination / category.name / animation.name)
-
-    return dict(size=size, categories=manifest['categories'], images_sha256=manifest['images_sha256'][size])
 
 
 def prepare(root, new, revision, managed, *, expanded=None):
@@ -237,7 +299,7 @@ def prepare(root, new, revision, managed, *, expanded=None):
     media_root = expanded or new.parent
     media = theme_archives.expand_media(SOURCE, media_root)
     display = gallery.display_size()
-    manifest, size = gallery.select_packs(SOURCE, display)
+    manifest = gallery.renderer.catalog(SOURCE)
     share = root / 'usr/share'
     catalog = root / CATALOG
     desktop = share / 'applications/rtd-theme-studio.desktop'
@@ -272,18 +334,45 @@ def prepare(root, new, revision, managed, *, expanded=None):
             destination = destination.with_name('RTD-' + name)
         links[destination] = target
 
-    print(f'Preparing {size} RTD backgrounds…', flush=True)
-    backgrounds = gallery.stage_rtd(SOURCE, media_root / 'wallpaper', manifest, size, previous=wallpapers)
+    # Assets live in Core's verified tree; the public RTD names are expanded
+    # media with independent hashes. Both are derived from the same catalog.
+    prior = {}
+    try:
+        prior = json.loads((assets / 'receipt.json').read_text()).get('rendered', {})
+    except (OSError, ValueError, AttributeError):
+        # A missing/damaged cache must not prevent a managed repair. Live data
+        # ownership is checked separately by Core or the standalone installer.
+        pass
+    targets, previous = {}, {}
+    for key in manifest['images']:
+        category, name = key.split('/')
+        if category == 'RTD':
+            targets[key] = media_root / 'wallpaper' / name
+            old = wallpapers / name
+        else:
+            targets[key] = new / 'wallpapers' / key
+            old = assets / 'wallpapers' / key
+        if isinstance(prior, dict) and key in prior:
+            previous[key] = (old, prior[key])
+    # Redirected test roots must never provision the workstation.
+    if root != Path('/'):
+        import theme_requirements
+        require(theme_requirements.available('pillow'), 'Install Pillow in the test environment to render wallpapers.')
+    rendered = gallery.renderer.prepare(SOURCE, manifest['images'], display, targets,
+                                        prior=previous, progress=True)
+    backgrounds = {key.split('/')[1]: value['sha256'] for key, value in rendered.items()
+                   if key.startswith('RTD/')}
     media.update({'wallpaper/' + name: digest for name, digest in backgrounds.items()})
     pictures = sorted(wallpapers / name for name in backgrounds)
     links.update({share / 'wallpapers' / p.name: p for p in pictures})
     catalog_pictures = pictures.copy()
-    collection = prepare_collection(SOURCE, new, assets, share, links, catalog_pictures, manifest, display)
+    register_collection(new, assets, share, links, catalog_pictures)
+    collection = dict(size=display, categories=manifest['categories'])
     files[catalog] = wallpaper_xml(catalog_pictures, catalog.parent)
     receipt = dict(installer='rtd-themes', collection=collection, revision=revision, managed=managed, icons=names,
                    sounds={'archive': sound_themes.ARCHIVE_SHA256,
                            'sets': len(sound_themes.FOLDERS), 'clips': clip_count},
-                   rtd_wallpapers=dict(size=size, **manifest['rtd']['variants'][size]),
+                   rtd_wallpapers=dict(size=display), rendered=rendered,
                    wallpapers=[p.name for p in pictures])
     if not managed:  # Core records its own tree hash for managed installations.
         receipt['asset_sha256'] = asset_digest(new)

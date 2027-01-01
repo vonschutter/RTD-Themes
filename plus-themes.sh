@@ -5,7 +5,7 @@
 #:: Purpose:      Bootstrap Theme Studio Plus! or dispatch appearance and legacy asset tasks.
 #:: Value:        Both modes install Studio and generated assets together in /opt/rtd/themes.
 #:: Usage:        Install system-wide with consent. Open Studio without sudo.
-#::               Stage only the closest wallpaper size, not the complete archive set.
+#::               Reuse unchanged files from the installed tree and render offline masters locally.
 #::               Managed installs use Setup from main and preserve the saved selection.
 #::               If Setup is busy, wait for that run before requesting other changes.
 #:: Examples:     bash plus-themes.sh --install
@@ -97,7 +97,7 @@ theme::install() (
         stage=$(mktemp -d "$root/opt/.rtd-themes.XXXXXXXX")
         trap 'rm -rf -- "$stage"' EXIT
         local base=$root/opt/rtd repo=RTD-Themes components=core,desktop,themes
-        local -a target=() options=(--filter=blob:none --sparse)
+        local -a target=() options=(--filter=blob:none --no-checkout)
         checkout=$stage/themes
         if [[ -f $base/.rtd-install.json ]]; then
                 # The installed Setup may predate selective wallpaper downloads.
@@ -134,9 +134,12 @@ theme::install() (
                 bash "$checkout/rtd-me.sh.cmd" --components "$components" --update "${target[@]}"
                 exit $?
         fi
-        # Keep the standalone Git receipt but omit maintainer tools and tests.
-        git -c credential.helper= -C "$checkout" sparse-checkout set --no-cone '/*' '!/AGENTS.md' '!**/tests/' \
-                '!/modules/Theme-Studio/dev/' '!/modules/installer/install.json' '!/modules/installer/payloads/' '!/payload/*/variants/'
+        # Load the checkout phase first, before requesting the full payload.
+        git -c credential.helper= -C "$checkout" sparse-checkout set --no-cone '/modules/installer/install.py'
+        git -c credential.helper= -C "$checkout" read-tree -mu HEAD
+        git -C "$checkout" diff-index --quiet "$revision" --
+        [[ -f $checkout/modules/installer/install.py && ! -L $checkout/modules/installer/install.py ]] || exit 1
+        python3 -I -B "$checkout/modules/installer/install.py" --checkout "$base/themes" standalone
         python3 -I -B "$checkout/modules/installer/install.py" "${root:-/}" "$revision"
 )
 

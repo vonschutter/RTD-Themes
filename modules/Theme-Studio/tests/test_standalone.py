@@ -14,7 +14,7 @@
 """Check standalone and managed installations of sounds, icons and wallpapers, and safe upgrades.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_standalone.py
-from the repository root. Tests use Python 3, Bash, and disposable roots without
+from the repository root. Tests use Python 3, Pillow, Bash, and disposable roots without
 sudo or desktop changes. Git fixtures test managed handoff to main and busy targets. Set RTD_TEST_ARCHIVES=1 to exercise real icon bundles
 with a local archive reader. No test prompts or installs system dependencies.
 """
@@ -31,6 +31,8 @@ import unittest
 import zipfile
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
@@ -70,16 +72,16 @@ class StandaloneTests(unittest.TestCase):
             catalog[key] = dict(count=1, sha256=installer.file_digest(path))
 
         (self.module / 'packs.json').write_text(json.dumps({'media': catalog}))
-        # Small ZIP fixtures also exercise format autodetection without a 7-Zip writer.
         gallery = installer.gallery
-        archive = self.source / gallery.PAYLOAD / '1920x1080/RTD.7z'
-        archive.parent.mkdir(parents=True)
-        with zipfile.ZipFile(archive, 'w') as bundle:
-            bundle.writestr('RTD/Red & gold.jpg', b'picture')
-        images = {'Red & gold.jpg': hashlib.sha256(b'picture').hexdigest()}
-        record = dict(sha256=installer.file_digest(archive), images_sha256=gallery.digest_map(images))
-        self.rtd = dict(count=1, variants={'1920x1080': record})
-        (self.source / gallery.INDEX).write_text(json.dumps({'rtd': self.rtd}))
+        self.master = self.source / gallery.renderer.MASTERS / 'RTD/Red & gold.jpg'
+        self.master.parent.mkdir(parents=True)
+        Image.new('RGB', (320, 240), 'red').save(self.master)
+        self.record = dict(sha256=installer.file_digest(self.master))
+        self.data = dict(version=2, rtd={'count': 1}, categories={}, images={'RTD/Red & gold.jpg': self.record})
+        (self.source / gallery.INDEX).write_text(json.dumps(self.data))
+        mode = patch.dict(os.environ, RTD_WALLPAPER_SIZE='320x240')
+        mode.start()
+        self.addCleanup(mode.stop)
         change = patch.object(installer, 'SOURCE', self.source)
         change.start()
         self.addCleanup(change.stop)
@@ -95,6 +97,48 @@ class StandaloneTests(unittest.TestCase):
         # Stage the requested component set in a private root.
         with patch.object(installer, 'extract_icons', self.icons):
             installer.install(self.root, 'test-revision')
+
+    def test_partial_clone_requests_only_missing_blobs(self):
+        # A filtered file:// origin exercises the actual Git protocol, not a mock.
+        origin = self.root / 'mirror'
+        live = self.base / 'themes'
+        origin.mkdir()
+        (origin / 'payload').mkdir()
+        (origin / 'modules/installer').mkdir(parents=True)
+        shutil.copyfile(ROOT / 'modules/installer/install.py', origin / 'modules/installer/install.py')
+        (origin / 'payload/same file.jpg').write_bytes(b'unchanged')
+        (origin / 'payload/replaced.jpg').write_bytes(b'new master')
+        (origin / 'payload/new.jpg').write_bytes(b'new image')
+        (origin / 'payload/redirect.jpg').write_bytes(b'not a link')
+        shutil.copytree(origin, live)
+        (live / 'payload/replaced.jpg').write_bytes(b'old master')
+        (live / 'payload/new.jpg').unlink()
+        (live / 'payload/redirect.jpg').unlink()
+        (live / 'payload/redirect.jpg').symlink_to(origin / 'payload/redirect.jpg')
+
+        def git(*args):
+            return subprocess.check_output(['git', '-C', origin, *args], text=True).strip()
+
+        git('init', '-q', '-b', 'main')
+        git('config', 'uploadpack.allowFilter', 'true')
+        git('add', '.')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture')
+        for mode in ('managed', 'standalone'):
+            checkout = self.root / mode
+            git('clone', '--quiet', '--no-checkout', '--filter=blob:none', '--depth=1', origin.as_uri(), checkout)
+            git('-C', checkout, 'sparse-checkout', 'set', '--no-cone', '/modules/installer/install.py')
+            git('-C', checkout, 'read-tree', '-mu', 'HEAD')
+            trace = self.root / (mode + '.trace')
+            subprocess.run([sys.executable, '-I', '-B', checkout / 'modules/installer/install.py',
+                            '--checkout', live, mode], check=True,
+                           env=dict(os.environ, GIT_TRACE_PACKET=str(trace)))
+            wants = {line.split()[-1] for line in trace.read_text().splitlines() if 'fetch> want ' in line}
+            self.assertEqual(wants, {git('rev-parse', 'HEAD:payload/' + name)
+                                     for name in ('new.jpg', 'replaced.jpg', 'redirect.jpg')})
+            self.assertFalse(git('-C', checkout, 'status', '--porcelain'))
+            for file in (origin / 'payload').iterdir():
+                self.assertEqual((checkout / 'payload' / file.name).read_bytes(), file.read_bytes())
+        self.assertEqual((live / 'payload/replaced.jpg').read_bytes(), b'old master')
 
     def test_stream_without_flags_hands_off_complete_installer(self):
         # Check stream without flags hands off complete installer.
@@ -221,25 +265,17 @@ class StandaloneTests(unittest.TestCase):
         gallery = installer.gallery
         index = self.source / gallery.INDEX
         index.parent.mkdir(parents=True, exist_ok=True)
-        archive = self.source / gallery.PAYLOAD / '1920x1080/Collection-01.7z'
-        archive.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(archive, 'w') as bundle:
-
-            for title in ('Land & Sea', 'Winter'):
-                bundle.writestr(f'Collection-01/Travel/{title}.jpg', b'picture')
-
-        images = {f'Travel/{name}.jpg': hashlib.sha256(b'picture').hexdigest() for name in ('Land & Sea', 'Winter')}
-        digest = hashlib.sha256(json.dumps(images, sort_keys=True).encode()).hexdigest()
-        self.rtd['variants']['3840x2160'] = self.rtd['variants']['1920x1080']
-        index.write_text(json.dumps({'rtd': self.rtd, 'images_sha256': {'1920x1080': digest}, 'categories': {'Travel': 2}, 'packs': {
-            '1920x1080': {archive.name: installer.file_digest(archive)}, '3840x2160': {'missing': ''}}}))
+        self.data['categories']['Travel'] = 2
+        for title in ('Land & Sea', 'Winter'):
+            self.data['images'][f'Travel/{title}.jpg'] = dict(self.record, source='RTD/Red & gold.jpg')
+        index.write_text(json.dumps(self.data))
         with patch.dict(os.environ, RTD_WALLPAPER_SIZE='1920x1080'):
             self.deploy()
         assets = self.base / 'themes/assets'
         receipt = json.loads((assets / 'receipt.json').read_text())
         self.assertEqual(receipt['collection']['size'], '1920x1080')
         self.assertEqual(receipt['rtd_wallpapers']['size'], '1920x1080')
-        self.assertEqual(receipt['expanded']['wallpaper/Red & gold.jpg'], hashlib.sha256(b'picture').hexdigest())
+        self.assertEqual(receipt['expanded']['wallpaper/Red & gold.jpg'], installer.file_digest(self.base / 'themes/wallpaper/Red & gold.jpg'))
         folder = self.share / 'backgrounds/RTD Collections/Travel'
         paths = {Path(p.text) for p in ET.parse(self.xml).iter('filename')}
         self.assertEqual(len(paths), 4)
@@ -251,19 +287,15 @@ class StandaloneTests(unittest.TestCase):
     def test_unchanged_rtd_set_is_reused_without_downloading(self):
         # Check unchanged RTD set is reused without downloading.
         live = self.stage_upgrade()
-        with patch.object(installer.gallery, 'materialize', side_effect=AssertionError('unexpected fetch')):
+        with patch.object(installer.gallery.renderer, 'render', side_effect=AssertionError('unexpected render')):
             self.deploy()
-        self.assertEqual((live / 'wallpaper/Red & gold.jpg').read_bytes(), b'picture')
+        self.assertEqual(installer.file_digest(live / 'wallpaper/Red & gold.jpg'), self.record['sha256'])
 
-    def test_wrong_rtd_archive_or_image_digest_blocks_release(self):
-        # Check wrong RTD archive or image digest blocks release.
-
-        for key in ('sha256', 'images_sha256'):
-            with self.subTest(key=key):
-                record = self.rtd['variants']['1920x1080']
-                with patch.dict(record, {key: '0' * 64}), self.assertRaises(installer.gallery.StudioError):
-                    installer.gallery.stage_rtd(self.source, self.root / 'out', {'rtd': self.rtd}, '1920x1080')
-                self.assertFalse((self.root / 'out').exists())
+    def test_corrupt_master_blocks_release(self):
+        self.master.write_bytes(b'damaged')
+        with self.assertRaisesRegex(installer.gallery.StudioError, 'master'):
+            self.deploy()
+        self.assertFalse(self.desktop.exists())
 
     def test_expanded_media_integrity_blocks_unexpected_content_and_preserves_local_edits(self):
         # Check expanded media integrity blocks unexpected content and preserves local
@@ -318,25 +350,16 @@ class StandaloneTests(unittest.TestCase):
                 kind = 'gtk' if entry['kind'] == 'theme' else 'icon'
                 expected[payload / kind / (entry['id'] + '.tar.xz')] = sources[entry['id']]['sha256']
 
-        self.assertEqual(set(index['packs']), set(index['images_sha256']))
-        self.assertEqual(set(index['rtd']['variants']), set(index['packs']) | {'5120x1440'})
         self.assertEqual(index['rtd']['count'], 87)
-
-        for size, record in index['rtd']['variants'].items():
-            expected[ROOT / gallery.PAYLOAD / size / 'RTD.7z'] = record['sha256']
-
-        for size, names in index['packs'].items():
-
-            for name, digest in names.items():
-                expected[ROOT / gallery.PAYLOAD / size / name] = digest
+        for name, record in index['images'].items():
+            expected[ROOT / gallery.renderer.MASTERS / record.get('source', name)] = record['sha256']
 
         actual = {p for p in payload.rglob('*') if p.is_file()} - {ROOT / gallery.INDEX}
         self.assertEqual(actual, set(expected))
 
         for path, digest in expected.items():
-            self.assertTrue(path.name.endswith(('.zip', '.7z', '.tar.xz')), path)
-            if not path.is_relative_to(ROOT / gallery.PAYLOAD):
-                self.assertEqual(installer.file_digest(path), digest, path)
+            self.assertTrue(path.name.endswith(('.zip', '.7z', '.tar.xz', '.jpg', '.png')), path)
+            self.assertEqual(installer.file_digest(path), digest, path)
 
     def test_sound_archive_damage_stops_publication(self):
         # Check sound archive damage stops publication.

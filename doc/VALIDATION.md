@@ -38,7 +38,7 @@ Run the archive suite from a full checkout, not a sparse installed tree. The nat
 
 | Area | Coverage |
 | --- | --- |
-| [Wallpaper collections](../modules/Theme-Studio/tests/test_wallpapers.py) | All 8,460 category images and 957 RTD entries across eleven screen profiles, resolution matching, verified reuse, public download retries, local mirrors, GNOME XML, timing and Undo |
+| [Wallpaper collections](../modules/Theme-Studio/tests/test_wallpapers.py) | 919 masters, all 933 display names, exact sizes, extreme aspect ratios, offline changes, verified reuse, native GNOME timing and Undo |
 | [Sound themes](../modules/Theme-Studio/tests/test_sounds.py) | All 296 clips and 18 sets, per-event overrides, login handoff, isolated switching, opt-out, reset and recovery |
 | [Studio presets](../modules/Theme-Studio/tests/test_presets.py) | Six OS looks, 19 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
 | [Extension handling](../modules/Theme-Studio/tests/test_gnome_extensions.py) and [launcher prerequisites](../modules/Theme-Studio/tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
@@ -67,7 +67,7 @@ bash -s -- --install --root "$test_root" < plus-themes.sh
 cat "$test_root/opt/rtd/themes/assets/receipt.json"
 ```
 
-Check that the receipt lists 40 icon variants, 87 RTD backgrounds and 846 category pictures. The `rtd_wallpapers.size` and `collection.size` values should agree for common sizes. For 5120×1440, expect 5120×1440 and 3440×1440 respectively. Repeat the update to check verified reuse, then change `RTD_WALLPAPER_SIZE` and verify that the names remain stable. After inspection remove only the temporary directory created above.
+Check for 40 icon variants, 87 RTD backgrounds and 846 category pictures. Set `RTD_WALLPAPER_SIZE=5120x1440` and expect that exact size for both sets. Repeat the command with the same root: expect 933 verified pictures and none to render. Change the override, disable network access and apply a selection using the staged Studio in a disposable account. Verify the new size and unchanged master hashes. Remove only the temporary directory created for the test.
 
 ### Screenshots and manual checks
 

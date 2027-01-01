@@ -109,7 +109,9 @@ A Look selects an initial light or dark preference. You can switch it later in *
 
 ## Wallpapers
 
-Studio installs the closest available screen size for the 87 **RTD Collection** backgrounds and the 846 categorized pictures. If you change monitors, [update RTD Themes](../README.md#getting-started) to select a better match. Your saved background paths stay the same.
+**Use your wallpapers offline.** Installation includes the 87 RTD backgrounds and all 846 pictures in 11 categories. Before travelling, finish installation while connected. No separate category downloads are needed.
+
+**Changed displays?** Choose the picture or slideshow again in Studio. It checks the primary screen each time you apply a selection. On a different screen, it creates a local version from the original without stretching it or changing your own pictures. A soft background preserves the entire scene when filling the display would crop too much. A large slideshow may take a little time the first time you fit it to another display. Return to your usual screen and reapply to reuse the existing version. Simply connecting a monitor does not change your desktop settings.
 
 ### Set one picture
 

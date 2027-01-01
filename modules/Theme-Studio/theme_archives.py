@@ -17,8 +17,8 @@ desktop user. Missing packs are staged locally, including RTD-prefixed icon
 names when a third-party set occupies the usual location. Requires Python 3
 and an archive reader; approved dependency repair may need elevation.
 Use --noninteractive before the command to avoid interactive prompts.
-The installer expands media ZIPs and a screen-matched RTD 7z at stable paths; source
-checkouts cache them per account. Run plus-themes.sh --gtk, --kde or --fonts for
+The installer expands media ZIPs and renders local wallpaper masters at stable paths.
+The shared wallpaper command uses Pillow and the same verified originals. Run plus-themes.sh --gtk, --kde or --fonts for
 verified shared assets. No administrator action runs archived installers or
 changes an account's appearance. Missing readers require package consent.
 """
@@ -355,14 +355,15 @@ def install_gallery_assets(action, share):
         return
 
     from wallpaper_catalog import wallpaper_xml
-    from wallpapers import select_packs, stage_rtd
-    manifest, size = select_packs(ROOT)
+    from wallpapers import display_size, renderer
+    images = renderer.catalog(ROOT)['images']
     directory = share / 'backgrounds/RTD'
     catalog = share / 'gnome-background-properties/rtd-themes.xml'
     with tempfile.TemporaryDirectory(dir=share) as tmp:
         folder = Path(tmp) / 'wallpaper'
-        hashes = stage_rtd(ROOT, folder, manifest, size)
-        files = [folder / name for name in sorted(hashes)]
+        outputs = {key: folder / Path(key).name for key in images if key.startswith('RTD/')}
+        renderer.prepare(ROOT, images, display_size(), outputs)
+        files = sorted(outputs.values())
         paths = [directory / p.name for p in files]
         staged = Path(tmp) / catalog.name
         staged.write_text(wallpaper_xml(paths, catalog.parent))

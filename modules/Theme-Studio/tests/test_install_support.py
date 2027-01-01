@@ -57,6 +57,13 @@ class ProvisionTests(unittest.TestCase):
                 self.assertEqual(support.missing_packages('apt-get', True), [] if names else ['pulseaudio-utils'])
                 self.assertEqual(support.missing_packages('apt-get', False), [])
 
+    def test_offline_renderer_dependency_and_apps_menu(self):
+        self.assertIn(ext.APPS_MENU, support.EXTENSIONS)
+        with patch.object(support.requirements, 'system_tool', return_value=True), \
+                patch.object(support.requirements, 'available', return_value=False):
+            self.assertEqual(support.missing_packages('apt-get', True), ['python3-pil'])
+            self.assertEqual(support.missing_packages('pacman', False), ['python-pillow'])
+
     def test_build_tool_packages_share_the_runtime_mapping(self):
         # Check build tool packages share the runtime mapping.
         with patch.object(support.requirements, 'system_tool', side_effect=lambda name:
@@ -108,7 +115,7 @@ class ProvisionTests(unittest.TestCase):
 
     def test_native_first_then_fetch_only_missing_extension(self):
         # Check native first then fetch only missing extension.
-        ready = {ext.DOCK}
+        ready = {ext.DOCK, ext.APPS_MENU}
 
         def install(manager, packages):
             # Simulate package installation and update availability.
