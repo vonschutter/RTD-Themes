@@ -93,5 +93,54 @@
     "2560x1600": "13ea5d830056d067fe8667c43e1e8422494442b04ea15dc9de77e47a8635e351",
     "3440x1440": "9705d8e38ddb6c29b5036a35644803667aea28095ba77629afed2cd666bcbeff",
     "3840x2160": "d5269331de13059351010b3b9552775d9301787cfc92d883b4a752bb0268744d"
+  },
+  "rtd": {
+    "count": 87,
+    "variants": {
+      "1024x768": {
+        "sha256": "8f2c14527a95d913961f85b5fd29eb960efe30293415a21f59820f4cac8c6d56",
+        "images_sha256": "dd577dedeb65c84df8a86781fc60abac933a57eb327a2cffa30586f1961432d6"
+      },
+      "1280x1024": {
+        "sha256": "710e1ab75bd76d24780a3cd8b42f3e1b6a6208e078be10f7facd9296873b50dd",
+        "images_sha256": "6b243e9bdd07fa5c7d0644e4a860a1f71ef10bc0fb664ed0009747192d362c39"
+      },
+      "1600x1200": {
+        "sha256": "af82fd5ff29210a03c25f3e4e2ae0623d2a9f4fdc1839a24be002e179001f900",
+        "images_sha256": "1006d88bcad609833adfed411fec4ee9599aba725246c0bd816bb909816bed34"
+      },
+      "1920x1080": {
+        "sha256": "ce23bc540145abeec72c34bd01d61302b52a3b057ed6c2e7f30c441f77fbf66e",
+        "images_sha256": "c5a035b6dc2df0fedf3a7d836124eca49a8886f2744fe660837f7958444adc74"
+      },
+      "1920x1200": {
+        "sha256": "02a542777d81d449703a6f4db97d60316a614833b9dae13139fa762db46970d7",
+        "images_sha256": "0da14f795f27a3c6d995813619d883bc8e647f0a2399fe99fc07b9c267c6199e"
+      },
+      "2560x1080": {
+        "sha256": "431063d68a34d26844d718059726412b26864de7f59e2f33e40a9f61dddeb0d1",
+        "images_sha256": "5d754e77791adcd03cbd16dab784ca3b5e3670c50ce08efb5ed57d7847336fdf"
+      },
+      "2560x1440": {
+        "sha256": "b7d2ed8e1d996b86cc50645bb99ede4b79b6719c21b91c38a81a105dea718f99",
+        "images_sha256": "5ca47bee152a8ccdd2160cd04ded172e316d477f0dd8c2803a598971cf7d600b"
+      },
+      "2560x1600": {
+        "sha256": "c708cefea0843bc03cde1d20e7bb811e310a6389d8e4717891bbdfd24bec575f",
+        "images_sha256": "6936221fb324cd1dc8618d619f69d43c7de13891be9f66d1a077fcc4359a3228"
+      },
+      "3440x1440": {
+        "sha256": "a371c083e7adc811f74d2d0e8b087362fbddf5b1ee1d701be8c8e49337389e84",
+        "images_sha256": "0e1b4fd5184d22862deb441160b94a7f7cc5d0bed2b6f44ef9e2a03f6bccce7f"
+      },
+      "3840x2160": {
+        "sha256": "4b6333d232095ac3ab7abb197c2907d1f6b79e105f4aae24456fc6d9fc4961b8",
+        "images_sha256": "4aa5d8d2d821b54f2d58daa50c280ecdc6c72e93f092457910c67994b32e54a3"
+      },
+      "5120x1440": {
+        "sha256": "f361721dac07772feeb63b67ef2b23f18e6f1ce5f7a821288ac13d2d0a88ee7b",
+        "images_sha256": "d9c82ac3deb6eb6d45b6c37556b9d8aac2ce2a1477eaf2a57e78c2b88ed2eaf4"
+      }
+    }
   }
 }

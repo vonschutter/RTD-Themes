@@ -42,7 +42,6 @@
   "exclude": [
     "modules/Theme-Studio/dev/rebuild_sources.py",
     "payload/sound/Events.zip",
-    "payload/wallpaper/RTD.zip",
     "payload/wallpaper/Plus98.zip",
     "payload/wallpaper/Classic.zip"
   ]

@@ -4,10 +4,9 @@ Use bash plus-themes.sh --install for a standalone installation, or add
 --root /path/to/test-root for an unprivileged test without host provisioning.
 Both modes publish modules and assets under /opt/rtd/themes. Updates migrate
 verified legacy assets and retarget their links without touching other data.
-Data from payload/ expands at the original installed paths. A matching
-wallpaper library is rechecked and reused; only missing or changed pictures
-require staging the closest display size. Set RTD_WALLPAPER_SIZE=1920x1080
-for redirected tests or unattended installation without a connected screen.
+Data from payload/ expands at the original installed paths. Each wallpaper set
+selects its best match for the same display and is independently reusable.
+Set RTD_WALLPAPER_SIZE=1920x1080 for redirected tests or unattended installs.
 Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
 to stage icons and verified Plus! audio and return registrations, never to publish live files. Include
 the digest of a verified older catalog so upgrades preserve local edits.
@@ -165,13 +164,11 @@ def check_checkout(live, previous):
             f'Local changes in {live}. Back them up and restore the clean checkout before retrying.')
 
 
-def prepare_collection(source, new, assets, share, links, catalog):
+def prepare_collection(source, new, assets, share, links, catalog, manifest, display):
     """Reuse an identical library or extract exactly one size, then rebuild the native loops."""
-    index = source / gallery.INDEX
-    if not index.is_file():  # Optional for minimal component manifests without a gallery.
+    if 'packs' not in manifest:  # Minimal component with only the RTD backgrounds.
         return {}
-    manifest = json.loads(index.read_text())
-    size = gallery.nearest(gallery.display_size(), manifest['packs'])
+    size = gallery.nearest(display, manifest['packs'])
     print(f'Preparing {size} wallpaper collection…', flush=True)
     library = new / 'wallpapers'
     destination = assets / 'wallpapers'
@@ -201,15 +198,15 @@ def prepare(root, new, revision, managed, *, expanded=None):
     wallpapers = live / 'wallpaper'
     # Core publishes these files from a side directory with individual hashes.
     # Standalone uses its private checkout, never the active installation.
-    media = theme_archives.expand_media(SOURCE, expanded or new.parent)
-    pictures = sorted(live / name for name in media if name.startswith('wallpaper/'))
-    require(pictures, 'The RTD wallpaper collection is missing.')
+    media_root = expanded or new.parent
+    media = theme_archives.expand_media(SOURCE, media_root)
+    display = gallery.display_size()
+    manifest, size = gallery.select_packs(SOURCE, display)
     share = root / 'usr/share'
     catalog = root / CATALOG
     desktop = share / 'applications/rtd-theme-studio.desktop'
     files = {desktop: launcher(studio)}
     links = {share / 'backgrounds/RTD': wallpapers}
-    links.update({share / 'wallpapers' / p.name: p for p in pictures})
     if not managed:
         links[root / 'usr/local/bin/rtd-theme-studio'] = studio / 'rtd-theme-studio'
     if root == Path('/'):
@@ -237,12 +234,18 @@ def prepare(root, new, revision, managed, *, expanded=None):
         if os.path.lexists(destination) and not (destination.is_symlink() and destination.readlink() in known):
             destination = destination.with_name('RTD-' + name)
         links[destination] = target
+    print(f'Preparing {size} RTD backgrounds…', flush=True)
+    backgrounds = gallery.stage_rtd(SOURCE, media_root / 'wallpaper', manifest, size, previous=wallpapers)
+    media.update({'wallpaper/' + name: digest for name, digest in backgrounds.items()})
+    pictures = sorted(wallpapers / name for name in backgrounds)
+    links.update({share / 'wallpapers' / p.name: p for p in pictures})
     catalog_pictures = pictures.copy()
-    collection = prepare_collection(SOURCE, new, assets, share, links, catalog_pictures)
+    collection = prepare_collection(SOURCE, new, assets, share, links, catalog_pictures, manifest, display)
     files[catalog] = wallpaper_xml(catalog_pictures, catalog.parent)
     receipt = dict(installer='rtd-themes', collection=collection, revision=revision, managed=managed, icons=names,
                    sounds={'archive': sound_themes.ARCHIVE_SHA256,
                            'sets': len(sound_themes.FOLDERS), 'clips': clip_count},
+                   rtd_wallpapers=dict(size=size, **manifest['rtd']['variants'][size]),
                    wallpapers=[p.name for p in pictures])
     if not managed:  # Core records its own tree hash for managed installations.
         receipt['asset_sha256'] = asset_digest(new)

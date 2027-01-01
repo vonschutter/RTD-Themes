@@ -5,7 +5,7 @@ desktop user. Missing packs are staged locally, including RTD-prefixed icon
 names when a third-party set occupies the usual location. Requires Python 3
 and an archive reader; approved dependency repair may need elevation.
 Use --noninteractive before the command to avoid interactive prompts.
-The installer expands wallpaper and sound ZIPs at their original paths; source
+The installer expands media ZIPs and a screen-matched RTD 7z at stable paths; source
 checkouts cache them per account. Run plus-themes.sh --gtk, --kde or --fonts for
 verified shared assets. No administrator action runs archived installers or
 changes an account's appearance. Missing readers require package consent.
@@ -27,7 +27,6 @@ import theme_requirements as requirements
 # Keep installed paths stable: saved slideshows and GNOME settings contain file URIs.
 # Keys are relative to payload/. ZIP entries are single file names, never paths.
 MEDIA_PACKS = {
-    'wallpaper/RTD.zip': ('wallpaper', {'.jpg', '.jpeg', '.png'}),
     'wallpaper/Plus98.zip': ('modules/Theme-Studio/Media_files/plus98', {'.jpg'}),
     'wallpaper/Classic.zip': ('modules/Theme-Studio/Media_files', {'.svg'}),
     'sound/Events.zip': ('sound', {'.ogg'}),
@@ -316,11 +315,14 @@ def install_gallery_assets(action, share):
         return
 
     from wallpaper_catalog import wallpaper_xml
-    key = 'wallpaper/RTD.zip'
+    from wallpapers import select_packs, stage_rtd
+    manifest, size = select_packs(ROOT)
     directory = share / 'backgrounds/RTD'
     catalog = share / 'gnome-background-properties/rtd-themes.xml'
     with tempfile.TemporaryDirectory(dir=share) as tmp:
-        files = unpack_media(ROOT, key, Path(tmp), Library(None).catalog['media'][key])
+        folder = Path(tmp) / 'wallpaper'
+        hashes = stage_rtd(ROOT, folder, manifest, size)
+        files = [folder / name for name in sorted(hashes)]
         paths = [directory / p.name for p in files]
         staged = Path(tmp) / catalog.name
         staged.write_text(wallpaper_xml(paths, catalog.parent))

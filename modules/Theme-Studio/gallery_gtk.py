@@ -400,8 +400,7 @@ class Wallpapers:
             return
         def load():
             groups = wallpapers.collections()
-            from theme_archives import media_directory
-            folder = media_directory('wallpaper/RTD.zip')
+            folder = wallpapers.rtd_directory()
             pair = [folder / f'Mojave{m}.jpg' for m in ('Day', 'Night')]
             if all(p.is_file() for p in pair):
                 groups['Mojave · Day and Night'] = pair

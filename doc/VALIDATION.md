@@ -38,7 +38,7 @@ Run the archive suite from a full checkout, not a sparse installed tree. The nat
 
 | Area | Coverage |
 | --- | --- |
-| [Wallpaper collections](../modules/Theme-Studio/tests/test_wallpapers.py) | All 8,460 staged variants, resolution matching, verified reuse, public download retries, local mirrors, GNOME XML, timing and Undo |
+| [Wallpaper collections](../modules/Theme-Studio/tests/test_wallpapers.py) | All 8,460 category images and 957 RTD entries across eleven screen profiles, resolution matching, verified reuse, public download retries, local mirrors, GNOME XML, timing and Undo |
 | [Sound themes](../modules/Theme-Studio/tests/test_sounds.py) | All 296 clips and 18 sets, per-event overrides, login handoff, isolated switching, opt-out, reset and recovery |
 | [Studio presets](../modules/Theme-Studio/tests/test_presets.py) | Six OS looks, 19 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
 | [Extension handling](../modules/Theme-Studio/tests/test_gnome_extensions.py) and [launcher prerequisites](../modules/Theme-Studio/tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
@@ -67,7 +67,7 @@ bash -s -- --install --root "$test_root" < plus-themes.sh
 cat "$test_root/opt/rtd/themes/assets/receipt.json"
 ```
 
-Check that the receipt lists 40 icon variants, 87 original wallpapers and a selected collection size with 846 pictures. After inspection remove only the temporary directory created above.
+Check that the receipt lists 40 icon variants, 87 RTD backgrounds and 846 category pictures. The `rtd_wallpapers.size` and `collection.size` values should agree for common sizes. For 5120×1440, expect 5120×1440 and 3440×1440 respectively. Repeat the update to check verified reuse, then change `RTD_WALLPAPER_SIZE` and verify that the names remain stable. After inspection remove only the temporary directory created above.
 
 ### Screenshots and manual checks
 

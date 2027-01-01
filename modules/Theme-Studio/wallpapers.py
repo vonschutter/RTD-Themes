@@ -2,7 +2,8 @@
 
 Use the Wallpapers tab or rtd-theme-studio slideshow --category Nature --minutes 15.
 Use slideshow ~/Pictures/a.jpg ~/Pictures/b.jpg --shuffle for a personal rotation.
-The installer reuses verified pictures or fetches one display size via HTTPS
+The RTD backgrounds and category gallery each select the closest display
+size. The installer reuses verified pictures or fetches one size per set via HTTPS
 with a noninteractive Git fallback. Full checkouts work offline and can
 unpack it into the user's cache. GNOME reads XML and the original files directly.
 Python 3.10+, Gio and an archive reader are required. No sudo for personal use;
@@ -125,7 +126,7 @@ def download_pack(path, relative, checksum):
 def materialize(source, size, archives, scratch):
     """Use local packs first. Only the public sparse checkout should ever try HTTPS."""
     if not SIZE.fullmatch(size) or not archives or not all(
-            re.fullmatch(r'Collection-\d+\.7z', name) for name in archives):
+            re.fullmatch(r'(?:Collection-\d+|RTD)\.7z', name) for name in archives):
         raise StudioError('Unexpected wallpaper pack name. Repair RTD Themes.')
     folder = source / PAYLOAD / size
     files = {name: folder / name for name in archives}
@@ -143,27 +144,113 @@ def materialize(source, size, archives, scratch):
     public = origin.removesuffix('.git') == 'https://github.com/vonschutter/RTD-Themes'
     if not public and not (origin.startswith('/') or origin.startswith('file:///')):
         raise StudioError(f'No supported wallpaper source for {size}. Restore the checkout and retry.')
-    if public:
-        # A Git promisor remote may challenge a public clone for credentials on a
-        # later lazy fetch. Use independent requests and verify against this
-        # checkout's manifest, even if main changes during the operation.
+    # Resolve each missing blob independently. Checking out an entire directory
+    # would also fetch the other collection, even when it was verified locally or
+    # selected a different resolution. Never mutate the caller's sparse checkout.
+    for name in missing:
+        relative = PAYLOAD / size / name
+        path = files[name] = scratch / name
+        if public:
+            try:
+                download_pack(path, relative, archives[name])
+                continue
+            except StudioError as error:
+                print(f'{error}. Trying the staged Git checkout…', file=sys.stderr, flush=True)
+                public = False  # Avoid repeating an unavailable transport for every shard.
         try:
-            for name in missing:
-                path = scratch / name
-                download_pack(path, PAYLOAD / size / name, archives[name])
-                files[name] = path
-            return files
-        except StudioError as error:
-            print(f'{error}. Trying the staged Git checkout…', file=sys.stderr, flush=True)
+            with path.open('wb') as stream:
+                subprocess.run([*git, 'cat-file', 'blob', f'HEAD:{relative.as_posix()}'],
+                               env=env, stdin=subprocess.DEVNULL, stdout=stream, check=True, timeout=600)
+        except (OSError, subprocess.SubprocessError) as error:
+            advice = 'the local source mirror' if origin.startswith(('/', 'file:///')) else (
+                'access to github.com and raw.githubusercontent.com')
+            raise StudioError(f'Could not fetch {size}/{name}. Check {advice}, then retry.') from error
+    return files
 
-    try:
-        # A relative directory works in both Git cone mode and Setup's pattern mode.
-        subprocess.run([*git, 'sparse-checkout', 'add', (PAYLOAD / size).as_posix()],
-                       env=env, stdin=subprocess.DEVNULL, check=True, timeout=600)
-    except (OSError, subprocess.SubprocessError) as error:
-        advice = 'access to github.com and raw.githubusercontent.com' if public else 'the local source mirror'
-        raise StudioError(f'Could not fetch the {size} wallpaper packs. Check {advice}, then retry.') from error
-    return {name: folder / name for name in archives}
+
+def select_packs(source, display=None):
+    """RTD supports every gallery size plus its own super-ultrawide profile."""
+    manifest = read_json(source / INDEX, {})
+    variants = manifest.get('rtd', {}).get('variants', {})
+    if not variants or any(not isinstance(record, dict) or not all(
+            re.fullmatch('[0-9a-f]{64}', str(record.get(k, ''))) for k in ('sha256', 'images_sha256'))
+            for record in variants.values()):
+        raise StudioError('Invalid RTD wallpaper index. Restore the wallpaper manifest.')
+    if 'packs' in manifest and not variants.keys() >= manifest['packs'].keys():
+        raise StudioError('The RTD and gallery resolutions do not match. Restore the wallpaper manifest.')
+    return manifest, nearest(display or display_size(), variants)
+
+
+def rtd_hashes(folder):
+    """Validate flat, regular media files before registering paths or excluding them from Git."""
+    hashes = {}
+    for path in folder.iterdir():
+        if (path.is_symlink() or not path.is_file() or not path.stat().st_size
+                or path.suffix.lower() not in ('.jpg', '.jpeg', '.png')
+                or any(c in path.name for c in '\\*?[]\r\n')):
+            raise StudioError(f'Invalid RTD wallpaper: {path.name!r}')
+        hashes[path.name] = file_digest(path)
+    return hashes
+
+
+def digest_map(hashes):
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+
+
+def stage_rtd(source, destination, manifest, size, *, previous=None, install=False):
+    """Stage verified RTD files at their historical paths. Never publish an incomplete pack."""
+    import theme_archives
+    record = manifest['rtd']['variants'][size]
+    count = manifest['rtd']['count']
+    if type(count) is not int or count < 1:
+        raise StudioError('Invalid RTD wallpaper count.')
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        scratch = Path(tmp)
+        if previous is not None and not previous.is_symlink() and previous.is_dir():
+            photos = pictures(previous)
+            if len(photos) == count and not any(p.is_symlink() for p in photos):
+                reused = scratch / 'previous'
+                reused.mkdir()
+                for path in photos:
+                    shutil.copyfile(path, reused / path.name)
+                hashes = rtd_hashes(reused)
+                if digest_map(hashes) == record['images_sha256']:
+                    reused.rename(destination)
+                    print(f'Reused verified {size} RTD backgrounds.', flush=True)
+                    return hashes
+
+        name = 'RTD.7z'
+        archive = materialize(source, size, {name: record['sha256']}, scratch)[name]
+        if archive.is_symlink() or not archive.is_file():
+            raise StudioError(f'Invalid RTD wallpaper archive for {size}.')
+        tree = theme_archives.extract(archive, record['sha256'], scratch, install=install)
+        hashes = rtd_hashes(tree)
+        if len(hashes) != count or digest_map(hashes) != record['images_sha256']:
+            raise StudioError(f'Unexpected RTD wallpaper contents for {size}. Repair RTD Themes.')
+        for path in tree.iterdir():
+            path.chmod(0o644)
+        tree.chmod(0o755)
+        tree.rename(destination)
+        return hashes
+
+
+def rtd_directory():
+    """Use installed files, or lazily cache just the matching RTD archive for a checkout."""
+    root = presets.ROOT
+    installed = root / 'wallpaper'
+    if (root / 'assets/receipt.json').is_file() or not (root / 'payload').is_dir():
+        return installed
+    manifest, size = select_packs(root)
+    token = manifest['rtd']['variants'][size]['images_sha256'][:16]
+    cache = asset_cache('wallpapers') / f'RTD-{size}-{token}'
+    if not cache.is_dir():
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            stage_rtd(root, cache, manifest, size, install=True)
+        except OSError:
+            if not cache.is_dir():  # Concurrent first launch finished first.
+                raise
+    return cache
 
 
 def image_digest(directory):
@@ -178,7 +265,7 @@ def image_digest(directory):
             if image.is_symlink() or not image.is_file():
                 raise StudioError(f'Invalid wallpaper file: {image}')
             images[image.relative_to(directory).as_posix()] = file_digest(image)
-    return hashlib.sha256(json.dumps(images, sort_keys=True).encode()).hexdigest()
+    return digest_map(images)
 
 
 def reuse_collection(previous, destination, manifest, size):
@@ -249,7 +336,7 @@ def collections():
     root = presets.ROOT
     library = root / 'assets/wallpapers'
     manifest = read_json(root / INDEX, {})
-    if not library.is_dir() and manifest:
+    if not library.is_dir() and manifest.get('packs'):
         size = nearest(display_size(), manifest['packs'])
         token = hashlib.sha256(json.dumps(manifest['packs'][size], sort_keys=True).encode()).hexdigest()[:16]
         library = asset_cache('wallpapers') / (size + '-' + token)
@@ -264,8 +351,16 @@ def collections():
                     if not library.is_dir():
                         raise
     from theme_archives import media_directory
-    groups = {'RTD Collection': pictures(media_directory('wallpaper/RTD.zip')),
-              'Plus! 98': pictures(media_directory('wallpaper/Plus98.zip'))}
+    original = pictures(rtd_directory())
+    # Use the existing display-sized Ubuntu pictures for these six entries.
+    # Older saved backgrounds still resolve at their original filenames.
+    for i, photo in enumerate(original):
+        if photo.stem.startswith('Ubuntu-calendar-'):
+            month = photo.stem.removeprefix('Ubuntu-calendar-').title()
+            adapted = library / 'Ubuntu' / f'Ubuntu {month} Calendar.png'
+            if adapted.is_file():
+                original[i] = adapted
+    groups = {'RTD Collection': original, 'Plus! 98': pictures(media_directory('wallpaper/Plus98.zip'))}
     if library.is_dir():
         groups.update((d.name, pictures(d)) for d in sorted(library.iterdir()) if d.is_dir())
     return {name: paths for name, paths in groups.items() if paths}

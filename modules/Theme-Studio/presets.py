@@ -72,7 +72,8 @@ def plus_themes():
 def os_looks():
     from theme_archives import media_directory
     classic = media_directory('wallpaper/Classic.zip')
-    pictures = media_directory('wallpaper/RTD.zip')
+    from wallpapers import rtd_directory
+    pictures = rtd_directory()
     result = []
     for mode in ('light', 'dark'):
         dark = mode == 'dark'

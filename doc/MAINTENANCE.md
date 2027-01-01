@@ -78,15 +78,30 @@ The optional shared-asset switches `--gtk`, `--kde`, `--icons`, `--fonts`, `--wa
 
 The [payload directory](../payload/) is the source of installable collections. Keep code, schemas, UI previews, launcher artwork, documentation and tests outside it. Do not recompress existing archives inside another archive.
 
-- [wallpaper](../payload/wallpaper/): RTD (87), Plus98 (19) and Classic (2) ZIPs contain original files. The [manifest](../payload/wallpaper/manifest.json) covers ten display sizes of the **same 846 pictures**, not ten separate galleries. Each 7-Zip Ultra shard has one top-level directory matching its stem, then category and image. Keep shards under 96 MiB.
+- [Wallpapers](../payload/wallpaper/): the [manifest](../payload/wallpaper/manifest.json) covers ten common sizes and an extra 5120×1440 RTD profile for 32:9 displays. Each RTD size has one `RTD.7z` containing 87 flat files under `RTD/`. The `Collection-*.7z` shards contain 846 categorized images and select their own closest size. Only the matching size is needed on an installed system. Keep individual archives under 96 MiB. Plus98 (19) and Classic (2) remain independent ZIPs.
 - [sound](../payload/sound/): the 22 original event clips and 296 Plus! clips are separate verified ZIPs. [Icons](../payload/icon/), [GTK](../payload/gtk/) and [Plasma](../payload/kde/) contain buildable source archives or verified data packs. [Fonts](../payload/font/) and [Starship](../payload/bash/) are opt-in.
 - For flat media ZIPs, use regular files with plain basenames, Unix mode 100644, a fixed timestamp and maximum Deflate compression. Check extracted bytes against the originals and update the count and SHA-256 in the pack inventory. Do not commit the loose inputs.
 - For a resolution change, update the per-archive SHA-256 and the image digest together. The latter is SHA-256 of Python’s `json.dumps(mapping, sort_keys=True).encode()`, mapping each relative POSIX image path to its SHA-256 hex digest. Generated slideshow XML is excluded. All sizes must have identical relative image names and category counts.
 
+### Rebuilding RTD backgrounds
+
+The [repacker](../modules/Theme-Studio/dev/rebuild_sources.py) uses ImageMagick 7 to crop to the screen ratio without stretching, cap the result at the source resolution and downsample with Lanczos. JPEGs use quality 84; PNGs stay PNG. GNOME scales smaller images at display time. Six calendar files retain the original bytes for existing wallpaper URIs; the Studio gallery uses their already-sized Ubuntu counterparts when present. Names such as `Redmond.png`, `MojaveDay.jpg` and `MojaveNight.jpg` stay valid for OS looks and saved slideshows.
+
+Use the original RTD ZIP as input, not a resampled pack. In a full Git checkout with the archive history available, run from the repository root:
+
+```bash
+original=$(git log -1 --format=%H --diff-filter=A -- payload/wallpaper/RTD.zip)
+git show "$original:payload/wallpaper/RTD.zip" > "$HOME/RTD-original.zip"
+python3 -B modules/Theme-Studio/dev/rebuild_sources.py --wallpapers "$HOME/RTD-original.zip" --jobs 4
+RTD_TEST_ARCHIVES=1 python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_wallpapers.py
+```
+
+The builder verifies the source digest, prepares all eleven solid LZMA2 packs with 7-Zip Ultra (`-mx=9`), then writes the archive and extracted-file digests to the manifest. Review these together. ImageMagick and the 7-Zip **writer** are not required on users’ computers. A full development checkout stores every variant, so its aggregate footprint is larger than a single installation.
+
 ## Update and rollback
 
 1. Setup or the standalone bootstrap checks out **main** without `payload/*/variants/`. The installer selects the nearest resolution by size and aspect ratio. A full source checkout can extract all supplied sizes offline. The installer prefers the primary monitor’s physical mode, then XRandR or connected display modes, with 1920×1080 as the fallback. It also honors the `RTD_WALLPAPER_SIZE` override.
-2. On update, only regular pictures from the expected categories enter private staging. The installer checks the resulting names and bytes against the new manifest, not just the old receipt. A match needs no pack download. The installer always regenerates slideshow XML using final installed paths.
+2. On update, only regular pictures from the expected categories enter private staging. The installer checks the resulting names and bytes against the new manifest, not just the old receipt. The RTD and category sets are checked independently; a matching set needs no pack download. The installer always regenerates slideshow XML using final installed paths.
 3. For a missing size, public sparse checkouts fetch individual files over HTTPS with bounded retries, then fall back to noninteractive Git. Local source mirrors use Git without contacting GitHub. Every pack is checked against the selected checkout before extraction; the resulting image set is verified too. An unavailable or corrupt pack stops publication.
 4. The original background, preset and event paths remain valid. Managed installations receive expanded files through Core’s private staging directory. Standalone installations record their hashes separately from Git. New or modified local files must not be discarded. Use Setup for managed updates and rollback, never edit its receipt by hand.
 

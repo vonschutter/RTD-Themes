@@ -109,6 +109,8 @@ A Look selects an initial light or dark preference. You can switch it later in *
 
 ## Wallpapers
 
+Studio installs the closest available screen size for the 87 **RTD Collection** backgrounds and the 846 categorized pictures. If you change monitors, [update RTD Themes](../README.md#getting-started) to select a better match. Your saved background paths stay the same.
+
 ### Set one picture
 
 1. Open **Wallpapers**. Choose **Both modes**, **Light only** or **Dark only**. If you pick a mode you aren’t currently using, the result appears when you switch to it.

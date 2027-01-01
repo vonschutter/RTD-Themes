@@ -17,6 +17,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import theme_archives
+import wallpapers
 from studio import Studio
 import gnome_extensions as extensions
 
@@ -153,7 +154,7 @@ class ArchiveTests(unittest.TestCase):
 
     def test_selective_apply_and_undo_preserve_unrelated_files(self):
         with patch.object(self.library, "unpack", side_effect=AssertionError("unexpected extraction")):
-            self.library.engine.apply(wallpaper=str(theme_archives.media_directory("wallpaper/RTD.zip") / "Redmond.png"))
+            self.library.engine.apply(wallpaper=str(wallpapers.rtd_directory() / "Redmond.png"))
         self.assertIn("picture-uri", self.settings.values)
         self.assertNotIn("gtk-theme", self.settings.values)
         css = self.library.engine.config / "gtk-4.0/gtk.css"

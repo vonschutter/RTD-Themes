@@ -45,7 +45,7 @@ class StandaloneTests(unittest.TestCase):
         shutil.copyfile(ROOT / archive, self.source / archive)
         catalog = {}
         for key, name in zip(installer.theme_archives.MEDIA_PACKS,
-                             ['Red & gold.jpg', 'jazz.jpg', 'classic-dark.svg', 'Logon.ogg']):
+                             ['jazz.jpg', 'classic-dark.svg', 'Logon.ogg']):
             path = self.source / 'payload' / key
             path.parent.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(path, 'w') as bundle:
@@ -54,6 +54,16 @@ class StandaloneTests(unittest.TestCase):
                 bundle.writestr(item, b'media')
             catalog[key] = dict(count=1, sha256=installer.file_digest(path))
         (self.module / 'packs.json').write_text(json.dumps({'media': catalog}))
+        # Small ZIP fixtures also exercise format autodetection without a 7-Zip writer.
+        gallery = installer.gallery
+        archive = self.source / gallery.PAYLOAD / '1920x1080/RTD.7z'
+        archive.parent.mkdir(parents=True)
+        with zipfile.ZipFile(archive, 'w') as bundle:
+            bundle.writestr('RTD/Red & gold.jpg', b'picture')
+        images = {'Red & gold.jpg': hashlib.sha256(b'picture').hexdigest()}
+        record = dict(sha256=installer.file_digest(archive), images_sha256=gallery.digest_map(images))
+        self.rtd = dict(count=1, variants={'1920x1080': record})
+        (self.source / gallery.INDEX).write_text(json.dumps({'rtd': self.rtd}))
         change = patch.object(installer, 'SOURCE', self.source)
         change.start()
         self.addCleanup(change.stop)
@@ -178,19 +188,22 @@ class StandaloneTests(unittest.TestCase):
         index = self.source / gallery.INDEX
         index.parent.mkdir(parents=True, exist_ok=True)
         archive = self.source / gallery.PAYLOAD / '1920x1080/Collection-01.7z'
-        archive.parent.mkdir(parents=True)
+        archive.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive, 'w') as bundle:
             for title in ('Land & Sea', 'Winter'):
                 bundle.writestr(f'Collection-01/Travel/{title}.jpg', b'picture')
         images = {f'Travel/{name}.jpg': hashlib.sha256(b'picture').hexdigest() for name in ('Land & Sea', 'Winter')}
         digest = hashlib.sha256(json.dumps(images, sort_keys=True).encode()).hexdigest()
-        index.write_text(json.dumps({'images_sha256': {'1920x1080': digest}, 'categories': {'Travel': 2}, 'packs': {
+        self.rtd['variants']['3840x2160'] = self.rtd['variants']['1920x1080']
+        index.write_text(json.dumps({'rtd': self.rtd, 'images_sha256': {'1920x1080': digest}, 'categories': {'Travel': 2}, 'packs': {
             '1920x1080': {archive.name: installer.file_digest(archive)}, '3840x2160': {'missing': ''}}}))
         with patch.dict(os.environ, RTD_WALLPAPER_SIZE='1920x1080'):
             self.deploy()
         assets = self.base / 'themes/assets'
         receipt = json.loads((assets / 'receipt.json').read_text())
         self.assertEqual(receipt['collection']['size'], '1920x1080')
+        self.assertEqual(receipt['rtd_wallpapers']['size'], '1920x1080')
+        self.assertEqual(receipt['expanded']['wallpaper/Red & gold.jpg'], hashlib.sha256(b'picture').hexdigest())
         folder = self.share / 'backgrounds/RTD Collections/Travel'
         paths = {Path(p.text) for p in ET.parse(self.xml).iter('filename')}
         self.assertEqual(len(paths), 4)
@@ -198,6 +211,20 @@ class StandaloneTests(unittest.TestCase):
         slides = ET.parse(folder / 'RTD Travel Slideshow.xml')
         self.assertEqual(len(slides.findall('static')), 2)
         self.assertTrue(Path(slides.findtext('static/file')).samefile(folder / 'Land & Sea.jpg'))
+
+    def test_unchanged_rtd_set_is_reused_without_downloading(self):
+        live = self.stage_upgrade()
+        with patch.object(installer.gallery, 'materialize', side_effect=AssertionError('unexpected fetch')):
+            self.deploy()
+        self.assertEqual((live / 'wallpaper/Red & gold.jpg').read_bytes(), b'picture')
+
+    def test_wrong_rtd_archive_or_image_digest_blocks_release(self):
+        for key in ('sha256', 'images_sha256'):
+            with self.subTest(key=key):
+                record = self.rtd['variants']['1920x1080']
+                with patch.dict(record, {key: '0' * 64}), self.assertRaises(installer.gallery.StudioError):
+                    installer.gallery.stage_rtd(self.source, self.root / 'out', {'rtd': self.rtd}, '1920x1080')
+                self.assertFalse((self.root / 'out').exists())
 
     def test_expanded_media_integrity_blocks_unexpected_content_and_preserves_local_edits(self):
         live = self.stage_upgrade()
@@ -208,7 +235,7 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(photo.read_bytes(), b'personal')
 
     def test_untrusted_zip_names_and_links_never_escape_staging(self):
-        key = 'wallpaper/RTD.zip'
+        key = 'wallpaper/Plus98.zip'
         archive = self.source / 'payload' / key
         for name, mode in (('../escaped.jpg', 0o100644), ('link.jpg', 0o120777)):
             with self.subTest(name=name):
@@ -245,6 +272,10 @@ class StandaloneTests(unittest.TestCase):
                 kind = 'gtk' if entry['kind'] == 'theme' else 'icon'
                 expected[payload / kind / (entry['id'] + '.tar.xz')] = sources[entry['id']]['sha256']
         self.assertEqual(set(index['packs']), set(index['images_sha256']))
+        self.assertEqual(set(index['rtd']['variants']), set(index['packs']) | {'5120x1440'})
+        self.assertEqual(index['rtd']['count'], 87)
+        for size, record in index['rtd']['variants'].items():
+            expected[ROOT / gallery.PAYLOAD / size / 'RTD.7z'] = record['sha256']
         for size, names in index['packs'].items():
             for name, digest in names.items():
                 expected[ROOT / gallery.PAYLOAD / size / name] = digest

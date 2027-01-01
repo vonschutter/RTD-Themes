@@ -2,7 +2,8 @@
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_wallpapers.py.
 Requires Python 3 and Git; PyGObject enables the GNOME parser check. Set RTD_TEST_ARCHIVES=1
-for complete offline 7-Zip verification from a full checkout. Uses no sudo or network.
+for complete offline 7-Zip verification with GdkPixbuf from a full checkout.
+These checks cover both screen-specific galleries and use no sudo or network.
 """
 from datetime import datetime
 import hashlib
@@ -44,6 +45,9 @@ class WallpaperTests(unittest.TestCase):
     def test_aspect_and_resolution(self):
         sizes = self.manifest['packs']
         self.assertEqual(len(sizes), 10)
+        _, rtd = gallery.select_packs(presets.ROOT, '5120x1440')
+        self.assertEqual(rtd, '5120x1440')
+        self.assertEqual(gallery.nearest('5120x1440', sizes), '3440x1440')
         self.assertEqual(sum(self.manifest['categories'].values()), 846)
         for size in sizes:
             self.assertEqual(gallery.nearest(size, sizes), size)
@@ -168,7 +172,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
             gallery.materialize(self.home, size, self.manifest['packs'][size], self.home)
         self.assertEqual(get.call_count, 3)
         self.assertEqual(git.call_args.kwargs['env']['GIT_TERMINAL_PROMPT'], '0')
-        self.assertEqual(git.call_args.args[0][-1], f'{gallery.PAYLOAD}/{size}')
+        self.assertEqual(git.call_args.args[0][-1], f'HEAD:{gallery.PAYLOAD}/{size}/Collection-01.7z')
 
     def test_local_sparse_mirror_never_requests_github(self):
         (self.home / '.git/info').mkdir(parents=True)
@@ -176,7 +180,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
         with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='/mirror')) as git, \
                 patch('urllib.request.urlopen', side_effect=AssertionError):
             gallery.materialize(self.home, '1920x1200', self.manifest['packs']['1920x1200'], self.home)
-        self.assertEqual(git.call_count, 2)
+        self.assertEqual(git.call_count, 1 + len(self.manifest['packs']['1920x1200']))
 
     def test_local_git_fallback_selects_one_size_in_both_sparse_modes(self):
         # A plain git clone --sparse uses cone mode. Setup uses --no-cone
@@ -187,6 +191,7 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
             path = origin / gallery.PAYLOAD / size / 'Collection-01.7z'
             path.parent.mkdir(parents=True)
             path.write_bytes(b'local pack')
+            (path.parent / 'RTD.7z').write_bytes(b'RTD only')
         subprocess.run(['git', '-C', origin, 'add', '.'], check=True)
         subprocess.run(['git', '-C', origin, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                         'commit', '-qm', 'fixture'], check=True)
@@ -197,10 +202,14 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
                 if mode == 'no-cone':
                     subprocess.run(['git', '-C', source, 'sparse-checkout', 'set', '--no-cone',
                                     '/*', '!/payload/*/variants/'], check=True)
+                rtd = gallery.materialize(source, '1920x1200',
+                                          {'RTD.7z': hashlib.sha256(b'RTD only').hexdigest()}, self.home)
+                self.assertEqual(rtd['RTD.7z'].read_bytes(), b'RTD only')
+                self.assertFalse((source / gallery.PAYLOAD).exists())
                 name = 'Collection-01.7z'
                 files = gallery.materialize(source, '1920x1200', {name: file_digest(path)}, self.home)
                 self.assertEqual(files[name].read_bytes(), b'local pack')
-                self.assertFalse((source / gallery.PAYLOAD / '3840x2160').exists())
+                self.assertFalse((source / gallery.PAYLOAD).exists())
 
     def test_wrong_digest_aborts_before_extraction(self):
         size = '1920x1080'
@@ -210,6 +219,59 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
             (folder / name).write_bytes(b'corrupt')
         with self.assertRaisesRegex(StudioError, 'Unexpected contents'):
             gallery.unpack(self.home, self.home / 'gallery', self.manifest, size)
+
+    def test_rtd_cache_selects_only_the_requested_size(self):
+        with patch.dict(os.environ, XDG_CACHE_HOME=str(self.home / 'cache')), \
+                patch.object(gallery, 'display_size', return_value='2077x1261'), \
+                patch.object(gallery, 'materialize', wraps=gallery.materialize) as fetch:
+            first = gallery.rtd_directory()
+            self.assertEqual(fetch.call_args.args[1], '1920x1200')
+            self.assertEqual(list(fetch.call_args.args[2]), ['RTD.7z'])
+            self.assertEqual(len(gallery.pictures(first)), 87)
+            self.assertEqual(first, gallery.rtd_directory())
+            self.assertEqual(fetch.call_count, 1)
+            with patch.object(gallery, 'display_size', return_value='3440x1440'):
+                second = gallery.rtd_directory()
+            self.assertNotEqual(first, second)
+            self.assertNotEqual(file_digest(first / 'Redmond.png'), file_digest(second / 'Redmond.png'))
+            self.assertTrue((first / 'MojaveNight.jpg').is_file())
+
+    def test_installed_rtd_does_not_need_archives_or_display_probes(self):
+        (self.home / 'assets').mkdir()
+        (self.home / 'assets/receipt.json').write_text('{}')
+        (self.home / 'payload').mkdir()
+        with patch.object(presets, 'ROOT', self.home), patch.object(gallery, 'display_size', side_effect=AssertionError):
+            self.assertEqual(gallery.rtd_directory(), self.home / 'wallpaper')
+
+    @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'requires the complete source collection')
+    def test_rtd_display_packs_preserve_paths_and_aspect_without_upscaling(self):
+        import gi
+        gi.require_version('GdkPixbuf', '2.0')
+        from gi.repository import GdkPixbuf
+
+        names = None
+        previous = None
+        for size in self.manifest['rtd']['variants']:
+            with self.subTest(size=size):
+                w, h = map(int, size.split('x'))
+                folder = self.home / size
+                hashes = gallery.stage_rtd(presets.ROOT, folder, self.manifest, size, previous=previous)
+                self.assertEqual(len(hashes), 87)
+                self.assertTrue({'MojaveDay.jpg', 'MojaveNight.jpg', 'Redmond.png'} <= hashes.keys())
+                if names is not None:
+                    self.assertEqual(set(hashes), names)
+                names = set(hashes)
+                previous = folder
+                for path in folder.iterdir():
+                    kind, width, height = GdkPixbuf.Pixbuf.get_file_info(str(path))
+                    self.assertTrue(kind, path.name)
+                    if path.name.startswith('Ubuntu-calendar-'):
+                        continue  # Installed URI compatibility; see the gallery check below.
+                    self.assertLessEqual(width, w)
+                    self.assertLessEqual(height, h)
+                    self.assertLessEqual(abs(width * h - height * w), max(w, h), path.name)
+                    if path.name == 'RTD_Wallpaper_Steampunk_Ship_8k.jpg':
+                        self.assertEqual((width, height), (w, h))
 
     @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'requires the complete source collection')
     def test_all_staged_sizes(self):
@@ -225,3 +287,4 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
                     self.assertEqual(relative, expected)
                 expected = relative
                 self.assertEqual(len(relative), 846)
+                self.assertEqual(len(list((dest / 'Ubuntu').glob('Ubuntu * Calendar.png'))), 6)
