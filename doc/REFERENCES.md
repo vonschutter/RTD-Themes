@@ -1,29 +1,29 @@
 # Theme Studio research and implementation mapping
 
-[Studio guide](README.md) · [Applied desktop gallery](../../doc/GALLERY.md) · [Validation](VALIDATION.md)
+[Studio guide](README.md) · [Applied desktop gallery](GALLERY.md) · [Validation](VALIDATION.md)
 
 RTD Theme Studio is an independent implementation. The references below describe design influences, the community assets used by the app and the APIs it calls. They do not imply affiliation.
 
 ## OS Look, Plus! 98 and live extensions
 
-- Windows styles use bundled [B00merang Windows 95](https://github.com/B00merang-Project/Windows-95), [Windows 10](https://github.com/B00merang-Project/Windows-10) and [Windows 10 Dark](https://github.com/B00merang-Project/Windows-10-Dark). The Classic dark palette is an RTD adaptation. Icon sources: [Chicago95](../../doc/ICONS.md) and [We10X](https://github.com/yeyushengfan258/We10X-icon-theme).
+- Windows styles use bundled [B00merang Windows 95](https://github.com/B00merang-Project/Windows-95), [Windows 10](https://github.com/B00merang-Project/Windows-10) and [Windows 10 Dark](https://github.com/B00merang-Project/Windows-10-Dark). The Classic dark palette is an RTD adaptation. Icon sources: [Chicago95](ICONS.md) and [We10X](https://github.com/yeyushengfan258/We10X-icon-theme).
 - Mac uses the [WhiteSur GTK](https://github.com/vinceliuice/WhiteSur-gtk-theme) and [WhiteSur icon](https://github.com/vinceliuice/WhiteSur-icon-theme) revisions in the Studio catalog.
 - [Dash to Panel](https://github.com/home-sweet-gnome/dash-to-panel) and [Dash to Dock](https://github.com/micheleg/dash-to-dock) provide the two layouts. Shell themes use [User Themes](https://extensions.gnome.org/extension/19/user-themes/).
 - [Extension Manager's implementation](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/exm-manager.c) uses the [Shell extensions D-Bus service](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/org.gnome.Shell.Extensions.xml). The [Shell downloader](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/extensionDownloader.js) prompts, downloads, registers and enables a new extension. [ReloadExtension is deprecated](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/shellDBus.js). Copying files on disk alone does not register them with the current Shell.
-- The [artwork notes](../../doc/ARTWORK.md) document the Plus! 98 reference material and generation prompts.
+- The [artwork notes](ARTWORK.md) document the Plus! 98 reference material and generation prompts.
 
 ### Plus! 98 window colors
 
-The [18 original tints](presets.py) are inspired by the colors in the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905). See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
+The [18 original tints](../modules/Theme-Studio/presets.py) are inspired by the colors in the `[Control Panel\Colors]` sections on the [Microsoft Plus! 98 retail disc](https://archive.org/details/PLUS98_201905). See [Microsoft’s theme format](https://learn.microsoft.com/en-us/windows/win32/controls/themesfileformat-overview) and the [release announcement](https://news.microsoft.com/source/1998/06/25/microsoft-announces-immediate-availability-of-microsoft-plus-98/). No Windows software or theme files are installed.
 
 Instead of reproducing separate Windows title, button and document colors, each preset uses one related hue. The GTK overlay uses 8% opacity for window and sidebar surfaces and 4% for content and inputs. It does not choose a light or dark background, so the results depend on the application's own style. Card previews use representative light and dark surfaces.
 
 ## Terminal sources
 
 - [Starship integration](https://starship.rs/guide/) and [release binaries](https://github.com/starship/starship/releases/tag/v1.28.1). Starship reads Studio's own configuration via `STARSHIP_CONFIG`.
-- [Titus Rounded](titus.toml) matches the [RTD Bash bundle](../../payload/bash/starship-bash-theme.7z). Titus Sharp substitutes pointed end caps. GNOME Dark uses the dark colors of the GNOME palette shipped with Ptyxis.
+- [Titus Rounded](../modules/Theme-Studio/titus.toml) matches the [RTD Bash bundle](../payload/bash/starship-bash-theme.7z). Titus Sharp substitutes pointed end caps. GNOME Dark uses the dark colors of the GNOME palette shipped with Ptyxis.
 - [Ptyxis palettes](https://gitlab.gnome.org/chergert/ptyxis/-/blob/main/README.md), GNOME Terminal and Tilix profile settings are written for the current desktop user only.
-- [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/patched-fonts) and [Microsoft Cascadia](https://github.com/microsoft/cascadia-code) via [Google Fonts](https://github.com/google/fonts/tree/main/ofl/cascadiacode). See the [pinned file catalog](terminal_fonts.json) for URLs and hashes. The optional [Microsoft Core Fonts installer](https://packages.debian.org/testing/fonts/ttf-mscorefonts-installer) is a distribution package, not part of RTD's font bundle.
+- [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/patched-fonts) and [Microsoft Cascadia](https://github.com/microsoft/cascadia-code) via [Google Fonts](https://github.com/google/fonts/tree/main/ofl/cascadiacode). See the [pinned file catalog](../modules/Theme-Studio/terminal_fonts.json) for URLs and hashes. The optional [Microsoft Core Fonts installer](https://packages.debian.org/testing/fonts/ttf-mscorefonts-installer) is a distribution package, not part of RTD's font bundle.
 
 ## Product and application references
 
@@ -41,7 +41,7 @@ Instead of reproducing separate Windows title, button and document colors, each 
 | --- | --- |
 | Coordinated looks | 30 independently composed presets; automatic installation of missing community families |
 | Original high-resolution wallpapers | 30 deterministic original vector compositions, 3840×2160, generated locally |
-| Theme/icon catalog | 16 GTK and 16 buildable icon families with immutable source commits in [catalog.json](catalog.json) |
+| Theme/icon catalog | 16 GTK and 16 buildable icon families with immutable source commits in [catalog.json](../modules/Theme-Studio/catalog.json) |
 | OS Look | Six light and dark presets with GNOME Shell layouts, window controls and reversible dock or panel settings |
 | Plus! | 19 separate wallpaper and accent palettes, matching folder and desktop icons, and available cursors |
 | Wallpapers | Search, single backgrounds, custom selections, timed category slideshows and the Mojave day/night pair |
@@ -62,10 +62,10 @@ Instead of reproducing separate Windows title, button and document colors, each 
 
 ## Asset provenance and source adaptations
 
-The [source mirror](../../doc/SOURCES.md) packages the catalog’s pinned GitHub sources for offline use. Studio checks the manifest revision and SHA-256 before extracting a mirrored source. Installed copies retain available upstream notices. Checksums verify local integrity; they are not upstream signatures.
+The [source mirror](SOURCES.md) packages the catalog’s pinned GitHub sources for offline use. Studio checks the manifest revision and SHA-256 before extracting a mirrored source. Installed copies retain available upstream notices. Checksums verify local integrity; they are not upstream signatures.
 
 The built-in wallpaper generator and UI are original repository code. No paid LinuxTex assets or third-party application source were copied.
 
 Fausto-Korpsvart repositories build from their `themes` directory; unrelated bundled icon trees are omitted during GTK-source extraction. BeautyLine's pinned archive contains absolute links to its author's `/home/kde` directory. An explicit catalog mapping rewrites only that known prefix to the corresponding files inside the downloaded BeautyLine tree. Unknown external symlinks remain rejected. Dangling upstream links are omitted rather than copied as broken user assets.
 
-The OS Look and Plus! cards use desktop screenshots. Looks and Widget Themes use window illustrations. GNOME Shell Themes samples panel and menu colors from installed stylesheets. The [desktop gallery](../../doc/GALLERY.md) shows actual GNOME captures. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.
+The OS Look and Plus! cards use desktop screenshots. Looks and Widget Themes use window illustrations. GNOME Shell Themes samples panel and menu colors from installed stylesheets. The [desktop gallery](GALLERY.md) shows actual GNOME captures. Theme artwork and Shell/Libadwaita behavior vary across GNOME and application versions. Native GNOME accent changes do not recolor every third-party GTK stylesheet; select an appropriate installed color variant when needed.

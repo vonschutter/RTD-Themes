@@ -1,8 +1,8 @@
 # RTD Themes validation
 
-[Theme Studio guide](README.md) · [Screenshot gallery](../../doc/GALLERY.md) · [Source mirror](../../doc/SOURCES.md)
+[Theme Studio guide](README.md) · [Screenshot gallery](GALLERY.md) · [Source mirror](SOURCES.md)
 
-[Installer, payload and update contracts](../../doc/MAINTENANCE.md)
+[Installer, payload and update contracts](MAINTENANCE.md)
 
 ## Reproduce the checks
 
@@ -38,15 +38,15 @@ Run the archive suite from a full checkout, not a sparse installed tree. The nat
 
 | Area | Coverage |
 | --- | --- |
-| [Wallpaper collections](tests/test_wallpapers.py) | All 8,460 staged variants, resolution matching, verified reuse, public download retries, local mirrors, GNOME XML, timing and Undo |
-| [Sound themes](tests/test_sounds.py) | All 296 clips and 18 sets, per-event overrides, login handoff, isolated switching, opt-out, reset and recovery |
-| [Studio presets](tests/test_presets.py) | Six OS looks, 19 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
-| [Extension handling](tests/test_gnome_extensions.py) and [launcher prerequisites](tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
-| [Offline sources](tests/test_offline_sources.py) | All 33 catalog entries resolve to a matching local archive; corrupt archives fail and missing archives use the pinned fallback |
-| [Terminal themes](tests/test_terminal_themes.py) | Native profiles, shell markers, Titus prompt rendering in Git repositories, rollback, font verification and consent |
-| [Gallery rendering](tests/test_preview_memory.py) | Bounded thumbnails for 30 original looks and an actual GTK application launch with the Cairo renderer |
+| [Wallpaper collections](../modules/Theme-Studio/tests/test_wallpapers.py) | All 8,460 staged variants, resolution matching, verified reuse, public download retries, local mirrors, GNOME XML, timing and Undo |
+| [Sound themes](../modules/Theme-Studio/tests/test_sounds.py) | All 296 clips and 18 sets, per-event overrides, login handoff, isolated switching, opt-out, reset and recovery |
+| [Studio presets](../modules/Theme-Studio/tests/test_presets.py) | Six OS looks, 19 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
+| [Extension handling](../modules/Theme-Studio/tests/test_gnome_extensions.py) and [launcher prerequisites](../modules/Theme-Studio/tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
+| [Offline sources](../modules/Theme-Studio/tests/test_offline_sources.py) | All 33 catalog entries resolve to a matching local archive; corrupt archives fail and missing archives use the pinned fallback |
+| [Terminal themes](../modules/Theme-Studio/tests/test_terminal_themes.py) | Native profiles, shell markers, Titus prompt rendering in Git repositories, rollback, font verification and consent |
+| [Gallery rendering](../modules/Theme-Studio/tests/test_preview_memory.py) | Bounded thumbnails for 30 original looks and an actual GTK application launch with the Cairo renderer |
 | Local packs and requirements | Selective changes, checksums, GTK styles, recovery, local readers, package approval, launcher icons and Plasma assets |
-| [Standalone installer](tests/test_standalone.py) | Piped startup, payload inventory, safe ZIP expansion, all seven icon packs, wallpaper XML, menu and command registration, full RTD coexistence, rollback and conflict handling |
+| [Standalone installer](../modules/Theme-Studio/tests/test_standalone.py) | Piped startup, payload inventory, safe ZIP expansion, all seven icon packs, wallpaper XML, menu and command registration, full RTD coexistence, rollback and conflict handling |
 | Legacy terminal installer | Font installation before Starship, aliases and failure handling |
 
 ### Compare standalone and managed installations
@@ -71,7 +71,7 @@ Check that the receipt lists 40 icon variants, 87 original wallpapers and a sele
 
 ### Screenshots and manual checks
 
-The [OS Look examples](../../doc/GALLERY.md#os-look) were captured using a private Debian GNOME Shell 48.7 session, its own D-Bus and temporary settings. All six modes were applied in sequence, reopening Files between captures. Check the Apps menu, clock, task labels and Quick Settings in Classic Light and Dark. Switch from Classic Light to Orchis Dark via **GNOME Shell Themes**, then Undo. The taskbar should remain in place, but its colors must not stay fixed to the previous Shell theme.
+The [OS Look examples](GALLERY.md#os-look) were captured using a private Debian GNOME Shell 48.7 session, its own D-Bus and temporary settings. All six modes were applied in sequence, reopening Files between captures. Check the Apps menu, clock, task labels and Quick Settings in Classic Light and Dark. Switch from Classic Light to Orchis Dark via **GNOME Shell Themes**, then Undo. The taskbar should remain in place, but its colors must not stay fixed to the previous Shell theme.
 
 The guide’s window captures, the Aurora Light desktop and the Mac Dark/Falling Leaves comparison use Debian GNOME Shell 48.7. The 18 original Plus! preview pairs use GNOME Shell 50.1. The sidebar has eleven pages. When refreshing screenshots, verify the installed revision first. Capture unmodified windows in a disposable profile. Check every linked image, control label, caption and alt description against the visible state, including selections and the status line. Never use a preview as evidence of an applied change. Check both separators in a mapped window and apply a same-named widget and Shell style independently. Files was also checked in isolated Debian and Ubuntu profiles; live updates require the optional Files integration.
 
@@ -81,13 +81,13 @@ The guide’s window captures, the Aurora Light desktop and the Mac Dark/Falling
 2. Start with a personal app folder and the distribution’s usual dock. Apply **Mac · Light**, then **Windows 95 Classic · Light**. Check the button side, dock versus panel and title-bar height in a newly opened window.
 3. Switch from **Mac · Dark** to **Aurora Light**. Check that the ordinary layout and pointer return. The categorized app overview should still contain the personal folder.
 4. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.
-5. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](../../doc/GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
+5. Choose **Starship · Titus Rounded**. Check for **GNOME Dark**, **DroidSansM Nerd Font** and **10 pt**. Apply and open a new shell. Compare the prompt at home and in a Git repository with [the Bash screenshots](GALLERY.md#titus-prompts). Switch to **Titus Sharp** and open another shell. Only the ends should change. Use **Undo terminal change** and confirm that a new shell shows rounded ends again. Check that the desktop selection and personal startup-file edits remain intact.
 6. In **Customize**, select only a wallpaper and apply it. Confirm that the other components did not change.
 7. Apply **Orchis-Dark** under **Customize → GNOME Shell**. Lock and unlock the session. Check that the floating panel returns on the desktop, then reapply the same variant and verify that the dock and wallpaper are unchanged.
 
 ### Live Files updates
 
-In a disposable desktop profile, enable **Library → GNOME Files → Live Theme Updates** before opening Files. Keep the same window open. Apply Ember Dark, change Appearance to light, choose a green accent, apply Aurora Light and use Undo. Verify that the surfaces and selection change without the Nautilus PID changing. Disable the extension and restart Files once to test removal. [Automated checks](tests/test_live_files.py) also cover cancelled installation, unrelated links, in-progress transactions and provider replacement.
+In a disposable desktop profile, enable **Library → GNOME Files → Live Theme Updates** before opening Files. Keep the same window open. Apply Ember Dark, change Appearance to light, choose a green accent, apply Aurora Light and use Undo. Verify that the surfaces and selection change without the Nautilus PID changing. Disable the extension and restart Files once to test removal. [Automated checks](../modules/Theme-Studio/tests/test_live_files.py) also cover cancelled installation, unrelated links, in-progress transactions and provider replacement.
 
 ### What was verified separately
 

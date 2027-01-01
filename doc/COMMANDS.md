@@ -1,6 +1,6 @@
 # Theme Studio Plus! command reference
 
-[Illustrated guide](../modules/Theme-Studio/README.md) · [Engineering and architecture](MAINTENANCE.md) · [Install or update](../README.md#install-rtd-themes)
+[Illustrated guide](README.md) · [Engineering and architecture](MAINTENANCE.md) · [Install or update](../README.md#install-rtd-themes)
 
 Run Studio **without sudo**, in the desktop account you want to change. These are individual examples, not an installation script. An apply command changes your account immediately. Use **either** the installed command **or** the checkout version.
 
@@ -41,7 +41,7 @@ rtd-theme-studio apply-plus falling-leaves --tint --no-sounds
 rtd-theme-studio undo
 ```
 
-The command-line Plus! presets are combinations, not a copy of the graphical checkboxes. With no color option, Studio applies artwork and accent highlights. `--tint` adds a soft wash with the artwork; `--tint-only` changes the wash alone. Their older aliases are `--classic-colors` and `--colors-only`, respectively. `--tint-shell` adds a matching panel and menus to the artwork choices. For arbitrary combinations, [use the Plus! checkboxes](../modules/Theme-Studio/README.md#plus-palettes).
+The command-line Plus! presets are combinations, not a copy of the graphical checkboxes. With no color option, Studio applies artwork and accent highlights. `--tint` adds a soft wash with the artwork; `--tint-only` changes the wash alone. Their older aliases are `--classic-colors` and `--colors-only`, respectively. `--tint-shell` adds a matching panel and menus to the artwork choices. For arbitrary combinations, [use the Plus! checkboxes](README.md#plus-palettes).
 
 ```bash
 rtd-theme-studio apply-plus jazz --tint-only
@@ -98,7 +98,7 @@ rtd-theme-studio undo
 
 ## Terminal and fonts
 
-Change the terminal’s default profile or just the prompt. With `apply-terminal`, specify the font and palette explicitly to match the first screenshot in the [terminal guide](../modules/Theme-Studio/README.md#terminal). Omitted options keep their existing settings. Open a new interactive shell after applying or undoing.
+Change the terminal’s default profile or just the prompt. With `apply-terminal`, specify the font and palette explicitly to match the first screenshot in the [terminal guide](README.md#terminal). Omitted options keep their existing settings. Open a new interactive shell after applying or undoing.
 
 ```bash
 rtd-theme-studio apply-terminal --target gnome-terminal --shell bash \

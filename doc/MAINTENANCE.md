@@ -1,6 +1,6 @@
 # Engineering and architecture
 
-[Start here](../README.md) · [Illustrated user guide](../modules/Theme-Studio/README.md) · [Command reference](COMMANDS.md) · [Validation](../modules/Theme-Studio/VALIDATION.md)
+[Start here](../README.md) · [Illustrated user guide](README.md) · [Command reference](COMMANDS.md) · [Validation](VALIDATION.md)
 
 **Theme Studio Plus!** separates preparing shared assets from changing one account’s appearance. The installer does not select a look. The graphical app, text menu and command line use the same user-level engine.
 
@@ -56,7 +56,7 @@ The optional shared-asset switches `--gtk`, `--kde`, `--icons`, `--fonts`, `--wa
 
 - **Community Looks** use a generated 3840 × 2160 SVG wallpaper, a GTK family, a translucent wash and matching folder artwork that inherits application icons from the chosen family. The Files card is an illustration, not a screen capture.
 - **OS Look** uses [desktop captures](GALLERY.md#os-look) for its cards. Windows layouts generate user-local Shell styles for the panel and Apps menu; GTK 4 rules target the relevant widgets rather than importing a legacy theme wholesale. Mac uses WhiteSur and Dash to Dock. [Layout tracking](../modules/Theme-Studio/desktop.py) restores only preferences still owned by Studio. A later Shell selection can release Studio’s inline panel colors without moving the taskbar.
-- **Plus!** uses independent component choices and [reference images](GALLERY.md#plus-98-palettes). The marked GTK wash is replaceable; [palette notes](../modules/Theme-Studio/REFERENCES.md#plus-98-window-colors) explain the tint strengths. Shell tint is separate. A full-size preview is never written onto the wallpaper.
+- **Plus!** uses independent component choices and [reference images](GALLERY.md#plus-98-palettes). The marked GTK wash is replaceable; [palette notes](REFERENCES.md#plus-98-window-colors) explain the tint strengths. Shell tint is separate. A full-size preview is never written onto the wallpaper.
 - **Widget Themes** can import available GTK 4 CSS explicitly. **GNOME Shell Themes** samples literal colors, margins and corners from the selected stylesheet without loading Shell CSS into the app. A theme can use variables, transparency or extension styling that the sample cannot reproduce. **Icons** samples representative files, with fallback icons where needed.
 - **Wallpapers** use GNOME’s light and dark picture URIs. The [wallpaper engine](../modules/Theme-Studio/wallpapers.py) writes content-addressed slideshow XML referencing the original images. No timer service is installed. GNOME’s system catalog includes separate 15-minute category loops. The Studio interval controls its own playlist.
 - **Sounds** use a complete, per-user freedesktop event map, not an overlay on the previous directory. Studio copies selected clips, shares identical samples where possible and records the login action with desktop Undo. A recognized previous RTD startup action is suspended to prevent double playback. Applications decide which events to emit.
@@ -90,7 +90,7 @@ The [payload directory](../payload/) is the source of installable collections. K
 3. For a missing size, public sparse checkouts fetch individual files over HTTPS with bounded retries, then fall back to noninteractive Git. Local source mirrors use Git without contacting GitHub. Every pack is checked against the selected checkout before extraction; the resulting image set is verified too. An unavailable or corrupt pack stops publication.
 4. The original background, preset and event paths remain valid. Managed installations receive expanded files through Core’s private staging directory. Standalone installations record their hashes separately from Git. New or modified local files must not be discarded. Use Setup for managed updates and rollback, never edit its receipt by hand.
 
-Run the [validation suite](../modules/Theme-Studio/VALIDATION.md) with full archives before publishing. Exercise fresh and repeated installs with `RTD_WALLPAPER_SIZE=1920x1200` and a private `--root`. The second run should report verified reuse. Change the override to exercise reselection. Never run these checks against a user’s active desktop.
+Run the [validation suite](VALIDATION.md) with full archives before publishing. Exercise fresh and repeated installs with `RTD_WALLPAPER_SIZE=1920x1200` and a private `--root`. The second run should report verified reuse. Change the override to exercise reselection. Never run these checks against a user’s active desktop.
 
 ## Registration and migration
 
@@ -126,7 +126,7 @@ Shared data lives under `/opt/rtd/themes`. The original backgrounds remain in `w
 - **Local changes detected:** back up modified files outside the installation. Do not edit the receipt or remove the working tree to bypass ownership checks. A failed standalone registration restores previous files.
 - **Stale paths after migration:** run `rtd-theme-studio migrate-launchers` in the user session. It repairs recognized RTD entries, wallpaper URIs and Start icons, not arbitrary personal launchers. Saved combinations and Undo also resolve known moved media paths.
 - **Build or activation:** WhiteSur needs `glib-compile-resources` and `xmllint`. Source themes may need Sass, Murrine or GNOME extra themes. “Extension activation pending” means the settings were saved without verified activation, not that the requested extension is necessarily running. A reported activation failure instead triggers rollback.
-- **Interrupted change:** keep the state directory. Use [the correct recovery action](../modules/Theme-Studio/README.md#library-and-recovery) for desktop or terminal state. If Undo references an asset you removed, reinstall it before retrying.
+- **Interrupted change:** keep the state directory. Use [the correct recovery action](README.md#library-and-recovery) for desktop or terminal state. If Undo references an asset you removed, reinstall it before retrying.
 
 Read-only checks on an installed system:
 
@@ -142,4 +142,4 @@ The optional [unlock check](../modules/Theme-Studio/unlock-recovery/extension.js
 
 ## Further references
 
-[Command examples and automation](COMMANDS.md) · [Test procedures](../modules/Theme-Studio/VALIDATION.md) · [Source mirror](SOURCES.md) · [Icon packs](ICONS.md) · [Artwork](ARTWORK.md) · [Upstream projects and licensing](../modules/Theme-Studio/REFERENCES.md) · [RTD Setup architecture](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md)
+[Command examples and automation](COMMANDS.md) · [Test procedures](VALIDATION.md) · [Source mirror](SOURCES.md) · [Icon packs](ICONS.md) · [Artwork](ARTWORK.md) · [Upstream projects and licensing](REFERENCES.md) · [RTD Setup architecture](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md)

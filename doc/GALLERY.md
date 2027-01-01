@@ -1,8 +1,8 @@
 # RTD Themes in GNOME
 
-[RTD Themes](../README.md) · [Theme Studio](../modules/Theme-Studio/README.md)
+[RTD Themes](../README.md) · [Theme Studio](README.md)
 
-The six OS Look cards below show Files on Debian GNOME Shell 48.7 at 1366 × 850. They are the same screenshots used in Studio. Select a desktop for a full-size view, or [see Classic Light with the Apps menu open](../modules/Theme-Studio/Media_files/classic-menu.png).
+The six OS Look cards below show Files on Debian GNOME Shell 48.7 at 1366 × 850. They are the same screenshots used in Studio. Select a desktop for a full-size view, or [see Classic Light with the Apps menu open](image/guide/classic-menu.png).
 
 [OS layouts](#os-look) · [Before and after](#keep-the-layout-change-the-colors) · [19 Plus! palettes](#plus-98-palettes) · [Community look](#a-community-look) · [Titus prompts](#titus-prompts) · [Terminal colors](#terminal-palettes)
 
@@ -31,11 +31,11 @@ The two captures show the same Files window arrangement on Debian GNOME Shell 48
 | --- | --- |
 | [![Blue WhiteSur folders in Files above a centered dock on the Mojave night wallpaper](image/README/mac-dark.jpg)](image/README/mac-dark.jpg) | [![Orange folders and a warm window tint against maple leaves, with the same left-hand controls and dock](image/README/falling-leaves.jpg)](image/README/falling-leaves.jpg) |
 
-[See the checkboxes and full-size preview](../modules/Theme-Studio/README.md#falling-leaves).
+[See the checkboxes and full-size preview](README.md#falling-leaves).
 
 ## Plus! 98 palettes
 
-These are desktop examples, not just wallpaper files. Each pair shows Files with palette-colored Win11 folders in light and dark mode. The 18 original palettes were captured on GNOME Shell 50.1 with the optional Shell tint. Avengers adds a nineteenth palette using the existing GTK pack’s artwork. Your result depends on the [parts you select](../modules/Theme-Studio/README.md#plus-palettes).
+These are desktop examples, not just wallpaper files. Each pair shows Files with palette-colored Win11 folders in light and dark mode. The 18 original palettes were captured on GNOME Shell 50.1 with the optional Shell tint. Avengers adds a nineteenth palette using the existing GTK pack’s artwork. Your result depends on the [parts you select](README.md#plus-palettes).
 
 Select a desktop for the full-size image. The first column describes the wallpaper. [Download the original backgrounds](../payload/wallpaper/Plus98.zip) to use the pictures without the windows.
 
@@ -65,7 +65,7 @@ Select a desktop for the full-size image. The first column describes the wallpap
 
 ## A community look
 
-**Looks → Aurora Light** pairs Orchis and Tela with a blue accent and a generated wallpaper. This is a full look, not a Plus! palette. Switching to it from Mac restores the previous layout preferences and puts the window controls back on the right. The capture below shows the result on Debian GNOME Shell 48.7 after reopening Files. [Follow the steps](../modules/Theme-Studio/README.md#looks).
+**Looks → Aurora Light** pairs Orchis and Tela with a blue accent and a generated wallpaper. This is a full look, not a Plus! palette. Switching to it from Mac restores the previous layout preferences and puts the window controls back on the right. The capture below shows the result on Debian GNOME Shell 48.7 after reopening Files. [Follow the steps](README.md#looks).
 
 [![Aurora Light with blue folders, a pale wave wallpaper, round controls on the right and a floating Orchis panel](image/README/aurora-light.jpg)](image/README/aurora-light.jpg)
 
@@ -99,11 +99,11 @@ These are live Bash sessions with **GNOME Dark** and **DroidSansM Nerd Font, 10 
 
 **Reading the prompt:** At home, `~` sits between the username and clock. After `cd demo`, Starship finds the Git branch `main` and the Node.js version. The `?` marks an untracked file. After `git add package.json`, it becomes `+` because the file is staged. The green `A` below is output from `git status --short`, not another prompt segment.
 
-[Apply either prompt](../modules/Theme-Studio/README.md#titus-prompts) · [Fix missing symbols](../modules/Theme-Studio/README.md#terminal-troubleshooting)
+[Apply either prompt](README.md#titus-prompts) · [Fix missing symbols](README.md#terminal-troubleshooting)
 
 ## Terminal palettes
 
-The [Titus examples above](#titus-prompts) use **GNOME Dark**. The other six palettes appear below with **Starship · Developer** in the Studio preview. You can mix any palette with any prompt. Choose the prompt first, then [adjust the colors and font](../modules/Theme-Studio/README.md#terminal).
+The [Titus examples above](#titus-prompts) use **GNOME Dark**. The other six palettes appear below with **Starship · Developer** in the Studio preview. You can mix any palette with any prompt. Choose the prompt first, then [adjust the colors and font](README.md#terminal).
 
 | Midnight | Copper |
 | --- | --- |
@@ -117,4 +117,4 @@ The [Titus examples above](#titus-prompts) use **GNOME Dark**. The other six pal
 | --- | --- |
 | ![Paper: cream background with dark text](image/README/terminal/paper.png) | ![Classic: black background and traditional ANSI colors](image/README/terminal/classic.png) |
 
-Return to the [illustrated guide to all 11 Studio pages](../modules/Theme-Studio/README.md).
+Return to the [illustrated guide to all 11 Studio pages](README.md).
