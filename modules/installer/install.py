@@ -12,7 +12,8 @@ Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
 to stage icons and verified Plus! audio and return registrations, never to publish live files. Include
 the digest of a verified older catalog so upgrades preserve local edits.
 Requires Python 3.10+, Studio and an archive reader. Live installation needs
-administrator access. Standalone provisioning asks; managed mode follows
+administrator access. A competing standalone writer exits 75 before staging assets.
+Standalone provisioning asks; managed mode follows
 Setup's selection and runs without a second installer prompt.
 """
 from contextlib import ExitStack
@@ -417,7 +418,12 @@ if __name__ == '__main__':
             require(SOURCE.name == 'themes' and SOURCE.parent.name.startswith('.rtd-themes.')
                     and SOURCE.parent.parent == root / 'opt', 'Not a staged installer checkout.')
             with (root / 'opt/.rtd-themes.lock').open('a') as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    print("Another RTD Themes installation is running. Let it finish, then retry only if still needed.",
+                          file=sys.stderr)
+                    sys.exit(75)
                 install(root, sys.argv[2])
     except theme_archives.MissingReader as error:
         print(error, file=sys.stderr)

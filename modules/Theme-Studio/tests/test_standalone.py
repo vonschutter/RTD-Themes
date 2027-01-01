@@ -2,9 +2,10 @@
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_standalone.py
 from the repository root. Tests use Python 3, Bash, and disposable roots without
-sudo or desktop changes. Set RTD_TEST_ARCHIVES=1 to exercise real icon bundles
+sudo or desktop changes. Git fixtures test managed handoff to main and busy targets. Set RTD_TEST_ARCHIVES=1 to exercise real icon bundles
 with a local archive reader. No test prompts or installs system dependencies.
 """
+import fcntl
 import hashlib
 import json
 import os
@@ -292,16 +293,46 @@ class StandaloneTests(unittest.TestCase):
         self.xml.symlink_to(other)
         self.assertIsNone(installer.legacy_catalog_digest(self.xml, folder, [name]))
 
-    def test_bootstrap_hands_managed_updates_to_setup_with_saved_selection(self):
+    def test_bootstrap_hands_managed_updates_to_current_setup_with_saved_selection(self):
         self.base.mkdir()
         (self.base / '.rtd-install.json').write_text('{}')
-        (self.base / '.rtd-components').write_text('core,desktop\n')
-        (self.base / 'rtd-me.sh.cmd').write_text('printf "%s\\n" "$@"\n')
-        result = subprocess.run(['bash', ROOT / 'plus-themes.sh', '--install', '--root', self.root],
-                                capture_output=True, text=True, check=True)
-        self.assertEqual(result.stdout.splitlines(),
-                         ['--components', 'core,desktop,themes', '--update', '--root', str(self.root)])
+        installed = self.base / 'rtd-me.sh.cmd'
+        installed.write_text('exit 99\n')  # The installed copy can predate sparse downloads.
+        repo = self.root / 'RTD-Setup'
+        repo.mkdir()
+        (repo / installed.name).write_text('core_rev=main\nprintf "%s\\n" "$@"\nexit "${OUTCOME:-0}"\n')
+        for args in (['init', '-q', '-b', 'main'], ['add', '.'],
+                     ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'main']):
+            subprocess.run(['git', '-C', repo, *args], check=True)
+        env = dict(os.environ, GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0=f'url.{repo.as_uri()}.insteadOf',
+                   GIT_CONFIG_VALUE_0='https://github.com/vonschutter/RTD-Setup.git',
+                   GIT_ALLOW_PROTOCOL='file')
+        for saved, expected, status in (('core,desktop', 'core,desktop,themes', 0),
+                                         ('core,desktop,themes,templates', 'core,desktop,themes,templates', 75)):
+            (self.base / '.rtd-components').write_text(saved + '\n')
+            result = subprocess.run(['bash', ROOT / 'plus-themes.sh', '--install', '--root', self.root],
+                                    env=dict(env, OUTCOME=str(status)), capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, status, result.stderr)
+            self.assertEqual(result.stdout.splitlines()[-5:],
+                             ['--components', expected, '--update', '--root', str(self.root)])
+            self.assertEqual(installed.read_text(), 'exit 99\n')
+            self.assertFalse(list((self.root / 'opt').glob('.rtd-themes.????????')))
         self.assertFalse(self.share.exists())
+
+    def test_standalone_contention_does_not_prepare_assets(self):
+        # Use the real entry point with only a disposable checkout and lock.
+        shutil.copytree(ROOT / 'modules', self.source / 'modules', dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('Media_files', 'tests', '__pycache__'))
+        index = self.source / installer.gallery.INDEX
+        index.parent.mkdir(parents=True, exist_ok=True)
+        index.write_text('{}')
+        with (self.root / 'opt/.rtd-themes.lock').open('a') as holder:
+            fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            result = subprocess.run([sys.executable, '-I', '-B', self.source / 'modules/installer/install.py',
+                                     self.root, 'test'], text=True, capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertIn('Another RTD Themes installation is running', result.stderr)
+        self.assertFalse(self.base.exists() or self.share.exists())
 
     def test_redirected_missing_reader_never_installs_a_host_package(self):
         with patch.object(installer, 'extract_icons', side_effect=installer.theme_archives.MissingReader), \

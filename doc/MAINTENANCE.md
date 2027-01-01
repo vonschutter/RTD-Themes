@@ -26,7 +26,7 @@ flowchart TD
 | Update | Repeat the [installation command](../README.md#install-rtd-themes) | Run `rtd-self-update`; `rtd-self-update --rollback` restores the previous **RTD installation**, not a user look |
 | Integrity | Git checks plus hashes for generated assets and individually expanded media | Core’s managed file and tree hashes, registration receipt and rollback journal |
 
-Both use [install.py](../modules/installer/install.py), [install.json for the managed layout](../modules/installer/install.json) and the [same launcher definition](../modules/Theme-Studio/tools.json). The application lives in `/opt/rtd/themes/modules/Theme-Studio/`. Both the menu entry and `/usr/local/bin/rtd-theme-studio` target that module. A standalone invocation that detects a managed installation hands control to Setup instead of writing behind Core’s receipt.
+Both use [install.py](../modules/installer/install.py), [install.json for the managed layout](../modules/installer/install.json) and the [same launcher definition](../modules/Theme-Studio/tools.json). The application lives in `/opt/rtd/themes/modules/Theme-Studio/`. Both the menu entry and `/usr/local/bin/rtd-theme-studio` target that module. When the Themes bootstrap detects a managed installation, it fetches RTD Setup from `main`, preserves the saved selection and adds Themes if absent. It does not run an outdated local installer, which could download every wallpaper resolution.
 
 ### Install-time preparation
 
@@ -122,6 +122,7 @@ Shared data lives under `/opt/rtd/themes`. The original backgrounds remain in `w
 
 **Start here for an update failure.** Find the last successful step in `/var/log/rtd/setup.log`. A successful Themes checkout followed by a “promisor remote” error during wallpaper preparation means Git needed a missing archive *after* cloning. It does not by itself mean the user needs a GitHub account. Do not delete the working installation.
 
+- **Another installation is running (exit 75):** Let the first run finish. Check its outcome in the original window or Setup log before retrying. If it already installed the desired selection, no further action is needed. Never delete an active lock.
 - **Download failed:** check access to `github.com` and `raw.githubusercontent.com`. Public wallpaper packs do not require a GitHub login. Fix connectivity and retry the normal updater. If a shipped checksum fails, restore the matching archive or repair the installation rather than bypassing verification.
 - **Local changes detected:** back up modified files outside the installation. Do not edit the receipt or remove the working tree to bypass ownership checks. A failed standalone registration restores previous files.
 - **Stale paths after migration:** run `rtd-theme-studio migrate-launchers` in the user session. It repairs recognized RTD entries, wallpaper URIs and Start icons, not arbitrary personal launchers. Saved combinations and Undo also resolve known moved media paths.

@@ -1,11 +1,13 @@
 #!/bin/bash
 #::                         RTD THEMES // Linux
 #:: Author(s):    SLS and the RTD team
-#:: Version:      1.05
+#:: Version:      1.06
 #:: Purpose:      Bootstrap Theme Studio Plus! or dispatch appearance and legacy asset tasks.
 #:: Value:        Both modes install Studio and generated assets together in /opt/rtd/themes.
 #:: Usage:        Install system-wide with consent. Open Studio without sudo.
 #::               Stage only the closest wallpaper size, not the complete archive set.
+#::               Managed installs use Setup from main and preserve the saved selection.
+#::               If Setup is busy, wait for that run before requesting other changes.
 #:: Examples:     bash plus-themes.sh --install
 #::               bash plus-themes.sh --install --root /absolute/test-root (unattended, no sudo)
 #::               bash plus-themes.sh --studio list os
@@ -55,7 +57,7 @@ theme::install_packages() {
 theme::install() (
     set -eu
     umask 022
-    local root='' stage checkout revision
+    local root='' checkout revision
     local -a missing=()
     if (( $# )); then
         if [[ $# != 2 || $1 != --root || $2 != /* || $(realpath -m -- "$2") == / ]]; then
@@ -71,21 +73,6 @@ theme::install() (
     fi
     if (( EUID == 0 )); then export PATH=/usr/sbin:/usr/bin:/sbin:/bin; fi
     [[ ! -L $root/opt && ! -L $root/opt/rtd ]] || { echo "Refusing a redirected installation." >&2; exit 1; }
-    if [[ -f $root/opt/rtd/.rtd-install.json ]]; then
-        [[ -f $root/opt/rtd/rtd-me.sh.cmd && ! -L $root/opt/rtd/rtd-me.sh.cmd ]] || {
-            echo "Restore the installed Setup script using RTD Setup --repair." >&2
-            exit 1
-        }
-        # Never change assets behind the transaction owner's back.
-        local base=$root/opt/rtd components=core,desktop,themes
-        local -a target=()
-        if [[ -s $base/.rtd-components ]]; then
-            components=$(<"$base/.rtd-components")
-            [[ ,$components, == *,themes,* ]] || components+=,themes
-        fi
-        if [[ -n $root ]]; then target=(--root "$root"); fi
-        exec bash "$base/rtd-me.sh.cmd" --components "$components" --update "${target[@]}"
-    fi
     git --version >/dev/null 2>&1 || missing+=(git)
     python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))' || missing+=(python)
     if (( ${#missing[@]} )); then
@@ -97,15 +84,43 @@ theme::install() (
     fi
 
     mkdir -p -- "$root/opt"
+    # This function runs in a subshell. Keep the staging path in that
+    # shell: errexit can unwind function locals before running EXIT.
     stage=$(mktemp -d "$root/opt/.rtd-themes.XXXXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
+    local base=$root/opt/rtd repo=RTD-Themes components=core,desktop,themes
+    local -a target=() options=(--filter=blob:none --sparse)
     checkout=$stage/themes
-    echo "Downloading RTD Themes from main..."
+    if [[ -f $base/.rtd-install.json ]]; then
+        # The installed Setup may predate selective wallpaper downloads.
+        # Fetch the current transaction owner, not another copy of Themes.
+        repo=RTD-Setup
+        checkout=$stage/setup
+        options=()
+        if [[ -s $base/.rtd-components ]]; then
+            components=$(<"$base/.rtd-components")
+            [[ ,$components, == *,themes,* ]] || components+=,themes
+        fi
+        if [[ -n $root ]]; then target=(--root "$root"); fi
+    fi
+
+    echo "Downloading $repo from main..."
     export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=''
-    git -c credential.helper= -c transfer.fsckObjects=true clone --filter=blob:none --sparse --depth 1 --no-local --single-branch --no-tags --branch main -- \
-        https://github.com/vonschutter/RTD-Themes.git "$checkout"
+    git -c credential.helper= -c transfer.fsckObjects=true clone "${options[@]}" --depth 1 --no-local \
+        --single-branch --no-tags --branch main -- "https://github.com/vonschutter/$repo.git" "$checkout"
     revision=$(git -C "$checkout" rev-parse --verify 'refs/remotes/origin/main^{commit}')
     [[ $(git -C "$checkout" rev-parse HEAD) == "$revision" ]] || { echo "Invalid main checkout." >&2; exit 1; }
+    if [[ $repo == RTD-Setup ]]; then
+        [[ -f $checkout/rtd-me.sh.cmd && ! -L $checkout/rtd-me.sh.cmd ]] &&
+            grep -q '^core_rev=' "$checkout/rtd-me.sh.cmd" &&
+            git -C "$checkout" diff-index --quiet "$revision" -- || {
+                echo "Invalid RTD Setup checkout. No update was started." >&2
+                exit 1
+            }
+        # Keep the stage until Setup returns, then run the cleanup trap.
+        bash "$checkout/rtd-me.sh.cmd" --components "$components" --update "${target[@]}"
+        exit $?
+    fi
     # Keep the standalone Git receipt but omit maintainer tools and tests.
     git -c credential.helper= -C "$checkout" sparse-checkout set --no-cone '/*' '!/AGENTS.md' '!**/tests/' \
         '!/modules/Theme-Studio/dev/' '!/modules/installer/install.json' '!/modules/installer/payloads/' '!/payload/*/variants/'
