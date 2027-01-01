@@ -61,22 +61,27 @@ OS_SOUNDS = {'classic': 'win95', 'win10': 'win10', 'mac': 'utopia'}
 
 
 def plus_themes():
+    from theme_archives import media_directory
+    pictures = media_directory('wallpaper/Plus98.zip')
     return [dict(id=key, name=name, accent=accent, color=color, tint=tint,
-                 sounds=PLUS_SOUNDS[key], wallpaper=str(MEDIA / 'plus98' / (key + '.jpg')))
+                 sounds=PLUS_SOUNDS[key], wallpaper=str(pictures / (key + '.jpg')))
             for key, (name, accent, color, tint) in PALETTES.items()]
 
 
 def os_looks():
+    from theme_archives import media_directory
+    classic = media_directory('wallpaper/Classic.zip')
+    pictures = media_directory('wallpaper/RTD.zip')
     result = []
     for mode in ('light', 'dark'):
         dark = mode == 'dark'
         for family, label, theme, icons, wallpaper, accent, color in (
             ('classic', 'Windows 95 Classic', CLASSIC_DARK if dark else 'Windows-95', 'Chicago95',
-             MEDIA / f'classic-{mode}.svg', 'blue', '#183a92' if dark else '#000080'),
+             classic / f'classic-{mode}.svg', 'blue', '#183a92' if dark else '#000080'),
             ('win10', 'Windows 10', 'Windows-10-Dark' if dark else 'Windows-10', 'Windows-10-Icons',
-             ROOT / 'wallpaper/Redmond.png', 'blue', '#0078d4'),
+             pictures / 'Redmond.png', 'blue', '#0078d4'),
             ('mac', 'Mac', 'WhiteSur-' + mode.title(), 'WhiteSur-' + mode,
-             ROOT / 'wallpaper' / ('MojaveNight.jpg' if dark else 'MojaveDay.jpg'), 'blue', '#1676ea'),
+             pictures / ('MojaveNight.jpg' if dark else 'MojaveDay.jpg'), 'blue', '#1676ea'),
         ):
             result.append(dict(id=f'{family}-{mode}', name=f'{label} · {mode.title()}', mode=mode,
                                gtk=theme, shell=theme, icons=icons, accent=accent, color=color, sounds=OS_SOUNDS[family],

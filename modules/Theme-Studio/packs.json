@@ -11,7 +11,8 @@
     "kde/RTD-Windows-11-KDE-Theme.7z": "90bd34587f4fd5fe5a28b1e48a5f951603b84a1aa718d10567ee3be0f271a34d",
     "icon/Chicago95-icons.7z": "3531e401a3d6d023efe98a66412aab7ca3789611b2915f62f40186e748a32ebf",
     "gtk/packs/PopOS-Themes.7z": "f68e2aa2bcd795ca89cd72fe8f05dc5f87e06eae806f5a2e1f58187c9cec1063",
-    "gtk/packs/Avengers-GTK-Theme.7z": "b7b4678b8c0e4523b4d3394d20c0344aa7d771f3d2dc1b49a3106c54991a3844"
+    "gtk/packs/Avengers-GTK-Theme.7z": "b7b4678b8c0e4523b4d3394d20c0344aa7d771f3d2dc1b49a3106c54991a3844",
+    "kde/WhiteSur-KDE-Theme.7z": "c24ef8cb92628e92409a8759032427b5015eb7a22b63bebc1fd419ffc880f87a"
   },
   "gtk": {
     "Windows-95": [
@@ -75,7 +76,8 @@
   },
   "plasma": [
     "kde/RTD-Crisp-KDE-Theme.7z",
-    "kde/RTD-Windows-11-KDE-Theme.7z"
+    "kde/RTD-Windows-11-KDE-Theme.7z",
+    "kde/WhiteSur-KDE-Theme.7z"
   ],
   "packs": {
     "classic-95": {
@@ -122,6 +124,24 @@
       "wallpaper": "MojaveNight.jpg",
       "shell": "Windows-10-Dark",
       "layout": "panel"
+    }
+  },
+  "media": {
+    "wallpaper/RTD.zip": {
+      "sha256": "79596e4cfc990d1a70a74b29d5c36b4e3018405c0eb3cfc7e64362067f47329c",
+      "count": 87
+    },
+    "wallpaper/Plus98.zip": {
+      "sha256": "6ecbd2f626c114cfce95c89b27d854082708f32ccda98622127c896936838177",
+      "count": 19
+    },
+    "wallpaper/Classic.zip": {
+      "sha256": "af1321d728ca79f179c831238e76a83057512a42baa5dacf4ce4f826ff2b705f",
+      "count": 2
+    },
+    "sound/Events.zip": {
+      "sha256": "75114e3b71340347d095a32592daaa6f2dd10c78acb7cee3a23ce7cba0f849b6",
+      "count": 22
     }
   }
 }

@@ -6,11 +6,11 @@ RTD Theme Studio is an independent implementation. The references below describe
 
 ## OS Look, Plus! 98 and live extensions
 
-- Windows styles use bundled [B00merang Windows 95](https://github.com/B00merang-Project/Windows-95), [Windows 10](https://github.com/B00merang-Project/Windows-10) and [Windows 10 Dark](https://github.com/B00merang-Project/Windows-10-Dark). The Classic dark palette is an RTD adaptation. Icon sources: [Chicago95](../../icon/README.md) and [We10X](https://github.com/yeyushengfan258/We10X-icon-theme).
+- Windows styles use bundled [B00merang Windows 95](https://github.com/B00merang-Project/Windows-95), [Windows 10](https://github.com/B00merang-Project/Windows-10) and [Windows 10 Dark](https://github.com/B00merang-Project/Windows-10-Dark). The Classic dark palette is an RTD adaptation. Icon sources: [Chicago95](../../doc/ICONS.md) and [We10X](https://github.com/yeyushengfan258/We10X-icon-theme).
 - Mac uses the [WhiteSur GTK](https://github.com/vinceliuice/WhiteSur-gtk-theme) and [WhiteSur icon](https://github.com/vinceliuice/WhiteSur-icon-theme) revisions in the Studio catalog.
 - [Dash to Panel](https://github.com/home-sweet-gnome/dash-to-panel) and [Dash to Dock](https://github.com/micheleg/dash-to-dock) provide the two layouts. Shell themes use [User Themes](https://extensions.gnome.org/extension/19/user-themes/).
 - [Extension Manager's implementation](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/exm-manager.c) uses the [Shell extensions D-Bus service](https://github.com/mjakeman/extension-manager/blob/a0b6d9b61958f2272e555cd8f95f57fea01427e9/src/local/org.gnome.Shell.Extensions.xml). The [Shell downloader](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/extensionDownloader.js) prompts, downloads, registers and enables a new extension. [ReloadExtension is deprecated](https://github.com/GNOME/gnome-shell/blob/gnome-50/js/ui/shellDBus.js). Copying files on disk alone does not register them with the current Shell.
-- The [artwork notes](Media_files/plus98/ARTWORK.md) document the Plus! 98 reference material and generation prompts.
+- The [artwork notes](../../doc/ARTWORK.md) document the Plus! 98 reference material and generation prompts.
 
 ### Plus! 98 window colors
 
@@ -21,7 +21,7 @@ Instead of reproducing separate Windows title, button and document colors, each 
 ## Terminal sources
 
 - [Starship integration](https://starship.rs/guide/) and [release binaries](https://github.com/starship/starship/releases/tag/v1.28.1). Starship reads Studio's own configuration via `STARSHIP_CONFIG`.
-- [Titus Rounded](titus.toml) matches the [RTD Bash bundle](../../bash/starship-bash-theme.7z). Titus Sharp substitutes pointed end caps. GNOME Dark uses the dark colors of the GNOME palette shipped with Ptyxis.
+- [Titus Rounded](titus.toml) matches the [RTD Bash bundle](../../payload/bash/starship-bash-theme.7z). Titus Sharp substitutes pointed end caps. GNOME Dark uses the dark colors of the GNOME palette shipped with Ptyxis.
 - [Ptyxis palettes](https://gitlab.gnome.org/chergert/ptyxis/-/blob/main/README.md), GNOME Terminal and Tilix profile settings are written for the current desktop user only.
 - [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/patched-fonts) and [Microsoft Cascadia](https://github.com/microsoft/cascadia-code) via [Google Fonts](https://github.com/google/fonts/tree/main/ofl/cascadiacode). See the [pinned file catalog](terminal_fonts.json) for URLs and hashes. The optional [Microsoft Core Fonts installer](https://packages.debian.org/testing/fonts/ttf-mscorefonts-installer) is a distribution package, not part of RTD's font bundle.
 

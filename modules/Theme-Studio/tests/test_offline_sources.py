@@ -24,7 +24,7 @@ class OfflineSources(unittest.TestCase):
                 with self.subTest(family=entry['id']):
                     path, digest = studio.family_source(entry, Path(work))
                     kind = 'gtk' if entry['kind'] == 'theme' else 'icon'
-                    self.assertEqual(path, studio.presets.ROOT / kind / (entry['id'] + '.tar.xz'))
+                    self.assertEqual(path, studio.presets.ROOT / 'payload' / kind / (entry['id'] + '.tar.xz'))
                     self.assertEqual(digest, manifest[entry['id']]['sha256'])
 
     def test_win11_reuses_the_pack_without_a_second_source_archive(self):
@@ -33,13 +33,13 @@ class OfflineSources(unittest.TestCase):
         entry = entries[0]
         self.assertEqual((entry['kind'], entry['method']), ('icons', 'bundled'))
         self.assertEqual(set(entry['profiles']), {'default', 'all-colors'})
-        self.assertFalse((studio.presets.ROOT / 'icon/win11.tar.xz').exists())
+        self.assertFalse((studio.presets.ROOT / 'payload/icon/win11.tar.xz').exists())
 
     def test_corrupt_mirror_is_never_used(self):
         with tempfile.TemporaryDirectory() as work, patch.object(studio.presets, 'ROOT', Path(work)), \
                 patch('urllib.request.urlopen', side_effect=AssertionError):
-            mirror = Path(work) / 'gtk'
-            mirror.mkdir()
+            mirror = Path(work) / 'payload/gtk'
+            mirror.mkdir(parents=True)
             entry = next(item for item in studio.catalog()
                          if item['kind'] == 'theme' and item['method'] != 'bundled')
             (mirror / (entry['id'] + '.tar.xz')).write_bytes(b'invalid')

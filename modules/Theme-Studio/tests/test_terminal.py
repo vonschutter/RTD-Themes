@@ -1,56 +1,69 @@
-"""Test the legacy terminal installer without sudo or changes to shell profiles."""
+"""Check the legacy OEM switches without changing the workstation.
+
+Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_terminal.py.
+Requires Bash and Python 3; RTD_TEST_ARCHIVES=1 also uses Fontconfig and an
+archive reader in a temporary home. No real elevation, shell edits or downloads.
+"""
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = (ROOT / 'plus-themes.sh').read_text()
-# Load definitions only: skip the privileged entry point and system directories.
-FUNCTIONS = SCRIPT[SCRIPT.index('theme::tmp_base ()'):SCRIPT.index('main "$*"')]
-FUNCTIONS = FUNCTIONS.replace('theme::install_nerd_fonts /usr/local/share/fonts/NerdFonts',
-                              'theme::install_nerd_fonts "$HOME/fonts"')
+sys.path.insert(0, str(ROOT / 'modules/Theme-Studio'))
+import terminal_assets
+import theme_archives
 
 
 class TerminalTests(unittest.TestCase):
-    def run_installer(self, option, setup):
-        with tempfile.TemporaryDirectory() as home:
-            env = dict(os.environ, HOME=home, _my_scriptdir=str(ROOT), _LOGFILE=home + '/log',
-                       RTD_THEME_TMPDIR=home + '/stage', FONTCONFIG_FILE=home + '/fonts.conf',
-                       TERMUITXT='nocolor')
-            Path(home, 'fonts.conf').write_text(
-                f'<fontconfig><dir>{home}/fonts</dir><cachedir>{home}/cache</cachedir></fontconfig>')
-            return subprocess.run(['bash', '-c', FUNCTIONS + setup + '\nmain "$1"', 'test', option],
-                                  env=env, capture_output=True, text=True, timeout=120)
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
 
-    def test_terminal_aliases_install_fonts_first(self):
+    def test_terminal_aliases_dispatch_fonts_first_and_stop_on_failure(self):
+        if not os.geteuid():
+            self.skipTest('requires unprivileged dispatch')
+        # Intercept elevation and always fail it. No user prompt should run.
+        sudo = self.home / 'sudo'
+        sudo.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\nexit 19\n')
+        sudo.chmod(0o755)
         for option in ('--bash', '--term', '--terminal', '--all', '--fonts'):
             with self.subTest(option=option):
-                result = self.run_installer(option, 'theme::add_global() { echo "$1"; }')
-                self.assertEqual(result.returncode, 0, result.stderr)
-                calls = [line for line in result.stdout.splitlines() if line in ('--font', '--bash')]
-                self.assertEqual(calls, ['--font'] if option == '--fonts' else ['--font', '--bash'])
+                result = subprocess.run(['bash', ROOT / 'plus-themes.sh', option], capture_output=True,
+                                        text=True, env=dict(os.environ, PATH=f'{self.home}:/usr/bin:/bin'))
+                self.assertEqual(result.returncode, 19, result.stderr)
+                calls = [v for v in result.stdout.splitlines() if v in ('fonts', 'starship')]
+                self.assertEqual(calls, ['fonts'] if option == '--fonts' else ['fonts', 'starship'])
 
-    def test_failed_font_install_stops_starship(self):
-        result = self.run_installer('--terminal', 'theme::add_global() { echo "$1"; return 1; }')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.strip(), '--font')
+    def test_unknown_arguments_never_trigger_auto_install(self):
+        result = subprocess.run(['bash', ROOT / 'plus-themes.sh', '--fonts', '--other'], capture_output=True)
+        self.assertEqual(result.returncode, 2)
+
+    def test_shared_files_do_not_overwrite_local_content(self):
+        source, target = self.home / 'source', self.home / 'target'
+        source.write_bytes(b'new')
+        target.write_bytes(b'personal')
+        with self.assertRaises(theme_archives.StudioError):
+            theme_archives.publish_file(source, target)
+        self.assertEqual(target.read_bytes(), b'personal')
 
     @unittest.skipUnless(os.getenv('RTD_TEST_ARCHIVES'), 'requires the bundled fonts and Fontconfig')
     def test_starship_sees_real_fonts(self):
-        # Replace only the Starship package invocation, never run its installer.
-        result = self.run_installer('--terminal', r'''
-bash() {
-    [[ "$PWD" == */starship-bash-theme && "$1" == ./run.sh ]] || return 1
-    fc-list -f '%{family}\n' | grep -F 'SauceCodePro Nerd Font' || return 1
-    fc-list -f '%{family}\n' | grep -F 'FiraCode Nerd Font'
-}
-''')
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('SauceCodePro Nerd Font', result.stdout)
-        self.assertIn('FiraCode Nerd Font', result.stdout)
-
-
-if __name__ == '__main__':
-    unittest.main()
+        config = self.home / 'fonts.conf'
+        fonts = self.home / 'fonts'
+        config.write_text(f'<fontconfig><dir>{fonts}</dir><cachedir>{self.home}/cache</cachedir></fontconfig>')
+        with patch.dict(os.environ, HOME=str(self.home), FONTCONFIG_FILE=str(config)):
+            terminal_assets.install_shared_fonts(fonts)
+            self.assertTrue({'SauceCodePro Nerd Font', 'FiraCode Nerd Font'} <= terminal_assets.installed_fonts())
+            self.assertFalse(list(fonts.rglob('*.sh')))
+            if sys.platform == 'linux' and os.uname().machine == 'x86_64':
+                original = shutil.which
+                with patch.object(shutil, 'which', side_effect=lambda n: None if n == 'starship' else original(n)):
+                    terminal_assets.install_shared_starship(self.home / 'bin')
+                self.assertTrue(os.access(self.home / 'bin/starship', os.X_OK))
+                self.assertFalse((self.home / '.bashrc').exists())

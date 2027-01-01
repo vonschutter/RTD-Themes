@@ -4,7 +4,9 @@ Use bash plus-themes.sh --install for a standalone installation, or add
 --root /path/to/test-root for an unprivileged test without host provisioning.
 Both modes publish modules and assets under /opt/rtd/themes. Updates migrate
 verified legacy assets and retarget their links without touching other data.
-Only the closest wallpaper size is staged. Set RTD_WALLPAPER_SIZE=1920x1080
+Data from payload/ expands at the original installed paths. A matching
+wallpaper library is rechecked and reused; only missing or changed pictures
+require staging the closest display size. Set RTD_WALLPAPER_SIZE=1920x1080
 for redirected tests or unattended installation without a connected screen.
 Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
 to stage icons and verified Plus! audio and return registrations, never to publish live files. Include
@@ -97,6 +99,7 @@ def build_icons(pack, icons, name):
 
 def extract_icons(source, icons):
     catalog = json.loads((source / 'modules/Theme-Studio/packs.json').read_text())['archives']
+    source = source / 'payload'
     archives = sorted((source / 'icon').glob('*.7z'))
     expected = {key for key in catalog if key.startswith('icon/')}
     require(archives and {str(p.relative_to(source)) for p in archives} == expected,
@@ -142,17 +145,50 @@ def check_checkout(live, previous):
     def git(*args):
         return subprocess.check_output(['git', '-C', live, *args], text=True).strip()
 
+    # Expanded files are outside Git. Only exclude exact, verified files; an
+    # extra file anywhere, even in an ignored directory, must still block replacement.
+    exclusions = []
+    for name, digest in previous.get('expanded', {}).items():
+        path = live / name
+        require(path.is_relative_to(live) and path.resolve() == path and path.is_file()
+                and file_digest(path) == digest, f'Local changes in {path}. Back it up before retrying.')
+        exclusions.append(':(exclude,literal)' + name)
+
     # Older launchers could create bytecode when a redirected tree was user-writable.
     # Do not silently drop it or arbitrary ignored files during a checkout replacement.
     require(git('rev-parse', 'HEAD') == previous.get('revision') and
             git('branch', '--show-current') == 'main' and
             git('branch', '--format=%(refname:short)') == 'main' and not git('stash', 'list') and
             not git('ls-files', '--', 'assets') and
-            not git('status', '--porcelain', '--untracked-files=all', '--ignored', '--', '.', ':(exclude)assets'),
+            not git('status', '--porcelain', '--untracked-files=all', '--ignored', '--', '.', ':(exclude)assets', *exclusions),
             f'Local changes in {live}. Back them up and restore the clean checkout before retrying.')
 
 
-def prepare(root, new, revision, managed):
+def prepare_collection(source, new, assets, share, links, catalog):
+    """Reuse an identical library or extract exactly one size, then rebuild the native loops."""
+    index = source / gallery.INDEX
+    if not index.is_file():  # Optional for minimal component manifests without a gallery.
+        return {}
+    manifest = json.loads(index.read_text())
+    size = gallery.nearest(gallery.display_size(), manifest['packs'])
+    print(f'Preparing {size} wallpaper collection…', flush=True)
+    library = new / 'wallpapers'
+    destination = assets / 'wallpapers'
+    if not gallery.reuse_collection(destination, library, manifest, size):
+        gallery.unpack(source, library, manifest, size)
+    links[share / 'backgrounds/RTD Collections'] = destination
+    links[share / 'wallpapers/RTD Collections'] = destination
+    for category in sorted(library.iterdir()):
+        paths = [destination / category.name / p.name for p in gallery.pictures(category)]
+        catalog.extend(paths)
+        if len(paths) > 1:
+            animation = category / ('RTD ' + category.name + ' Slideshow.xml')
+            animation.write_bytes(gallery.slideshow_xml(paths, 900, 5))
+            catalog.append(destination / category.name / animation.name)
+    return dict(size=size, categories=manifest['categories'], images_sha256=manifest['images_sha256'][size])
+
+
+def prepare(root, new, revision, managed, *, expanded=None):
     """Build the complete asset tree privately and describe final destinations."""
     base = root / 'opt/rtd'
     live = base / 'themes'
@@ -162,8 +198,10 @@ def prepare(root, new, revision, managed):
     require(os.access(check / 'rtd-theme-studio', os.X_OK) and (check / 'studio.py').is_file()
             and (check / 'Media_files/rtd-theme-studio.svg').is_file(), 'Missing Theme Studio Plus!')
     wallpapers = live / 'wallpaper'
-    pictures = sorted(wallpapers / p.name for p in (SOURCE / 'wallpaper').glob('*')
-                      if p.is_file() and not p.is_symlink() and p.suffix.lower() in ('.jpg', '.jpeg', '.png'))
+    # Core publishes these files from a side directory with individual hashes.
+    # Standalone uses its private checkout, never the active installation.
+    media = theme_archives.expand_media(SOURCE, expanded or new.parent)
+    pictures = sorted(live / name for name in media if name.startswith('wallpaper/'))
     require(pictures, 'The RTD wallpaper collection is missing.')
     share = root / 'usr/share'
     catalog = root / CATALOG
@@ -198,26 +236,8 @@ def prepare(root, new, revision, managed):
         if os.path.lexists(destination) and not (destination.is_symlink() and destination.readlink() in known):
             destination = destination.with_name('RTD-' + name)
         links[destination] = target
-    collection = {}
     catalog_pictures = pictures.copy()
-    index = SOURCE / gallery.INDEX
-    if index.is_file():
-        manifest = json.loads(index.read_text())
-        size = gallery.nearest(gallery.display_size(), manifest['packs'])
-        print(f'Preparing {size} wallpaper collection…', flush=True)
-        library = new / 'wallpapers'
-        gallery.unpack(SOURCE, library, manifest, size)
-        destination = assets / 'wallpapers'
-        links[share / 'backgrounds/RTD Collections'] = destination
-        links[share / 'wallpapers/RTD Collections'] = destination
-        for category in sorted(library.iterdir()):
-            paths = [destination / category.name / p.name for p in gallery.pictures(category)]
-            catalog_pictures.extend(paths)
-            if len(paths) > 1:
-                animation = category / ('RTD ' + category.name + ' Slideshow.xml')
-                animation.write_bytes(gallery.slideshow_xml(paths, 900, 5))
-                catalog_pictures.append(destination / category.name / animation.name)
-        collection = dict(size=size, categories=manifest['categories'])
+    collection = prepare_collection(SOURCE, new, assets, share, links, catalog_pictures)
     files[catalog] = wallpaper_xml(catalog_pictures, catalog.parent)
     receipt = dict(installer='rtd-themes', collection=collection, revision=revision, managed=managed, icons=names,
                    sounds={'archive': sound_themes.ARCHIVE_SHA256,
@@ -225,6 +245,12 @@ def prepare(root, new, revision, managed):
                    wallpapers=[p.name for p in pictures])
     if not managed:  # Core records its own tree hash for managed installations.
         receipt['asset_sha256'] = asset_digest(new)
+        receipt['expanded'] = media
+        git_info = new.parent / '.git/info'
+        if git_info.is_dir():
+            with (git_info / 'exclude').open('a') as excludes:
+                excludes.write('\n# RTD media verified by assets/receipt.json\n')
+                excludes.writelines(f'/{name}\n' for name in media)
     (new / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
     return files, links
 
@@ -287,7 +313,7 @@ def stage_managed(live, assets, plan, revision):
             and assets.parent.resolve() == assets.parent and not os.path.lexists(assets),
             'Use RTD Setup and move unrelated themes/assets aside before retrying.')
     assets.parent.mkdir(exist_ok=True)
-    files, links = prepare(root, assets, revision, True)
+    files, links = prepare(root, assets, revision, True, expanded=plan.with_suffix('.expanded'))
     entries = {str(path.relative_to(root)): ['file', value] for path, value in files.items()}
     entries.update({str(path.relative_to(root)): ['link', str(value)] for path, value in links.items()})
     # Core has already verified and retired any receipted asset tree. Only
@@ -387,6 +413,7 @@ if __name__ == '__main__':
         if managed:
             stage_managed(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5])
         else:
+            require((SOURCE / gallery.INDEX).is_file(), 'Missing wallpaper manifest. Restore the checkout.')
             require(SOURCE.name == 'themes' and SOURCE.parent.name.startswith('.rtd-themes.')
                     and SOURCE.parent.parent == root / 'opt', 'Not a staged installer checkout.')
             with (root / 'opt/.rtd-themes.lock').open('a') as lock:

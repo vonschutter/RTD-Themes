@@ -4,7 +4,18 @@
   "required": [
     "plus-themes.sh",
     "LICENSE",
-    "sound/Plus!-Sound-Themes.zip",
+    "payload/sound/Plus!-Sound-Themes.zip",
+    "payload/wallpaper/manifest.json",
+    "modules/Theme-Studio/presets.py",
+    "modules/Theme-Studio/wallpaper_catalog.py",
+    "modules/Theme-Studio/theme_requirements.py",
+    "modules/Theme-Studio/gtk4_styles.py",
+    "modules/Theme-Studio/terminal_assets.py",
+    "modules/Theme-Studio/terminal_themes.py",
+    "modules/Theme-Studio/terminal_gtk.py",
+    "modules/Theme-Studio/desktop.py",
+    "modules/Theme-Studio/gnome_extensions.py",
+    "modules/Theme-Studio/shortcut_icons.py",
     "modules/Theme-Studio/sound_themes.py",
     "modules/Theme-Studio/tools.json",
     "modules/Theme-Studio/install_support.py",
@@ -23,5 +34,12 @@
   "commands": ["rtd-theme-studio"],
   "installer": "modules/installer/install.py",
   "assets": "themes/assets",
-  "exclude": ["modules/Theme-Studio/dev/rebuild_sources.py"]
+  "expanded": true,
+  "exclude": [
+    "modules/Theme-Studio/dev/rebuild_sources.py",
+    "payload/sound/Events.zip",
+    "payload/wallpaper/RTD.zip",
+    "payload/wallpaper/Plus98.zip",
+    "payload/wallpaper/Classic.zip"
+  ]
 }

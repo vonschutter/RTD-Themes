@@ -152,7 +152,7 @@ class ArchiveTests(unittest.TestCase):
 
     def test_selective_apply_and_undo_preserve_unrelated_files(self):
         with patch.object(self.library, "unpack", side_effect=AssertionError("unexpected extraction")):
-            self.library.engine.apply(wallpaper=str(theme_archives.ROOT / "wallpaper/Redmond.png"))
+            self.library.engine.apply(wallpaper=str(theme_archives.media_directory("wallpaper/RTD.zip") / "Redmond.png"))
         self.assertIn("picture-uri", self.settings.values)
         self.assertNotIn("gtk-theme", self.settings.values)
         css = self.library.engine.config / "gtk-4.0/gtk.css"
@@ -218,7 +218,7 @@ assert not missing, missing
     def test_plasma_installer(self):
         subprocess.run([theme_archives.ROOT / "plus-themes.sh", "--install-plasma"],
                        env=dict(os.environ, XDG_CURRENT_DESKTOP="KDE"), check=True)
-        for name in ("RTD-Crisp", "RTD-Win11-Light", "RTD-Win11-Dark"):
+        for name in ("RTD-Crisp", "RTD-Win11-Light", "RTD-Win11-Dark", "com.github.vinceliuice.WhiteSur"):
             self.assertTrue((self.library.engine.data / "plasma/look-and-feel" / name / "metadata.json").is_file())
 
 

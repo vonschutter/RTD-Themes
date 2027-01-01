@@ -57,6 +57,8 @@ SHELL = 'org.gnome.shell.extensions.user-theme'
 WM = 'org.gnome.desktop.wm.preferences'
 
 
+# Compatibility for saved looks and rollback snapshots
+
 def moved_media():
     """Map only packaged, still-present artwork from the previous managed layout."""
     wallpapers, icons = {}, {}
@@ -145,10 +147,12 @@ def cache_copy(source, target):
         return False
 
 
+# Catalog sources and bounded extraction
+
 def family_source(entry, stage):
     """Use only the exact pinned revision. Never extract a corrupt local mirror."""
     directory = 'gtk' if entry['kind'] == 'theme' else 'icon'
-    local = presets.ROOT / directory / (entry['id'] + '.tar.xz')
+    local = presets.ROOT / 'payload' / directory / (entry['id'] + '.tar.xz')
     index = read_json(SOURCE_INDEX, {})
     record = index.get(entry['id'], {})
     digest = hashlib.sha256()
@@ -325,6 +329,8 @@ def normalize_build_links(output, source):
                 break
 
 
+# Desktop settings backend
+
 class Settings:
     def __init__(self):
         try:
@@ -399,6 +405,9 @@ class Settings:
 
 
 class Studio:
+    """One user-scoped engine for GTK, command-line and OEM operations."""
+
+    # Paths, locking and inventory
     def __init__(self, home=None, settings=None):
         self.home = Path(home or Path.home()).resolve()
         self.data = self._xdg('XDG_DATA_HOME', '.local/share')
@@ -479,6 +488,8 @@ class Studio:
 <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="{bg}"/><stop offset="1" stop-color="{look['color']}"/></linearGradient><radialGradient id="h"><stop stop-color="{look['color']}" stop-opacity=".8"/><stop offset="1" stop-color="{bg}" stop-opacity="0"/></radialGradient></defs>
 <rect width="3840" height="2160" fill="url(#g)"/><ellipse cx="{offset}" cy="500" rx="1900" ry="1400" fill="url(#h)"/><path d="M0 1700 Q{offset} 700 3840 1500 V2160 H0Z" fill="{bg}" opacity=".45"/><path d="M0 1950 Q2400 {offset} 3840 1800 V2160 H0Z" fill="{bg}" opacity=".35"/></svg>''')
         return path
+
+    # Family installation, isolated builds and removal
 
     def install(self, family_id, profile="default", *, reinstall=False):
         if os.geteuid() == 0:
@@ -650,16 +661,28 @@ class Studio:
                 raise StudioError('Only families installed by Theme Studio Plus! can be removed.')
             paths = [Path(p) for p in registry[family_id]['paths']]
             for path in paths:
-                if path.parent not in (self.data / 'themes', self.data / 'icons') or path.is_symlink():
+                if (path.parent not in (self.data / 'themes', self.data / 'icons') or path.name == '..'
+                        or path.is_symlink() or (path.exists() and not path.is_dir())):
                     raise StudioError('Invalid managed asset path; refusing removal.')
                 self.safe(path)
                 self.check_unused(path)
-            for path in paths:
-                if path.exists():
-                    shutil.rmtree(path)
-            del registry[family_id]
-            atomic_json(self.state / 'installed.json', registry)
+            # A failed rename or registry write must not leave a half-removed family.
+            retired = []
+            with contextlib.ExitStack() as undo:
+                for path in paths:
+                    if path.exists():
+                        backup = path.with_name('.rtd-remove-' + uuid.uuid4().hex)
+                        path.rename(backup)
+                        undo.callback(backup.rename, path)
+                        retired.append(backup)
+                del registry[family_id]
+                atomic_json(self.state / 'installed.json', registry)
+                undo.pop_all()
+            for backup in retired:
+                shutil.rmtree(backup)
             return 'Removed managed family.'
+
+    # Undo journal and appearance transactions
 
     def snapshot(self, changes, include_gtk4=True, include_gtk3=False, layout=None, defaults=None, plus=None, login=None):
         folder = self.safe(self.state / 'history' / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8]))
@@ -977,6 +1000,8 @@ class Studio:
         if not (target / 'gtk.css').is_symlink():
             highlight_css(target / 'gtk.css')
 
+    # Public appearance operations
+
     def apply(self, gtk=None, shell=None, icons=None, cursor=None, mode=None, accent=None,
               wallpaper=None, gtk4=None, gtk4_theme=None, layout=None, desktop_style=None, plus_style=None, complete=False,
               sounds=None, sound_directory=None, login=None, sound_files=None, look=None):
@@ -1261,6 +1286,8 @@ class Studio:
             pointer.unlink()
         return 'Previous appearance restored.'
 
+    # Account migration and launchers (never run as administrator)
+
     def migrate_media(self):
         """Repair only stale RTD settings; never apply a look or replace the Undo pointer."""
         _, moves = moved_media()
@@ -1327,6 +1354,8 @@ def launcher(folder):
 def quote(value):
     return "'" + value.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
+
+# Interactive terminal and command-line dispatch
 
 def terminal(studio):
     actions = ['Browse/apply looks', 'Install a theme/icon family', 'Apply individual elements',

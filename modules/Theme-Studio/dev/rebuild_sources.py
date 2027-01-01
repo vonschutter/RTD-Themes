@@ -1,4 +1,4 @@
-"""Rebuild verified family archives in gtk/ and icon/ for offline installation.
+"""Rebuild verified family archives in payload/gtk/ and payload/icon/ for offline installation.
 
 Run python3 modules/Theme-Studio/dev/rebuild_sources.py --jobs 2 from a Themes checkout as a normal user.
 Requires Python 3 and curl. Without prompting, downloads catalog revisions, replaces the matching
@@ -64,7 +64,7 @@ def pack(entry):
                 out.addfile(member, src.extractfile(member) if member.isfile() else None)
         checksum = hashlib.sha256(target.read_bytes()).hexdigest()
         directory = 'gtk' if entry['kind'] == 'theme' else 'icon'
-        target.replace(ROOT / directory / target.name)
+        target.replace(ROOT / 'payload' / directory / target.name)
         print(name, checksum, flush=True)
         return name, {'repository': repo, 'revision': revision, 'sha256': checksum}
 

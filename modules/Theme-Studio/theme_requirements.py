@@ -4,6 +4,7 @@ Called by Studio or directly: python3 theme_requirements.py bsdtar.
 Use nautilus-python instead of bsdtar to prepare the optional Files extension.
 Requires Python 3 and a supported system package manager. In unattended
 mode (RTD_NONINTERACTIVE=1) dependency repairs use sudo -n, never a dialog.
+An already elevated OEM task still checks consent but does not elevate twice.
 Only distro package-manager commands and the package names listed here cross
 the privilege boundary. Downloads, extraction and settings stay in the user's
 existing workflow, so successful setup resumes the exact selection.
@@ -121,14 +122,14 @@ def require(*commands):
     packages = list(dict.fromkeys(pkg for cmd in missing for pkg in PROVIDERS[cmd][index].split()))
     terminal = sys.stdin.isatty() and not hasattr(dialog, 'confirm')
     unattended = os.getenv('RTD_NONINTERACTIVE') == '1'
-    admin = system_tool('sudo') if terminal or unattended else system_tool('pkexec')
+    admin = None if os.geteuid() == 0 else system_tool('sudo' if terminal or unattended else 'pkexec')
     names = ', '.join(packages)
-    if not admin:
+    if os.geteuid() != 0 and not admin:
         raise ValueError(f'No authorization helper is available. Ask an administrator to install {names}, then retry.')
     if not confirm(f'This selection needs {names}. Install from your configured repositories and continue? '
                    'Only package installation needs administrator access.'):
         raise Cancelled('Setup cancelled. Your selection is unchanged.')
-    elevate = [admin, '-n'] if unattended else [admin]
+    elevate = ([admin, '-n'] if unattended else [admin]) if admin else []
     result = subprocess.run([*elevate, *manager, *packages], stdin=subprocess.DEVNULL if unattended else None,
                             stdout=subprocess.PIPE,
                             stderr=None if terminal else subprocess.STDOUT,

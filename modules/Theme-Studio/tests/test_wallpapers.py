@@ -5,6 +5,8 @@ Requires Python 3; PyGObject enables the GNOME parser check. Set RTD_TEST_ARCHIV
 for complete offline 7-Zip verification from a full checkout. Uses no sudo or network.
 """
 from datetime import datetime
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -62,6 +64,8 @@ class WallpaperTests(unittest.TestCase):
         root = ET.fromstring(fixed)
         self.assertEqual(root.findtext('starttime/hour'), '6')
         self.assertFalse(root.findall('transition'))
+        with self.assertRaises(StudioError):
+            gallery.slideshow_xml(self.paths * 1000, 60, 30, daily=True)
         self.assertEqual(sum(float(n.text) for n in root.findall('*/duration')), 86400)
 
     def test_native_parser(self):
@@ -106,6 +110,73 @@ assert show.get_current_slide(1920, 1080)[3] in sys.argv[2:]
         with self.assertRaises(StudioError):
             gallery.apply(self.studio, self.paths, minutes=0)
         self.assertEqual(self.settings.values, initial)
+
+    def test_guest_upgrade_reuses_only_verified_images_without_network(self):
+        old = self.home / 'old'
+        folder = old / 'Travel'
+        folder.mkdir(parents=True)
+        photo = folder / 'Sky.jpg'
+        photo.write_bytes(b'correct')
+        (folder / 'old.xml').write_text('outdated')
+        size = '1920x1200'
+        manifest = {'images_sha256': {size: gallery.image_digest(old)}, 'categories': {'Travel': 1}}
+        with patch.object(gallery, 'materialize', side_effect=AssertionError('unexpected fetch')):
+            fresh = self.home / 'fresh'
+            self.assertTrue(gallery.reuse_collection(old, fresh, manifest, size))
+            self.assertEqual(list(fresh.rglob('*.xml')), [])
+            self.assertEqual((fresh / 'Travel/Sky.jpg').read_bytes(), b'correct')
+            photo.write_bytes(b'changed')
+            self.assertFalse(gallery.reuse_collection(old, self.home / 'failed', manifest, size))
+            self.assertFalse((self.home / 'failed').exists())
+            photo.unlink()
+            photo.symlink_to(fresh / 'Travel/Sky.jpg')
+            self.assertFalse(gallery.reuse_collection(old, self.home / 'linked', manifest, size))
+
+    def test_public_sparse_checkout_gets_only_missing_files_without_git_fetch(self):
+        size = '1920x1200'
+        folder = self.home / gallery.PAYLOAD / size
+        folder.mkdir(parents=True)
+        (self.home / '.git/info').mkdir(parents=True)
+        (self.home / '.git/info/sparse-checkout').touch()
+        local = folder / 'Collection-01.7z'
+        local.write_bytes(b'local')
+        remote = 'Collection-02.7z'
+        body = b'public file'
+        packs = {local.name: file_digest(local), remote: hashlib.sha256(body).hexdigest()}
+        url = 'https://github.com/vonschutter/RTD-Themes.git'
+        reply = io.BytesIO(body)
+        reply.url = 'https://raw.githubusercontent.com/'
+        with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout=url)) as git, \
+                patch('urllib.request.urlopen', return_value=reply) as get:
+            paths = gallery.materialize(self.home, size, packs, self.home)
+        get.assert_called_once_with(f'{reply.url}vonschutter/RTD-Themes/main/{gallery.PAYLOAD}/{size}/{remote}',
+                                    timeout=60)
+        self.assertEqual(git.call_count, 1)
+        self.assertEqual(paths[local.name], local)
+        self.assertEqual(paths[remote].read_bytes(), body)
+
+    def test_failed_public_download_uses_noninteractive_git_and_surfaces_failure(self):
+        size = '1920x1200'
+        (self.home / '.git/info').mkdir(parents=True)
+        (self.home / '.git/info/sparse-checkout').touch()
+        bad = io.BytesIO(b'incomplete')
+        bad.url = 'https://raw.githubusercontent.com/'
+        origin = subprocess.CompletedProcess([], 0, stdout='https://github.com/vonschutter/RTD-Themes.git')
+        with patch.object(subprocess, 'run', side_effect=[origin, subprocess.CalledProcessError(1, 'git')]) as git, \
+                patch('urllib.request.urlopen', side_effect=[OSError('network'), bad, OSError('network')]) as get, \
+                patch('time.sleep'), self.assertRaisesRegex(StudioError, '1920x1200.*raw.githubusercontent.com'):
+            gallery.materialize(self.home, size, self.manifest['packs'][size], self.home)
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual(git.call_args.kwargs['env']['GIT_TERMINAL_PROMPT'], '0')
+        self.assertEqual(git.call_args.args[0][-1], f'/{gallery.PAYLOAD}/{size}/')
+
+    def test_local_sparse_mirror_never_requests_github(self):
+        (self.home / '.git/info').mkdir(parents=True)
+        (self.home / '.git/info/sparse-checkout').touch()
+        with patch.object(subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='/mirror')) as git, \
+                patch('urllib.request.urlopen', side_effect=AssertionError):
+            gallery.materialize(self.home, '1920x1200', self.manifest['packs']['1920x1200'], self.home)
+        self.assertEqual(git.call_count, 2)
 
     def test_wrong_digest_aborts_before_extraction(self):
         size = '1920x1080'

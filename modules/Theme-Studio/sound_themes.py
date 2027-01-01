@@ -118,7 +118,7 @@ ALIASES = {event: LOCAL_NAMES.get(event, ()) for event in
 
 def extract(source, destination):
     """Expand only the verified sound collection into a new staging directory."""
-    archive = source / 'sound' / ARCHIVE
+    archive = source / 'payload/sound' / ARCHIVE
     if archive.is_symlink() or not archive.is_file() or archive.stat().st_size > 16 * 1024**2:
         raise StudioError(f'Missing or invalid {ARCHIVE}. Repair RTD Themes.')
     with archive.open('rb') as stream:
@@ -190,7 +190,9 @@ def clips(pack, directory=None):
     if pack != 'local':
         base = 'windows-98' if pack in ('win95', 'win10') else pack
         events = scheme_clips(collection() / FOLDERS[base]) if base in FOLDERS else {}
-        events.update({key: ROOT / 'sound' / filename for key, filename in PACKS[pack][1].items()})
+        from theme_archives import media_directory
+        sounds = media_directory('sound/Events.zip')
+        events.update({key: sounds / filename for key, filename in PACKS[pack][1].items()})
         if pack in ('win95', 'win10'):
             events['service-login'] = events['desktop-login']
             events['service-logout'] = events['desktop-logout']

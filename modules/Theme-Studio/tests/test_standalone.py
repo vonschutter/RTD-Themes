@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
@@ -38,11 +39,20 @@ class StandaloneTests(unittest.TestCase):
         (self.module / 'Media_files/rtd-theme-studio.svg').touch()
         (self.module / 'studio.py').touch()
         (self.module / 'rtd-theme-studio').touch(mode=0o755)
-        (self.source / 'sound').mkdir()
-        archive = Path('sound') / installer.sound_themes.ARCHIVE
+        archive = Path('payload/sound') / installer.sound_themes.ARCHIVE
+        (self.source / archive).parent.mkdir(parents=True)
         shutil.copyfile(ROOT / archive, self.source / archive)
-        (self.source / 'wallpaper').mkdir()
-        (self.source / 'wallpaper/Red & gold.jpg').touch()
+        catalog = {}
+        for key, name in zip(installer.theme_archives.MEDIA_PACKS,
+                             ['Red & gold.jpg', 'jazz.jpg', 'classic-dark.svg', 'Logon.ogg']):
+            path = self.source / 'payload' / key
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(path, 'w') as bundle:
+                item = zipfile.ZipInfo(name)
+                item.external_attr = 0o100644 << 16
+                bundle.writestr(item, b'media')
+            catalog[key] = dict(count=1, sha256=installer.file_digest(path))
+        (self.module / 'packs.json').write_text(json.dumps({'media': catalog}))
         change = patch.object(installer, 'SOURCE', self.source)
         change.start()
         self.addCleanup(change.stop)
@@ -138,7 +148,7 @@ class StandaloneTests(unittest.TestCase):
 
     def test_standalone_checks_local_and_generated_files_independently(self):
         live = self.stage_upgrade()
-        for path in (live / 'personal', live / 'assets/icons/Sample/custom'):
+        for path in (live / 'personal', live / 'assets/icons/Sample/custom', live / 'wallpaper/extra.jpg'):
             path.write_text('keep')
             with self.assertRaisesRegex(ValueError, 'Local changes'):
                 self.deploy()
@@ -163,7 +173,6 @@ class StandaloneTests(unittest.TestCase):
         self.assertFalse((self.base / 'themes/assets').exists())
 
     def test_wallpapers_register_only_the_selected_size_and_native_loop(self):
-        import zipfile
         gallery = installer.gallery
         index = self.source / gallery.INDEX
         index.parent.mkdir(parents=True, exist_ok=True)
@@ -172,7 +181,9 @@ class StandaloneTests(unittest.TestCase):
         with zipfile.ZipFile(archive, 'w') as bundle:
             for title in ('Land & Sea', 'Winter'):
                 bundle.writestr(f'Collection-01/Travel/{title}.jpg', b'picture')
-        index.write_text(json.dumps({'categories': {'Travel': 2}, 'packs': {
+        images = {f'Travel/{name}.jpg': hashlib.sha256(b'picture').hexdigest() for name in ('Land & Sea', 'Winter')}
+        digest = hashlib.sha256(json.dumps(images, sort_keys=True).encode()).hexdigest()
+        index.write_text(json.dumps({'images_sha256': {'1920x1080': digest}, 'categories': {'Travel': 2}, 'packs': {
             '1920x1080': {archive.name: installer.file_digest(archive)}, '3840x2160': {'missing': ''}}}))
         with patch.dict(os.environ, RTD_WALLPAPER_SIZE='1920x1080'):
             self.deploy()
@@ -187,8 +198,64 @@ class StandaloneTests(unittest.TestCase):
         self.assertEqual(len(slides.findall('static')), 2)
         self.assertTrue(Path(slides.findtext('static/file')).samefile(folder / 'Land & Sea.jpg'))
 
+    def test_expanded_media_integrity_blocks_unexpected_content_and_preserves_local_edits(self):
+        live = self.stage_upgrade()
+        photo = live / 'wallpaper/Red & gold.jpg'
+        photo.write_bytes(b'personal')
+        with self.assertRaisesRegex(ValueError, 'Local changes'):
+            self.deploy()
+        self.assertEqual(photo.read_bytes(), b'personal')
+
+    def test_untrusted_zip_names_and_links_never_escape_staging(self):
+        key = 'wallpaper/RTD.zip'
+        archive = self.source / 'payload' / key
+        for name, mode in (('../escaped.jpg', 0o100644), ('link.jpg', 0o120777)):
+            with self.subTest(name=name):
+                with zipfile.ZipFile(archive, 'w') as bundle:
+                    item = zipfile.ZipInfo(name)
+                    item.external_attr = mode << 16
+                    bundle.writestr(item, b'unexpected')
+                record = dict(count=1, sha256=installer.file_digest(archive))
+                with self.assertRaisesRegex(installer.theme_archives.StudioError, 'Invalid media'):
+                    installer.theme_archives.unpack_media(self.source, key, self.root / 'out', record)
+                self.assertFalse((self.root / 'escaped.jpg').exists())
+
+    def test_media_archive_damage_stops_publication(self):
+        (self.source / 'payload/wallpaper/Plus98.zip').write_bytes(b'broken')
+        with self.assertRaisesRegex(installer.theme_archives.StudioError, 'Checksum mismatch'):
+            self.deploy()
+        self.assertFalse(self.base.joinpath('themes').exists())
+        self.assertFalse(self.share.exists())
+
+    def test_every_payload_is_compressed_and_has_an_integrity_record(self):
+        from terminal_assets import FONT_ARCHIVE, FONT_SHA, BASH_ARCHIVE, BASH_SHA
+        payload = ROOT / 'payload'
+        module = ROOT / 'modules/Theme-Studio'
+        gallery = installer.gallery
+        index = json.loads((ROOT / gallery.INDEX).read_text())
+        packs = json.loads((module / 'packs.json').read_text())
+        sources = json.loads((module / 'sources.json').read_text())
+        expected = {payload / key: value for key, value in packs['archives'].items()}
+        expected.update({payload / key: record['sha256'] for key, record in packs['media'].items()})
+        expected.update({FONT_ARCHIVE: FONT_SHA, BASH_ARCHIVE: BASH_SHA,
+                         payload / 'sound' / installer.sound_themes.ARCHIVE: installer.sound_themes.ARCHIVE_SHA256})
+        for entry in json.loads((module / 'catalog.json').read_text()):
+            if entry['method'] != 'bundled':
+                kind = 'gtk' if entry['kind'] == 'theme' else 'icon'
+                expected[payload / kind / (entry['id'] + '.tar.xz')] = sources[entry['id']]['sha256']
+        self.assertEqual(set(index['packs']), set(index['images_sha256']))
+        for size, names in index['packs'].items():
+            for name, digest in names.items():
+                expected[ROOT / gallery.PAYLOAD / size / name] = digest
+        actual = {p for p in payload.rglob('*') if p.is_file()} - {ROOT / gallery.INDEX}
+        self.assertEqual(actual, set(expected))
+        for path, digest in expected.items():
+            self.assertTrue(path.name.endswith(('.zip', '.7z', '.tar.xz')), path)
+            if not path.is_relative_to(ROOT / gallery.PAYLOAD):
+                self.assertEqual(installer.file_digest(path), digest, path)
+
     def test_sound_archive_damage_stops_publication(self):
-        (self.source / 'sound' / installer.sound_themes.ARCHIVE).write_bytes(b'broken')
+        (self.source / 'payload/sound' / installer.sound_themes.ARCHIVE).write_bytes(b'broken')
         with self.assertRaisesRegex(installer.sound_themes.StudioError, 'Checksum mismatch'):
             self.deploy()
         self.assertFalse(self.desktop.exists())

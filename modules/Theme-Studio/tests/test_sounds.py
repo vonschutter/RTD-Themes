@@ -68,18 +68,18 @@ class SoundTests(unittest.TestCase):
     def test_import_only_named_regular_clips_and_reject_bad_data(self):
         local = self.home / 'custom'
         local.mkdir()
-        (local / 'start.wav').symlink_to(sounds.ROOT / 'sound/Logon.ogg')
+        (local / 'start.wav').symlink_to(sounds.clips('classic')['desktop-login'])
         (local / 'Windows XP Error.WAV').write_bytes(b'not audio')
         self.assertEqual(set(sounds.clips('local', local)), {'dialog-error'})
         with self.assertRaises(StudioError):
             self.studio.apply(sounds='local', sound_directory=local)
         self.assertFalse((self.studio.state / 'last.json').exists())
-        (local / 'Windows XP Error.WAV').write_bytes((sounds.ROOT / 'sound/HAL-Sorry.ogg').read_bytes())
+        (local / 'Windows XP Error.WAV').write_bytes((sounds.clips('hal')['dialog-error']).read_bytes())
         name, _ = sounds.prepare(self.studio, 'local', local)
         self.assertTrue((self.studio.data / 'sounds' / name / 'stereo/dialog-error.oga').is_file())
 
     def test_individual_override_and_unrecognized_event(self):
-        clip = sounds.ROOT / 'sound/HAL-Sorry.ogg'
+        clip = sounds.clips('hal')['dialog-error']
         name, _ = sounds.prepare(self.studio, 'classic', overrides={'dialog-error': clip})
         self.assertEqual((self.studio.data / 'sounds' / name / 'stereo/dialog-error.oga').read_bytes(),
                          clip.read_bytes())

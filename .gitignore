@@ -5,7 +5,7 @@ __pycache__/
 .pytest_cache/
 
 # Local authoring copies; publish only the verified sound archive.
-/sound/Plus!-Sound-Themes/
+/payload/sound/Plus!-Sound-Themes/
 
 # Local AWS configuration is never part of RTD Themes.
 /.aws/

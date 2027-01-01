@@ -118,7 +118,8 @@ with tempfile.TemporaryDirectory() as home:
         from pathlib import Path
         from unittest.mock import patch
         gallery = window.wallpapers
-        files = sorted(Path(sys.argv[1]).glob('Media_files/plus98/*.jpg'))
+        from theme_archives import media_directory
+        files = sorted(media_directory('wallpaper/Plus98.zip').glob('*.jpg'))
         gallery.ready({'First': files[:10], 'Second': files[10:]})
         gallery.add([files[0], files[-1], files[0]])
         states.append(gallery.items() == [files[0], files[-1]])

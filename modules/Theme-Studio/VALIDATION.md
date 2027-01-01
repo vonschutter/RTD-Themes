@@ -2,6 +2,8 @@
 
 [Theme Studio guide](README.md) · [Screenshot gallery](../../doc/GALLERY.md) · [Source mirror](../../doc/SOURCES.md)
 
+[Installer, payload and update contracts](../../doc/MAINTENANCE.md)
+
 ## Reproduce the checks
 
 Run these commands from the **RTD-Themes repository root**, not the module directory. Use a normal desktop account. The archive flag includes the bundled theme, Plasma and Nerd Font tests.
@@ -36,7 +38,7 @@ Run the archive suite from a full checkout, not a sparse installed tree. The nat
 
 | Area | Coverage |
 | --- | --- |
-| [Wallpaper collections](tests/test_wallpapers.py) | All 8,460 staged variants, resolution matching, integrity, GNOME XML, timing and Undo |
+| [Wallpaper collections](tests/test_wallpapers.py) | All 8,460 staged variants, resolution matching, verified reuse, public download retries, local mirrors, GNOME XML, timing and Undo |
 | [Sound themes](tests/test_sounds.py) | All 296 clips and 18 sets, per-event overrides, login handoff, isolated switching, opt-out, reset and recovery |
 | [Studio presets](tests/test_presets.py) | Six OS looks, 19 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
 | [Extension handling](tests/test_gnome_extensions.py) and [launcher prerequisites](tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
@@ -44,7 +46,7 @@ Run the archive suite from a full checkout, not a sparse installed tree. The nat
 | [Terminal themes](tests/test_terminal_themes.py) | Native profiles, shell markers, Titus prompt rendering in Git repositories, rollback, font verification and consent |
 | [Gallery rendering](tests/test_preview_memory.py) | Bounded thumbnails for 30 original looks and an actual GTK application launch with the Cairo renderer |
 | Local packs and requirements | Selective changes, checksums, GTK styles, recovery, local readers, package approval, launcher icons and Plasma assets |
-| [Standalone installer](tests/test_standalone.py) | Piped startup, all seven icon packs, wallpaper XML, menu and command registration, full RTD coexistence, rollback and conflict handling |
+| [Standalone installer](tests/test_standalone.py) | Piped startup, payload inventory, safe ZIP expansion, all seven icon packs, wallpaper XML, menu and command registration, full RTD coexistence, rollback and conflict handling |
 | Legacy terminal installer | Font installation before Starship, aliases and failure handling |
 
 ### Compare standalone and managed installations

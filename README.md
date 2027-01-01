@@ -4,7 +4,7 @@ Use **Theme Studio Plus!** to give GNOME a familiar layout, change the colors an
 
 [Install RTD Themes](#install-rtd-themes) · [Theme Studio Plus! guide](modules/Theme-Studio/README.md) · [Screenshot gallery](doc/GALLERY.md) · [Terminal themes](#terminal-themes) · [Full RTD Setup](https://github.com/vonschutter/RTD-Setup#install)
 
-![Falling Leaves wallpaper with orange and red maple leaves on a dark forest floor](modules/Theme-Studio/Media_files/plus98/falling-leaves.jpg)
+![Falling Leaves on the Mac Dark desktop with matching folders](doc/image/README/falling-leaves.jpg)
 
 *Falling Leaves is one of 19 Plus! palettes. [See it applied to Mac Dark](doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 19 wallpapers](doc/GALLERY.md#plus-98-palettes).*
 
@@ -24,10 +24,10 @@ less plus-themes.sh
 bash plus-themes.sh --install
 ```
 
-The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](modules/installer/install.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow up to **4 GiB** for standalone Themes, plus staging space and any previous installation. The regular installer fetches just one wallpaper size. A full development clone downloads every size.
+The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](modules/installer/install.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow up to **4 GiB** for standalone Themes, plus staging space and any previous installation. A fresh install fetches just one wallpaper size. Updates reuse the installed pictures when their names and contents match that size. A full development clone downloads every size.
 
 - **Menu:** Search for **Theme Studio Plus!** to open Theme Studio Plus!, or run `rtd-theme-studio` without sudo.
-- **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Open **Icons** and select **Apply** on an installed variant.
+- **Icons:** All seven [bundled icon packs](doc/ICONS.md) provide 40 variants. Open **Icons** and select **Apply** on an installed variant.
 - **Wallpapers:** Open [Wallpapers](modules/Theme-Studio/README.md#wallpapers) to search 846 pictures across 11 new categories, the original 87 RTD backgrounds and the Plus! palettes. Set one picture or start a native GNOME slideshow.
 
 Installation leaves your current wallpaper, icons, layout and shell settings unchanged.
@@ -93,11 +93,11 @@ The Chris Titus-inspired Starship prompts show your username, directory and loca
 
 Studio supports Ptyxis, GNOME Terminal and Tilix. For other compatible terminals, use portable shell colors and set the font in the terminal itself. You can also [keep your current colors and font](modules/Theme-Studio/README.md#titus-prompts), [choose another palette](doc/GALLERY.md#terminal-palettes) or [install fonts](modules/Theme-Studio/README.md#fonts) without changing the prompt.
 
-> **Two different terminal commands:** `rtd-theme-studio --terminal` opens Studio’s text menu. The top-level `./plus-themes.sh --terminal` is a legacy **system-wide** Nerd Fonts and Starship installer that changes Bash startup files. Use the Studio tab for per-user changes.
+> **Two different terminal commands:** `rtd-theme-studio --terminal` opens Studio’s text menu. The top-level `./plus-themes.sh --terminal` installs **shared** Nerd Fonts and Starship. When started as your desktop user, it then applies a reversible Titus Rounded Bash prompt for your account. Running it as root installs only the shared assets.
 
 ## KDE Plasma
 
-From a checkout, run `./plus-themes.sh --install-plasma`. Choose RTD Crisp, RTD Windows 11 Light or RTD Windows 11 Dark in **System Settings → Global Theme**. The GNOME controls do not configure Plasma.
+From a checkout, run `./plus-themes.sh --install-plasma`. Choose RTD Crisp, RTD Windows 11 Light or Dark, or WhiteSur in **System Settings → Global Theme**. The GNOME controls do not configure Plasma.
 
 ## Installation architecture
 
@@ -115,16 +115,17 @@ flowchart TD
 
 [install.json](modules/installer/install.json) declares the managed layout and required files. Both modes use [install.py](modules/installer/install.py) and the [same launcher definition](modules/Theme-Studio/tools.json). Both install Studio in `/opt/rtd/themes/modules/Theme-Studio/`. The menu entry and `/usr/local/bin/rtd-theme-studio` point there. Neither installation applies personal settings. Managed updates and rollback belong to [RTD Setup](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md).
 
-The [GTK](gtk/), [icon](icon/), [sound](sound/) and [wallpaper](wallpaper/) collections stay under `/opt/rtd/themes/`. The installer unpacks shared icons, sounds and wallpapers into `assets/icons/`, `assets/sounds/` and `assets/wallpapers/` inside that same directory. These are generated files, not a second checkout.
+All installable collections live in [payload](payload/), grouped by category. The installer expands the original wallpapers, Plus! artwork and sound clips at their existing paths. Shared icon variants, Plus! sounds and the selected display collection live in `assets/icons/`, `assets/sounds/` and `assets/wallpapers/` under `/opt/rtd/themes`. See [payload layout and update checks](doc/MAINTENANCE.md).
 
 ## Installation and recovery
 
+- **Wallpaper download errors:** Run `rtd-self-update` again for a managed installation, or rerun the standalone bootstrap above. No GitHub username is needed for public packs. If a new pack is required, check access to `raw.githubusercontent.com` and `github.com`. An interrupted or unverified download is never published.
 - **Upgrading from the split layout:** Use your usual update command. It moves Studio and the generated assets together and updates the system links. You do not need to move or delete anything by hand. At GNOME login, Studio updates unedited RTD personal launchers and login-sound entries that still point to the old location.
 
 - The standalone installer stages and verifies the checkout and icon packs before replacing an installation. If registration fails, it restores the previous files. The receipt at `/opt/rtd/themes/assets/receipt.json` records the downloaded commit, icon variants, sounds and wallpapers. The installer checks generated assets separately from Git before updating. If the installer reports a conflict, back up your changes before moving the conflicting files and retrying.
 - Themes are applied to the current account. Review any package or extension prompt. Restart open apps after changing GTK styles. A newly installed or updated extension may occasionally require signing out and back in.
 - Use [Library & Recovery](modules/Theme-Studio/README.md#library-and-recovery) for desktop changes. Use **Undo terminal change** on the Terminal tab for shell and terminal changes.
-- The [legacy installer](plus-themes.sh) also provides administrator options such as `--all`, `--gtk`, `--kde`, `--icons`, `--fonts`, `--wallpaper` and `--bash`. These can install software and run archive scripts. They are not required to use the galleries.
+- The [legacy installer](plus-themes.sh) also provides administrator options such as `--all`, `--gtk`, `--kde`, `--icons`, `--fonts`, `--wallpaper` and `--bash`. These use verified assets, not vendor setup scripts. Automatic preparation does not select a wallpaper or change a shell prompt. They are not required to use the galleries.
 
 ## Development
 

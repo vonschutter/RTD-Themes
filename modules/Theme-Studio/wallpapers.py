@@ -2,13 +2,16 @@
 
 Use the Wallpapers tab or rtd-theme-studio slideshow --category Nature --minutes 15.
 Use slideshow ~/Pictures/a.jpg ~/Pictures/b.jpg --shuffle for a personal rotation.
-The installer selects a verified 7-Zip set for the display; source checkouts can
+The installer reuses verified pictures or fetches one display size via HTTPS
+with a noninteractive Git fallback. Full checkouts work offline and can
 unpack it into the user's cache. GNOME reads XML and the original files directly.
 Python 3.10+, Gio and an archive reader are required. No sudo for personal use;
 unattended changes use Studio's existing transaction and Undo, never a timer service.
 """
 from datetime import datetime
 import hashlib
+import http.client
+import urllib.request
 import json
 import math
 import os
@@ -24,11 +27,11 @@ import time
 import xml.etree.ElementTree as ET
 
 import presets
-from studio import BACKGROUND, StudioError, asset_cache, quote, read_json
+from studio import BACKGROUND, StudioError, asset_cache, file_digest, quote, read_json
 
 FORMATS = {'.png', '.jpg', '.jpeg', '.svg', '.webp'}
-PAYLOAD = Path('modules/installer/payloads/wallpapers')
-INDEX = Path('modules/installer/wallpapers.json')
+PAYLOAD = Path('payload/wallpaper/variants')
+INDEX = Path('payload/wallpaper/manifest.json')
 SIZE = re.compile(r'([1-9][0-9]{2,4})x([1-9][0-9]{2,4})')
 
 
@@ -96,36 +99,123 @@ def nearest(size, choices):
     return min(choices, key=distance)
 
 
-def materialize(source, size, archives):
-    """Populate only this size from the verified checkout, never switch revisions."""
+def download_pack(path, relative, checksum):
+    """Fetch one public blob without a credential helper, checkout change or password prompt."""
+    url = f'https://raw.githubusercontent.com/vonschutter/RTD-Themes/main/{relative.as_posix()}'
+    for attempt in range(3):
+        try:
+            print(f'Downloading {relative.parent.name}/{relative.name}…', flush=True)
+            with urllib.request.urlopen(url, timeout=60) as response, path.open('wb') as output:
+                if not response.url.startswith('https://'):
+                    raise StudioError('Refusing an insecure wallpaper download redirect.')
+                while chunk := response.read(1024 * 1024):
+                    if output.tell() + len(chunk) > 96 * 1024**2:
+                        raise StudioError(f'Oversized wallpaper archive: {relative.name}')
+                    output.write(chunk)
+            if file_digest(path) == checksum:
+                return
+            reason = 'checksum mismatch or interrupted download'
+        except (OSError, http.client.HTTPException) as error:
+            reason = str(error)
+        if attempt < 2:
+            time.sleep(attempt + 1)
+    raise StudioError(f'Cannot verify {relative.name} from raw.githubusercontent.com: {reason}')
+
+
+def materialize(source, size, archives, scratch):
+    """Use local packs first. Only the public sparse checkout should ever try HTTPS."""
     if not SIZE.fullmatch(size) or not archives or not all(
             re.fullmatch(r'Collection-\d+\.7z', name) for name in archives):
         raise StudioError('Unexpected wallpaper pack name. Repair RTD Themes.')
     folder = source / PAYLOAD / size
-    if all((folder / name).is_file() for name in archives):
-        return folder
+    files = {name: folder / name for name in archives}
+    missing = [name for name, path in files.items() if not os.path.lexists(path)]
+    if not missing:
+        return files
     if not (source / '.git/info/sparse-checkout').is_file():
         raise StudioError(f'Missing wallpaper pack for {size}. Restore the checkout and retry.')
-    command = ['git', '-c', 'credential.helper=', '-C', str(source), 'sparse-checkout',
-               'add', '/' + (PAYLOAD / size).as_posix() + '/']
-    for attempt in range(3):
-        if not subprocess.run(command, env=dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_ASKPASS=''),
-                              stdin=subprocess.DEVNULL).returncode and all((folder / n).is_file() for n in archives):
-            return folder
-        if attempt < 2:
-            time.sleep(attempt + 1)
-    raise StudioError(f'Could not download the {size} wallpaper packs. Check GitHub access and retry.')
+
+    git = ['git', '-c', 'credential.helper=', '-C', str(source)]
+    env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GIT_ASKPASS='')
+    origin = subprocess.run([*git, 'remote', 'get-url', 'origin'], env=env, text=True,
+                            capture_output=True, check=False).stdout.strip()
+    # Do not contact GitHub for --sources or a local test mirror.
+    public = origin.removesuffix('.git') == 'https://github.com/vonschutter/RTD-Themes'
+    if not public and not (origin.startswith('/') or origin.startswith('file:///')):
+        raise StudioError(f'No supported wallpaper source for {size}. Restore the checkout and retry.')
+    if public:
+        # A Git promisor remote may challenge a public clone for credentials on a
+        # later lazy fetch. Use independent requests and verify against this
+        # checkout's manifest, even if main changes during the operation.
+        try:
+            for name in missing:
+                path = scratch / name
+                download_pack(path, PAYLOAD / size / name, archives[name])
+                files[name] = path
+            return files
+        except StudioError as error:
+            print(f'{error}. Trying the staged Git checkout…', file=sys.stderr, flush=True)
+
+    try:
+        subprocess.run([*git, 'sparse-checkout', 'add', '/' + (PAYLOAD / size).as_posix() + '/'],
+                       env=env, stdin=subprocess.DEVNULL, check=True, timeout=600)
+    except (OSError, subprocess.SubprocessError) as error:
+        advice = 'access to github.com and raw.githubusercontent.com' if public else 'the local source mirror'
+        raise StudioError(f'Could not fetch the {size} wallpaper packs. Check {advice}, then retry.') from error
+    return {name: folder / name for name in archives}
+
+
+def image_digest(directory):
+    """Hash only relative image names and bytes; generated slideshow XML is installation-specific."""
+    images = {}
+    for category in directory.iterdir():
+        if category.is_symlink() or not category.is_dir():
+            raise StudioError(f'Invalid wallpaper directory: {category}')
+        for image in category.iterdir():
+            if image.suffix.lower() not in FORMATS:
+                continue
+            if image.is_symlink() or not image.is_file():
+                raise StudioError(f'Invalid wallpaper file: {image}')
+            images[image.relative_to(directory).as_posix()] = file_digest(image)
+    return hashlib.sha256(json.dumps(images, sort_keys=True).encode()).hexdigest()
+
+
+def reuse_collection(previous, destination, manifest, size):
+    """Reuse even pre-migration installations, never trusting the old receipt or copying XML."""
+    expected = manifest['images_sha256'][size]
+    if previous.is_symlink() or not previous.is_dir():
+        return False
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        stage = Path(tmp) / 'pictures'
+        for category, count in manifest['categories'].items():
+            if Path(category).name != category or category in ('.', '..'):
+                raise StudioError('Invalid wallpaper category in manifest.')
+            folder = previous / category
+            if folder.is_symlink() or not folder.is_dir():
+                return False
+            entries = pictures(folder)
+            if len(entries) != count or any(p.is_symlink() for p in entries):
+                return False
+            target = stage / category
+            target.mkdir(parents=True)
+            for image in entries:
+                shutil.copyfile(image, target / image.name)
+        if image_digest(stage) != expected:
+            return False
+        stage.rename(destination)
+    print(f'Reused verified {size} wallpapers. No wallpaper pack download needed.', flush=True)
+    return True
 
 
 def unpack(source, destination, manifest, size, *, install=False):
     """Unpack only verified category/image members, never links or executable material."""
     import theme_archives
     archives = manifest['packs'][size]
-    folder = materialize(source, size, archives)
     destination.mkdir()
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        files = materialize(source, size, archives, Path(tmp))
         for name, checksum in archives.items():
-            archive = folder / name
+            archive = files[name]
             if archive.is_symlink() or not archive.is_file():
                 raise StudioError(f'Invalid wallpaper archive: {name}')
             stage = theme_archives.extract(archive, checksum, Path(tmp), install=install)
@@ -143,6 +233,8 @@ def unpack(source, destination, manifest, size, *, install=False):
                     path.chmod(0o644)
     if {d.name: len(list(d.iterdir())) for d in destination.iterdir()} != manifest['categories']:
         raise StudioError('Incomplete wallpaper collection. Repair RTD Themes and retry.')
+    if image_digest(destination) != manifest['images_sha256'][size]:
+        raise StudioError(f'Unexpected image contents in {size}. Restore the wallpaper packs and retry.')
 
 
 def pictures(folder):
@@ -170,7 +262,9 @@ def collections():
                 except OSError:
                     if not library.is_dir():
                         raise
-    groups = {'RTD Collection': pictures(root / 'wallpaper'), 'Plus! 98': pictures(presets.MEDIA / 'plus98')}
+    from theme_archives import media_directory
+    groups = {'RTD Collection': pictures(media_directory('wallpaper/RTD.zip')),
+              'Plus! 98': pictures(media_directory('wallpaper/Plus98.zip'))}
     if library.is_dir():
         groups.update((d.name, pictures(d)) for d in sorted(library.iterdir()) if d.is_dir())
     return {name: paths for name, paths in groups.items() if paths}
@@ -178,6 +272,8 @@ def collections():
 
 def slideshow_xml(paths, seconds, fade, *, daily=False, start=None):
     """Build a loop, including the last-to-first transition. The fade is inside each interval."""
+    if daily and paths:
+        seconds = 86400 / len(paths)
     if len(paths) < 2 or not 0 <= fade < seconds or not math.isfinite(seconds):
         raise StudioError('Choose two or more pictures and an interval longer than the fade.')
     root = ET.Element('background')
@@ -185,7 +281,6 @@ def slideshow_xml(paths, seconds, fade, *, daily=False, start=None):
     start = start or datetime.now()
     if daily:
         start = start.replace(hour=6, minute=0, second=0)
-        seconds = 86400 / len(paths)
     for field in ('year', 'month', 'day', 'hour', 'minute', 'second'):
         ET.SubElement(clock, field).text = str(getattr(start, field))
     for index, path in enumerate(paths):

@@ -2,6 +2,8 @@
 
 Examples: rtd-theme-studio install-font bundled; rtd-theme-studio install-font hack.
 Cache verified downloads by type under the account’s XDG cache.
+plus-themes.sh --fonts and --terminal also use these archives for system-wide
+assets as administrator; no privileged code writes shell startup files.
 Uses Python 3, Fontconfig and a local archive reader or verified HTTPS downloads.
 Microsoft Core Fonts requires interactive licence review and administrator
 authorization; it is never installed silently in unattended mode.
@@ -36,9 +38,9 @@ FONTS = json.loads((HERE / 'terminal_fonts.json').read_text())
 FAMILIES = {key: name + ' Nerd Font Mono' for key, name in BUNDLED.items()}
 FAMILIES['droid-regular'] = 'DroidSansM Nerd Font'
 FAMILIES.update({key: entry['family'] for key, entry in FONTS.items()})
-FONT_ARCHIVE = ROOT / 'font/oem-nerd-fonts-selection.7z'
+FONT_ARCHIVE = ROOT / 'payload/font/oem-nerd-fonts-selection.7z'
 FONT_SHA = '47dc79b98c5e7a34412d0e7b1e44eb5d5ff4fc4b6a8d0627589d11cbd2bfe977'
-BASH_ARCHIVE = ROOT / 'bash/starship-bash-theme.7z'
+BASH_ARCHIVE = ROOT / 'payload/bash/starship-bash-theme.7z'
 BASH_SHA = '6f6cf0127190b8e071d486c044c38e727798878ddcb9287eade913e536bf4c62'
 STARSHIP = {
     'x86_64': 'e37c84a07c3ed34da273934c2474380ddac1f1c67a6593051e8a938b04e3e168',
@@ -189,6 +191,45 @@ def install_font(studio, key):
                 shutil.rmtree(target)
             raise
     return 'Installed for your account: ' + ', '.join(FAMILIES[k] for k in missing) + '.'
+
+
+def install_shared_fonts(destination):
+    """Keep the original regular-width OEM selection, verify it with Fontconfig."""
+    import theme_archives
+    requirements.require('fc-cache', 'fc-list')
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        pack = theme_archives.extract(FONT_ARCHIVE, FONT_SHA, Path(tmp), install=False)
+        faces = [p for p in (pack / 'patched-fonts').rglob('*NerdFont*')
+                 if p.suffix.lower() in ('.otf', '.ttf')
+                 and 'NerdFontMono' not in p.name and 'NerdFontPropo' not in p.name]
+        sample = 'SauceCodeProNerdFont-Regular.ttf'
+        if not any(p.name == sample for p in faces):
+            raise StudioError('The bundled Nerd Fonts selection is incomplete.')
+        for face in faces:
+            theme_archives.publish_file(face, destination / face.name)
+    run(['fc-cache', '-f', str(destination)])
+    files = run(['fc-list', '-f', '%{file}\\n', 'SauceCodePro Nerd Font']).splitlines()
+    if str(destination / sample) not in files:
+        raise StudioError(f'Fontconfig did not register the installed fonts in {destination}.')
+
+
+def install_shared_starship(destination):
+    """Supply the binary only. Studio applies a prompt as the invoking desktop user."""
+    import theme_archives
+    if shutil.which('starship') and run(['starship', '--version']).startswith('starship '):
+        return
+    if platform.machine() != 'x86_64':
+        requirements.require('starship')
+        run(['starship', '--version'])
+        return
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination) as tmp:
+        pack = theme_archives.extract(BASH_ARCHIVE, BASH_SHA, Path(tmp), install=False)
+        target = destination / 'starship'
+        theme_archives.publish_file(pack / 'starship', target, mode=0o755)
+        if not run([str(target), '--version']).startswith('starship '):
+            raise StudioError(f'Starship verification failed: {target}')
 
 
 def starship(studio):

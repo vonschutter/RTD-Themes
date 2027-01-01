@@ -43,7 +43,7 @@ The 30 looks have original 3840 × 2160 SVG wallpapers. Search by name, accent o
 
 | OS Look | Applications and icons | What changes |
 | --- | --- | --- |
-| Windows 95 Classic | B00merang Windows 95 and [Chicago95](../../icon/README.md) | Compact title bars, controls on the right, bottom taskbar with separate windows. RTD supplies the dark variant. |
+| Windows 95 Classic | B00merang Windows 95 and [Chicago95](../../doc/ICONS.md) | Compact title bars, controls on the right, bottom taskbar with separate windows. RTD supplies the dark variant. |
 | Windows 10 | B00merang Windows 10 and We10X | Controls on the right and a bottom taskbar with grouped windows. |
 | Mac | WhiteSur GTK and icons | Controls on the left, a centered bottom dock and Mojave wallpaper. |
 
@@ -65,7 +65,7 @@ Studio reuses compatible extensions, repairs missing or damaged user settings sc
 
 Check any combination of **Icons**, **Window tint**, **Wallpaper**, **Accent**, **Pointer**, **Shell tint** and **Sound theme**, then apply a card. Unchecked parts stay as they are. At least one choice is required. **Undo last change** restores the whole selection in one step.
 
-- **Icons** uses the [bundled Win11 pack](../../icon/README.md#win11-and-plus). Each card shows the folder you’ll get. Studio tints the folder faces, the Files launcher and device accents while keeping the badges, shading and application logos. **Window tint** shows light and dark swatches. The tint follows the surface underneath it without styling the title bar, buttons, text or selections separately.
+- **Icons** uses the [bundled Win11 pack](../../doc/ICONS.md#win11-and-plus). Each card shows the folder you’ll get. Studio tints the folder faces, the Files launcher and device accents while keeping the badges, shading and application logos. **Window tint** shows light and dark swatches. The tint follows the surface underneath it without styling the title bar, buttons, text or selections separately.
 - **Accent** uses GNOME’s native accent setting when available. **Pointer** uses an installed matching cursor. **Shell tint** is optional: it changes the panel and menu theme through User Themes.
 - Click a screenshot to compare **Light**, **Dark** and **Wallpaper**. The [38 desktop screenshots](../../doc/GALLERY.md#plus-98-palettes) show complete examples, not a live simulation of your checkboxes. Only the original wallpaper is ever applied as a background.
 
@@ -83,7 +83,7 @@ For the command line, use `rtd-theme-studio apply-plus jazz --tint-only` for bur
 
 #### Falling Leaves
 
-![Falling Leaves wallpaper with red, orange and gold autumn leaves](Media_files/plus98/falling-leaves.jpg)
+![Falling Leaves wallpaper with red, orange and gold autumn leaves](../../doc/image/README/plus98/falling-leaves.jpg)
 
 Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and Window tint checked. The folders turn orange but the dock stays at the bottom. **Undo last change** returns you to Mac Dark. [See the comparison](../../doc/GALLERY.md#keep-the-layout-change-the-colors) or [browse all 19 wallpapers and IDs](../../doc/GALLERY.md#plus-98-palettes).
 
@@ -110,9 +110,9 @@ Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra
 
 ![Browsing Nature and selecting individual pictures](Media_files/wallpaper-browser.png)
 
-The original 87 RTD wallpapers and Plus! artwork are joined by **846 pictures**: Animals, Gaming, Nature, OS, Roman, SciFi, Ships of the Line, Studio Ghibli, Things, Travel and Ubuntu. The [archive index](../installer/wallpapers.json) contains SHA-256 checksums for ten supplied resolutions. The staging copies are optimized JPEGs or PNGs in 7-Zip Ultra packs; each resolution has the same category and picture names.
+The original 87 RTD wallpapers and Plus! artwork are joined by **846 pictures**: Animals, Gaming, Nature, OS, Roman, SciFi, Ships of the Line, Studio Ghibli, Things, Travel and Ubuntu. The [archive index](../../payload/wallpaper/manifest.json) contains SHA-256 checksums for ten supplied resolutions. The staging copies are optimized JPEGs or PNGs in 7-Zip Ultra packs; each resolution has the same category and picture names.
 
-The installer prefers the primary monitor's physical mode, then XRandR or a connected display's advertised mode, falling back to 1920×1080 without a display. It balances size and aspect ratio, downloads just that set on GitHub and extracts it to `/opt/rtd/themes/assets/wallpapers/<category>/`. Run the usual update after changing monitors. For a test root, use `RTD_WALLPAPER_SIZE=3440x1440 bash plus-themes.sh --install --root /absolute/test-root`. A full source checkout instead unpacks its selected set on first use into the user cache.
+The installer prefers the primary monitor's physical mode, then XRandR or a connected display's advertised mode, falling back to 1920×1080 without a display. It balances size and aspect ratio, verifies and reuses an existing match or downloads only the needed set, and stages the result to `/opt/rtd/themes/assets/wallpapers/<category>/`. Run the usual update after changing monitors. For a test root, use `RTD_WALLPAPER_SIZE=3440x1440 bash plus-themes.sh --install --root /absolute/test-root`. A full source checkout instead unpacks its selected set on first use into the user cache.
 
 GNOME Settings also lists the new images and 15-minute category slideshows. Browse the category folders through `/usr/share/backgrounds/RTD Collections` or `/usr/share/wallpapers/RTD Collections`. The original collection remains under `/usr/share/backgrounds/RTD`.
 
@@ -205,7 +205,7 @@ On **Plus!** and **OS Look**, `--sounds ID` overrides the pairing and `--no-soun
 
 ### Where sounds are stored
 
-Both standalone installation and RTD Setup verify and unpack the [296-clip archive](../../sound/Plus!-Sound-Themes.zip) to `/opt/rtd/themes/assets/sounds` during staging. A direct source checkout uses its private XDG cache. No extra download is needed. The account’s named freedesktop sound themes live under `~/.local/share/sounds`; only one is selected at a time. Previous sets remain available for Undo. The per-user login action lives at `~/.config/autostart/rtd-studio-sound.desktop`. Custom XDG locations are honored.
+Both standalone installation and RTD Setup verify and unpack the [296-clip archive](../../payload/sound/Plus!-Sound-Themes.zip) to `/opt/rtd/themes/assets/sounds` during staging. A direct source checkout uses its private XDG cache. No extra download is needed. The account’s named freedesktop sound themes live under `~/.local/share/sounds`; only one is selected at a time. Previous sets remain available for Undo. The per-user login action lives at `~/.config/autostart/rtd-studio-sound.desktop`. Custom XDG locations are honored.
 
 ## Terminal
 
@@ -264,13 +264,13 @@ Use **Install fonts → Install…** to add fonts without changing your terminal
 
 | Source | Choices |
 | --- | --- |
-| [Local Nerd Fonts archive](../../font/oem-nerd-fonts-selection.7z) | FiraCode, Hack, JetBrainsMono, SauceCodePro, DroidSansM, LiterationMono, NotoMono, NotoSansM, OpenDyslexicM and UbuntuMono. Choose one Mono family or all ten (about 222 MiB installed). The regular DroidSansM Nerd Font face for the Titus prompts is available separately from the same archive. |
+| [Local Nerd Fonts archive](../../payload/font/oem-nerd-fonts-selection.7z) | FiraCode, Hack, JetBrainsMono, SauceCodePro, DroidSansM, LiterationMono, NotoMono, NotoSansM, OpenDyslexicM and UbuntuMono. Choose one Mono family or all ten (about 222 MiB installed). The regular DroidSansM Nerd Font face for the Titus prompts is available separately from the same archive. |
 | [Online, per user](terminal_fonts.json) | Microsoft Cascadia Code and Cascadia Mono, plus MesloLGS, CaskaydiaCove and Iosevka Nerd Font Mono. Studio verifies the downloads, keeps license files and checks that Fontconfig sees the family. |
 | Microsoft Core Fonts, system-wide | Optional Debian/Ubuntu package including Courier New, Arial and Times New Roman. Requires contrib or multiverse, Internet access and sudo. Review any license prompt yourself in the terminal. |
 
 Studio reuses a working Starship installation. Otherwise it offers an account-only copy of the bundled x86-64 executable or a verified release on supported architectures.
 
-> `rtd-theme-studio --terminal` opens the interactive text menu. From a checkout, use `./plus-themes.sh --studio --terminal`. The top-level `./plus-themes.sh --terminal` is a different, **system-wide** Bash and Starship installer.
+> `rtd-theme-studio --terminal` opens the interactive text menu. From a checkout, use `./plus-themes.sh --studio --terminal`. The top-level `./plus-themes.sh --terminal` installs shared Nerd Fonts and Starship. As a normal user it then applies a reversible Bash prompt through Studio. As root it leaves individual accounts and the skeleton untouched.
 
 ## Customize
 

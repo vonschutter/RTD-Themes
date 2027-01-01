@@ -333,6 +333,8 @@ def create_application(studio):
             body.append(status)
             self.refresh()
 
+        # Navigation and explicit Files restart
+
         def build_sidebar(self, root, body):
             icons = {'looks': 'applications-graphics-symbolic', 'os': 'computer-symbolic',
                      'plus': 'starred-symbolic', 'wallpapers': 'preferences-desktop-wallpaper-symbolic',
@@ -412,6 +414,8 @@ def create_application(studio):
                 return status.st_ino, status.st_mtime_ns
             except OSError:
                 return None
+
+        # OS Look and Plus! cards
 
         def preset_grid(self, group, title, items, description):
             page = self.page(group, title)
@@ -604,6 +608,8 @@ def create_application(studio):
             parent.append(button)
             return button
 
+        # Worker dispatch, consent and completion on the GTK thread
+
         def perform(self, action, *, preview=False):
             if self.busy:
                 return
@@ -692,6 +698,8 @@ def create_application(studio):
             scroll.set_child(box)
             self.stack.add_titled(scroll, name, title)
             return box
+
+        # Sound sets, event previews and personal overrides
 
         def sound_page(self):
             # Keep controls and actions visible while scrolling the event list.
@@ -902,6 +910,8 @@ def create_application(studio):
             save.connect('clicked', apply_sound)
             refresh()
 
+        # Customize: independent appearance components
+
         def elements(self):
             box = self.page('elements', 'Customize')
             label = Gtk.Label(label='Mix installed variants. Blank selections preserve the current setting.', xalign=0, wrap=True)
@@ -966,6 +976,8 @@ def create_application(studio):
                 values['wallpaper'] = self.wallpaper.get_text().strip()
             values['gtk4'] = None if self.gtk4.get_active() else False
             self.perform(lambda: studio.apply(**values))
+
+        # Library: saved looks, recovery and installed families
 
         def manage(self):
             from gnome_extensions import enable_recovery

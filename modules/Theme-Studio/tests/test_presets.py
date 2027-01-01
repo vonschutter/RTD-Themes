@@ -98,6 +98,17 @@ class Presets(unittest.TestCase):
                 self.studio.apply_look('mine')
                 apply.assert_called_once_with(complete=True, wallpaper=str(media / 'plus98/avengers.jpg'))
 
+    def test_failed_registry_write_restores_every_removed_variant(self):
+        paths = [self.studio.data / 'themes' / name for name in ('Light', 'Dark')]
+        for path in paths:
+            path.mkdir(parents=True)
+            (path / 'art').write_text('kept')
+        registry = {'family': {'paths': list(map(str, paths))}}
+        with patch.object(self.studio, 'registry', return_value=registry), \
+                patch('studio.atomic_json', side_effect=OSError('full disk')), self.assertRaises(OSError):
+            self.studio.uninstall('family')
+        self.assertTrue(all((p / 'art').read_text() == 'kept' for p in paths))
+
     def test_all_plus_themes_are_layout_neutral_and_reversible(self):
         items = presets.plus_themes()
         self.assertEqual(len({item['wallpaper'] for item in items}), 19)
