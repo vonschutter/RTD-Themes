@@ -1,4 +1,4 @@
-"""Check GTK preview memory, Win11 discovery, Plus! sounds and part selection.
+"""Check GTK memory, installed-first galleries, custom slideshows and Plus! choices.
 
 Run python3 -B -m unittest discover -s tests -p test_preview_memory.py with
 GTK 4, PyGObject and Libadwaita. Temporary homes and in-memory settings avoid
@@ -78,6 +78,14 @@ with tempfile.TemporaryDirectory() as home:
         states = [window.plus_checks['sounds'].get_active(), window.os_sound.get_active(),
                   len(window.sound_rows['os']) == 6, len(window.sound_rows['plus']) == 19]
         window.stack.set_visible_child_name('icons')
+        for name in ('theme', 'icons'):
+            window.stack.set_visible_child_name(name)
+            browser = window.browsers[name]
+            states.append(browser.installed.get_visible() and not browser.catalog.get_visible())
+            browser.toggle.set_active(True)
+            states.append(not browser.installed.get_visible() and browser.catalog.get_visible())
+            browser.toggle.set_active(False)
+        window.browsers['icons'].toggle.set_active(True)
         status, button, profiles, _, selector = window.family_cards['win11']
         for query in ('win', 'win11', 'Windows 11', 'Win 11'):
             window.search.set_text(query)
@@ -96,6 +104,17 @@ with tempfile.TemporaryDirectory() as home:
                 folder.get_visible() == ('icons' in parts) and
                 swatches.get_visible() == ('tint' in parts)
                 for button, folder, swatches, _ in window.plus_cards))
+        from pathlib import Path
+        from unittest.mock import patch
+        gallery = window.wallpapers
+        files = sorted(Path(sys.argv[1]).glob('Media_files/plus98/*.jpg'))
+        gallery.ready({'First': files[:10], 'Second': files[10:]})
+        gallery.add([files[0], files[-1], files[0]])
+        states.append(gallery.items() == [files[0], files[-1]])
+        gallery.timer.set_value(30)
+        with patch.object(window, 'perform', side_effect=lambda fn: fn()), patch('wallpapers.apply') as apply:
+            gallery.play.emit('clicked')
+            states.append(apply.call_args.args[1] == gallery.items() and apply.call_args.kwargs['minutes'] == 30)
         print(json.dumps({'peak_kib': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                           'controls': all(states)}))
         app.quit()

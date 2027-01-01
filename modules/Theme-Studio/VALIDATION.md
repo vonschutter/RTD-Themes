@@ -32,10 +32,11 @@ To inspect the catalogs and launchers without applying a look:
 
 ## Current release checks
 
-On 2026-12-29 the commands above passed: **103 Theme Studio tests**, no skipped tests, and no out-of-sync module bootstraps.
+Run the archive suite from a full checkout, not a sparse installed tree. The native slideshow parser check uses GnomeDesktop 3 in a separate process.
 
 | Area | Coverage |
 | --- | --- |
+| [Wallpaper collections](tests/test_wallpapers.py) | All 8,460 staged variants, resolution matching, integrity, GNOME XML, timing and Undo |
 | [Sound themes](tests/test_sounds.py) | All 296 clips and 18 sets, per-event overrides, login handoff, isolated switching, opt-out, reset and recovery |
 | [Studio presets](tests/test_presets.py) | Six OS looks, 19 layout-neutral Plus! palettes, switching layouts, compact title bars, app folders and Undo |
 | [Extension handling](tests/test_gnome_extensions.py) and [launcher prerequisites](tests/test_launcher_dependencies.py) | Local and system installs, compatible releases, schema repair, cancellation and live activation |
@@ -54,7 +55,7 @@ The migration test starts with an older Themes asset receipt and a GNOME wallpap
 
 ### Test the standalone installer
 
-Run these commands from the repository root as a normal user. This tests the streamed bootstrap against GitHub’s current `main` in a private directory. It does not use sudo, install packages or change your desktop. Allow about 2 GiB and use a disk-backed cache directory.
+Run these commands from the repository root as a normal user. This tests the streamed bootstrap against GitHub’s current `main` in a private directory. It does not use sudo, install packages or change your desktop. Allow about 5 GiB and use a disk-backed cache directory.
 
 ```bash
 mkdir -p "$HOME/.cache/rtd-themes"
@@ -64,11 +65,11 @@ bash -s -- --install --root "$test_root" < plus-themes.sh
 cat "$test_root/opt/rtd/themes/assets/receipt.json"
 ```
 
-Check that the receipt lists 40 icon variants and 87 wallpapers. After inspection remove only the temporary directory created above.
+Check that the receipt lists 40 icon variants, 87 original wallpapers and a selected collection size with 846 pictures. After inspection remove only the temporary directory created above.
 
 ### Screenshots and manual checks
 
-The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all eight Studio tabs.
+The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Wayland session on a 1600 × 1000 virtual display, with a disposable home and session bus. The same Files and Tilix windows were positioned for comparison. Theme Studio’s cards are illustrations or wallpaper previews; the gallery shows the applied results. The window captures cover all ten Studio tabs.
 
 **To check a release in a disposable GNOME session:**
 

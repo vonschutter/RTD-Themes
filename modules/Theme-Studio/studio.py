@@ -9,6 +9,8 @@ undo restores them. Only the current account changes; no elevation required.
 Use install win11 --profile all-colors to prepare variants without applying them.
 Full Plus! and OS looks include matching sounds unless --no-sounds is selected.
 Use apply-sounds nature --login, preview-sound nature, or reset-sounds.
+Use slideshow --category Nature --minutes 15 to rotate wallpapers with GNOME;
+list wallpapers shows installed choices. No timer service or elevation is needed.
 Undo covers both appearance and audio. Login playback never installs software.
 Use rtd-theme-studio oem-terminal on|off|status for the Desktop Tweaks preset.
 Status is read-only. Changes use the terminal journal, not desktop Undo.
@@ -998,17 +1000,22 @@ class Studio:
             if not self.settings.has(INTERFACE, 'accent-color'):
                 raise StudioError('Native accent colors need GNOME 47 or newer. Leave accent unchanged on this desktop.')
             changes.append((INTERFACE, 'accent-color', quote(accent)))
+        notice = ''
         if wallpaper:
             path = Path(wallpaper).expanduser().resolve()
-            if not path.is_file() or path.suffix.lower() not in ('.png', '.jpg', '.jpeg', '.svg', '.webp'):
-                raise StudioError('Select an existing PNG, JPEG, SVG, or WebP wallpaper.')
-            for key in ('picture-uri', 'picture-uri-dark'):
-                if self.settings.has(BACKGROUND, key):
-                    changes.append((BACKGROUND, key, quote(path.as_uri())))
-            changes.append((BACKGROUND, 'picture-options', quote('zoom')))
+            from wallpapers import FORMATS, wallpaper_changes
+            owned = path.parent == self.assets / 'slideshows' and path.suffix == '.xml' and path.is_file() and path.stem == file_digest(path)
+            catalog = path.suffix == '.xml' and path.is_relative_to(presets.ROOT / 'assets/wallpapers')
+            if not path.is_file() or not (path.suffix.lower() in FORMATS or owned or catalog):
+                raise StudioError('Select an existing picture or a Studio slideshow.')
+            wallpaper_keys = wallpaper_changes(self, path)
+            if not wallpaper_keys:
+                if not changes and plus_style is None:
+                    raise StudioError('This desktop does not support wallpaper settings.')
+                notice = ' Wallpaper settings are not available on this desktop.'
+            changes.extend(wallpaper_keys)
         gtk4_path = None
         reset_gtk4 = False
-        notice = ''
         if gtk4 or gtk4_theme or (gtk and gtk4 is None):
             from gtk4_styles import HERE as compatibility
             variant = gtk4_theme or gtk
@@ -1023,7 +1030,7 @@ class Studio:
                 # A GTK3-only theme must not leave the previous RTD look pinned.
                 css = self.config / 'gtk-4.0/gtk.css'
                 reset_gtk4 = css.is_file() and not css.is_symlink() and '/* RTD ' in css.read_text()
-                notice = ' No GTK4 CSS supplied; modern apps use their default styling.'
+                notice += ' No GTK4 CSS supplied; modern apps use their default styling.'
         controllers = []
         requested = []
         if layout or shell:
@@ -1354,14 +1361,22 @@ def main(argv=None):
     import terminal_assets as assets
     import terminal_themes as themes
     import sound_themes
+    import wallpapers
     parser = argparse.ArgumentParser(prog='rtd-theme-studio', description=__doc__)
     parser.add_argument('--terminal', action='store_true', help='Open the interactive terminal interface')
     sub = parser.add_subparsers(dest='command')
     sub.add_parser('shell-status', help='Check the selected GNOME Shell stylesheet and User Themes copies')
     sub.add_parser('enable-shell-recovery', help='Enable the optional per-user Shell theme check after unlock')
     listing = sub.add_parser('list', help='List catalog, looks, installed components, or managed families')
-    listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed', 'terminal', 'fonts', 'sounds'])
+    listing.add_argument('kind', choices=['catalog', 'looks', 'os', 'plus', 'installed', 'managed', 'terminal', 'fonts', 'sounds', 'wallpapers'])
     listing.add_argument('--search', default='')
+    slides = sub.add_parser('slideshow', help='Apply pictures or a category as a native GNOME slideshow')
+    slides.add_argument('paths', nargs='*', type=Path)
+    slides.add_argument('--category')
+    slides.add_argument('--minutes', type=int, default=15)
+    slides.add_argument('--fade', type=int, default=5, help='Transition seconds, 0 for instant')
+    slides.add_argument('--shuffle', action='store_true')
+    slides.add_argument('--appearance', choices=['both', 'light', 'dark'], default='both')
     for name in ('install', 'uninstall', 'apply-look', 'apply-os', 'apply-plus', 'save-look'):
         p = sub.add_parser(name)
         p.add_argument('id')
@@ -1436,8 +1451,20 @@ def main(argv=None):
             from gnome_extensions import enable_recovery
             print(enable_recovery(studio))
             return 0
+        if args.command == 'slideshow':
+            paths = args.paths
+            if args.category:
+                groups = wallpapers.collections()
+                if args.category not in groups:
+                    raise StudioError('Choose a category: ' + ', '.join(groups))
+                paths = groups[args.category] + paths
+            print(wallpapers.apply(studio, paths, minutes=args.minutes, fade=args.fade,
+                                   shuffle=args.shuffle, appearance=args.appearance))
+            return 0
         if args.command == 'list':
-            data = {'catalog': catalog, 'os': presets.os_looks, 'plus': presets.plus_themes,
+            data = {'wallpapers': lambda: [dict(category=k, name=p.stem, path=str(p))
+                                            for k, paths in wallpapers.collections().items() for p in paths],
+                    'catalog': catalog, 'os': presets.os_looks, 'plus': presets.plus_themes,
                     'looks': lambda: looks() + [{'id': k, **v} for k, v in read_json(studio.assets / 'looks.json', {}).items()],
                     'terminal': lambda: dict(targets=themes.targets(), prompts=themes.PROMPTS, palettes=themes.PALETTES),
                     'sounds': lambda: {key: value[0] for key, value in sound_themes.PACKS.items()},

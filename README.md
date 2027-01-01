@@ -24,11 +24,11 @@ less plus-themes.sh
 bash plus-themes.sh --install
 ```
 
-The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](modules/installer/install.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow about **1.2 GiB** for the checkout and icons, plus prerequisites and temporary space during updates.
+The [bootstrap](plus-themes.sh) checks Git and Python 3.10+, then stages `main` for `/opt/rtd/themes`. The [installer](modules/installer/install.py) checks GTK 4 and Libadwaita and tries available archive readers before requesting another one. It now prepares build and font tools and, on GNOME, installs compatible **User Themes**, **Dash to Panel** and **Dash to Dock** extensions without activating them. Review the terminal prompt before adding system packages or GNOME Extensions downloads. [Check requirements or retry](modules/Theme-Studio/README.md#install-time-preparation). Allow up to **4 GiB** for standalone Themes, plus staging space and any previous installation. The regular installer fetches just one wallpaper size. A full development clone downloads every size.
 
 - **Menu:** Search for **Theme Studio Plus!** to open Theme Studio Plus!, or run `rtd-theme-studio` without sudo.
-- **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Choose one in **Customize → Icon pack**, then click **Apply selected elements**.
-- **Wallpapers:** Find all 87 images in **Settings → Appearance** on GNOME or browse `/usr/share/backgrounds/RTD`. The installer also links the images in `/usr/share/wallpapers` for Plasma.
+- **Icons:** All seven [bundled icon packs](icon/README.md) provide 40 variants. Open **Icons** and select **Apply** on an installed variant.
+- **Wallpapers:** Open [Wallpapers](modules/Theme-Studio/README.md#wallpapers) to search 846 pictures across 11 new categories, the original 87 RTD backgrounds and the Plus! palettes. Set one picture or start a native GNOME slideshow.
 
 Installation leaves your current wallpaper, icons, layout and shell settings unchanged.
 
@@ -64,7 +64,20 @@ Start with **Looks** for one of 30 coordinated desktops, or **OS Look** for Wind
 
 To go back from Falling Leaves to Mac Dark, click **Undo last change**. The terminal has its own Undo. Switching full looks restores the layout settings the previous look changed. RTD keeps the categorized GNOME overview and your personal folders.
 
-Use **Themes** and **Icons** to install individual families, **Customize** to mix them and **Library** to save or restore a look. The [local source archive](doc/SOURCES.md) covers all 16 GTK and 16 buildable icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
+Use **Themes** and **Icons** to apply installed variants or open **Add or Remove** for the family catalog, **Customize** to mix them and **Library** to save or restore a look. The [local source archive](doc/SOURCES.md) covers all 16 GTK and 16 buildable icon families. Missing system tools, Shell extensions and optional online fonts may still need Internet access.
+
+## Wallpapers
+
+![Wallpaper collections with rotation controls](modules/Theme-Studio/Media_files/wallpapers.png)
+
+Choose **Browse** to find one image or **Start Slideshow** to rotate a category. Use **Get More Wallpapers** to add files or a folder from Pictures. Tick pictures in any collection and open **My Selection** to combine them. Studio can close after you apply the slideshow.
+
+```bash
+rtd-theme-studio list wallpapers --search yosemite
+rtd-theme-studio slideshow --category Nature --minutes 30 --fade 5 --shuffle
+```
+
+See [wallpaper storage and display matching](modules/Theme-Studio/README.md#wallpapers) for the resolution override and installation details.
 
 ## Terminal themes
 
@@ -102,7 +115,7 @@ flowchart TD
 
 [install.json](modules/installer/install.json) declares the managed layout and required files. Both modes use [install.py](modules/installer/install.py) and the [same launcher definition](modules/Theme-Studio/tools.json). Both install Studio in `/opt/rtd/themes/modules/Theme-Studio/`. The menu entry and `/usr/local/bin/rtd-theme-studio` point there. Neither installation applies personal settings. Managed updates and rollback belong to [RTD Setup](https://github.com/vonschutter/RTD-Setup/blob/main/docs/ARCHITECTURE.md).
 
-The [GTK](gtk/), [icon](icon/), [sound](sound/) and [wallpaper](wallpaper/) collections stay under `/opt/rtd/themes/`. The installer unpacks shared icons and sounds into `assets/icons/` and `assets/sounds/` inside that same directory. These are generated files, not a second checkout.
+The [GTK](gtk/), [icon](icon/), [sound](sound/) and [wallpaper](wallpaper/) collections stay under `/opt/rtd/themes/`. The installer unpacks shared icons, sounds and wallpapers into `assets/icons/`, `assets/sounds/` and `assets/wallpapers/` inside that same directory. These are generated files, not a second checkout.
 
 ## Installation and recovery
 

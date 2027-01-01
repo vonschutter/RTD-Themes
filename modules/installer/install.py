@@ -4,6 +4,8 @@ Use bash plus-themes.sh --install for a standalone installation, or add
 --root /path/to/test-root for an unprivileged test without host provisioning.
 Both modes publish modules and assets under /opt/rtd/themes. Updates migrate
 verified legacy assets and retarget their links without touching other data.
+Only the closest wallpaper size is staged. Set RTD_WALLPAPER_SIZE=1920x1080
+for redirected tests or unattended installation without a connected screen.
 Core invokes --managed LIVE ASSETS PLAN REVISION from the verified checkout
 to stage icons and verified Plus! audio and return registrations, never to publish live files. Include
 the digest of a verified older catalog so upgrades preserve local edits.
@@ -26,6 +28,7 @@ import xml.etree.ElementTree as ET
 SOURCE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SOURCE / 'modules/Theme-Studio'))
 import theme_archives
+import wallpapers as gallery
 import sound_themes
 from studio import file_digest, launcher
 from wallpaper_catalog import legacy_catalog_digest, wallpaper_xml
@@ -165,7 +168,7 @@ def prepare(root, new, revision, managed):
     share = root / 'usr/share'
     catalog = root / CATALOG
     desktop = share / 'applications/rtd-theme-studio.desktop'
-    files = {catalog: wallpaper_xml(pictures, catalog.parent), desktop: launcher(studio)}
+    files = {desktop: launcher(studio)}
     links = {share / 'backgrounds/RTD': wallpapers}
     links.update({share / 'wallpapers' / p.name: p for p in pictures})
     if not managed:
@@ -195,7 +198,28 @@ def prepare(root, new, revision, managed):
         if os.path.lexists(destination) and not (destination.is_symlink() and destination.readlink() in known):
             destination = destination.with_name('RTD-' + name)
         links[destination] = target
-    receipt = dict(installer='rtd-themes', revision=revision, managed=managed, icons=names,
+    collection = {}
+    catalog_pictures = pictures.copy()
+    index = SOURCE / gallery.INDEX
+    if index.is_file():
+        manifest = json.loads(index.read_text())
+        size = gallery.nearest(gallery.display_size(), manifest['packs'])
+        print(f'Preparing {size} wallpaper collection…', flush=True)
+        library = new / 'wallpapers'
+        gallery.unpack(SOURCE, library, manifest, size)
+        destination = assets / 'wallpapers'
+        links[share / 'backgrounds/RTD Collections'] = destination
+        links[share / 'wallpapers/RTD Collections'] = destination
+        for category in sorted(library.iterdir()):
+            paths = [destination / category.name / p.name for p in gallery.pictures(category)]
+            catalog_pictures.extend(paths)
+            if len(paths) > 1:
+                animation = category / ('RTD ' + category.name + ' Slideshow.xml')
+                animation.write_bytes(gallery.slideshow_xml(paths, 900, 5))
+                catalog_pictures.append(destination / category.name / animation.name)
+        collection = dict(size=size, categories=manifest['categories'])
+    files[catalog] = wallpaper_xml(catalog_pictures, catalog.parent)
+    receipt = dict(installer='rtd-themes', collection=collection, revision=revision, managed=managed, icons=names,
                    sounds={'archive': sound_themes.ARCHIVE_SHA256,
                            'sets': len(sound_themes.FOLDERS), 'clips': clip_count},
                    wallpapers=[p.name for p in pictures])

@@ -105,4 +105,4 @@ The [Titus examples above](#titus-prompts) use **GNOME Dark**. The other six pal
 | --- | --- |
 | ![Paper: cream background with dark text](image/README/terminal/paper.png) | ![Classic: black background and traditional ANSI colors](image/README/terminal/classic.png) |
 
-See [all eight Theme Studio tabs](../modules/Theme-Studio/README.md).
+See [all ten Theme Studio tabs](../modules/Theme-Studio/README.md).

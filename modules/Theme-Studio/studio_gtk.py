@@ -7,7 +7,8 @@ changes before elevation. Reset confirms before setting aside personal GTK
 styles and offers to quit Files; Undo restores the previous appearance.
 Plus! previews full desktops and tinted Win11 folders without installation. Check
 only the appearance components you want to apply in one undoable change.
-Search Icons for Win11 to prepare the shared family or its Plus! variants.
+Use Wallpapers to browse or rotate pictures; choose installed Themes or Icons
+first, then Add or Remove to manage families. Library groups saved looks and recovery.
 Full Plus! and OS cards pair event sounds with GNOME login audio by default.
 Use Sounds to preview, search, replace or reset clips without changing visuals.
 Failed actions open a dialog; cancellation does not.
@@ -84,7 +85,10 @@ def thumbnail_texture(path, desktop=None):
     if desktop:
         # Composite a small schematic at preview resolution only. The actual
         # wallpaper is never stamped with the window or the taskbar.
-        layer = svg_pixbuf(desktop_preview(desktop), pixbuf.get_width(), pixbuf.get_height())
+        from gallery_gtk import window_art
+        overlay = (desktop_preview(desktop) if 'layout' in desktop else
+                   window_art(desktop['mode'] == 'dark', desktop['color'], desktop=True))
+        layer = svg_pixbuf(overlay, pixbuf.get_width(), pixbuf.get_height())
         layer.composite(pixbuf, 0, 0, pixbuf.get_width(), pixbuf.get_height(),
                         0, 0, 1, 1, GdkPixbuf.InterpType.BILINEAR, 255)
     return Gdk.Texture.new_for_pixbuf(pixbuf)
@@ -123,7 +127,7 @@ def create_application(studio):
         import gi
         gi.require_version('Gtk', '4.0')
         gi.require_version('Adw', '1')
-        from gi.repository import Adw, Gio, GLib, Gtk
+        from gi.repository import Adw, Gdk, Gio, GLib, Gtk
         if not Gtk.init_check():
             raise StudioError('No graphical display is available. Use --terminal inside your GNOME session.')
     except (ImportError, ValueError) as error:
@@ -144,7 +148,7 @@ def create_application(studio):
             self.set_icon_name('rtd-theme-studio')
             self.busy = False
             provider = Gtk.CssProvider()
-            provider.load_from_data(b'.studio-card { padding: 14px; } .plus-preview { padding: 0; } .studio-tabs button { padding: 5px 10px; }')
+            provider.load_from_data(b'.studio-card { padding: 14px; } .plus-preview { padding: 0; } .studio-tabs button { padding: 5px 8px; min-width: 0; }')
             Gtk.StyleContext.add_provider_for_display(self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             self.connect('close-request', lambda *_: self.busy)
             root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -155,7 +159,8 @@ def create_application(studio):
             self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
                                    margin_start=24, margin_end=24, margin_top=12, margin_bottom=16)
             root.append(self.content)
-            self.search = Gtk.SearchEntry(placeholder_text='Search looks, themes, and icon families…')
+            from gallery_gtk import Wallpapers, Installed, theme_sample
+            self.search = Gtk.SearchEntry(placeholder_text='Search looks, themes, icons and wallpapers…')
             self.search.connect('search-changed', self.filter_items)
             # Keep the tabs in place when switching to the longer event list.
             self.event_search = Gtk.SearchEntry(placeholder_text='Find a sound event or clip…')
@@ -174,9 +179,14 @@ def create_application(studio):
             def switch_search(stack, _):
                 events = stack.get_visible_child_name() == 'sounds'
                 searches.set_visible_child_name('events' if events else 'looks')
+                name = stack.get_visible_child_name()
+                searches.set_visible(name not in ('manage', 'terminal', 'elements'))
+                self.search.set_text('')
+                self.filter_items()
                 if events:
                     self.event_search.grab_focus()
-            self.stack.connect('notify::visible-child-name', switch_search)
+                elif name == 'wallpapers':
+                    self.wallpapers.enter()
             self.cards = []
             self.look_flow = self.grid('looks', 'Looks')
             for look in looks():
@@ -184,12 +194,16 @@ def create_application(studio):
                               margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)
                 box.add_css_class('card')
                 box.add_css_class('studio-card')
-                picture = Thumbnail(paintable=thumbnail_texture(studio.wallpaper(look)))
+                picture = Thumbnail(paintable=thumbnail_texture(studio.wallpaper(look), look))
                 picture.set_can_shrink(True)
                 box.append(picture)
-                title = Gtk.Label(label=look['name'], xalign=0)
-                title.add_css_class('title-3')
-                box.append(title)
+                line = Gtk.Box(spacing=6)
+                line.append(Gtk.Label(label=look['name'], xalign=0, hexpand=True, css_classes=['title-3']))
+                for color in (look['color'], '#292b32' if look['mode'] == 'dark' else '#dcdfe8', '#777f95'):
+                    swatch = Gtk.Label()
+                    swatch.set_markup(f'<span foreground="{color}" size="large">●</span>')
+                    line.append(swatch)
+                box.append(line)
                 details = Gtk.Label(label=f"{look['accent'].title()} · {look['mode']} · 4K wallpaper", xalign=0)
                 details.add_css_class('dim-label')
                 box.append(details)
@@ -207,11 +221,15 @@ def create_application(studio):
                              'GNOME may ask to install extensions.')
             self.preset_grid('plus', 'Plus!', presets.plus_themes(),
                              'Only checked items change. Click a preview to compare the full look in light and dark modes.')
+            self.wallpapers = Wallpapers(self, studio, Thumbnail)
+            self.browsers = {}
             self.family_cards = {}
             self.bundled_families = set()
             self.family_flows = {}
             for kind, title in [('theme', 'Themes'), ('icons', 'Icons')]:
-                flow = self.grid(kind, title)
+                browser = Installed(self, studio, kind, title, Thumbnail)
+                self.browsers[kind] = browser
+                flow = browser.catalog
                 self.family_flows[kind] = flow
                 for entry in catalog():
                     if entry['kind'] != kind:
@@ -224,6 +242,10 @@ def create_application(studio):
                     name = Gtk.Label(label=entry['name'], xalign=0)
                     name.add_css_class('title-3')
                     box.append(name)
+                    if kind == 'theme':
+                        sample = svg_pixbuf(theme_sample(entry['name']), 560, 315)
+                        box.append(Thumbnail(paintable=Gdk.Texture.new_for_pixbuf(sample),
+                                             tooltip_text='Illustration · colors vary by profile'))
                     preview = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
                     preview.set_tooltip_text('Sample assets from the bundled source · colors vary by profile')
                     for path in sorted((presets.MEDIA / 'families').glob(entry['id'] + '_*')):
@@ -268,6 +290,10 @@ def create_application(studio):
 
                     install.connect('clicked', install_clicked)
                     box.append(install)
+                    remove = Gtk.Button(label='Remove Family…')
+                    remove.connect('clicked', lambda _, key=entry['id']: self.remove_family(key))
+                    browser.remove[entry['id']] = remove
+                    box.append(remove)
                     self.family_cards[entry['id']] = (status, install, keys, labels, selector)
                     flow.append(box)
                     terms = [entry['id'], entry['name'], entry['repository'], *entry.get('aliases', [])]
@@ -278,6 +304,8 @@ def create_application(studio):
             self.sound_page()
             self.elements()
             self.manage()
+            switcher.get_layout_manager().set_homogeneous(False)
+            self.stack.connect('notify::visible-child-name', switch_search)
             status = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10,
                              margin_start=24, margin_end=24, margin_bottom=16)
             self.spinner = Gtk.Spinner()
@@ -548,6 +576,11 @@ def create_application(studio):
 
         def filter_items(self, *_):
             query = self.search.get_text().strip().lower()
+            name = self.stack.get_visible_child_name()
+            if name == 'wallpapers':
+                self.wallpapers.turn(0, reset=True)
+            elif name in self.browsers and not self.browsers[name].toggle.get_active():
+                self.browsers[name].render()
             for child, text in self.cards:
                 child.set_visible(query in text)
 
@@ -836,36 +869,66 @@ def create_application(studio):
         def manage(self):
             from gnome_extensions import enable_recovery
             box = self.page('manage', 'Library')
-            self.summary = Gtk.Label(xalign=0, wrap=True)
-            box.append(self.summary)
-            self.managed = Gtk.DropDown()
-            box.append(self.managed)
-            remove = Gtk.Button(label='Remove selected managed family')
-            remove.connect('clicked', self.remove_selected)
-            box.append(remove)
-            self.saved = Gtk.DropDown()
-            box.append(self.saved)
-            apply_saved = Gtk.Button(label='Apply saved look (installs missing managed families)')
-            apply_saved.connect('clicked', self.apply_saved)
-            box.append(apply_saved)
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            self.look_name = Gtk.Entry(placeholder_text='my-desktop-look', hexpand=True)
-            row.append(self.look_name)
-            save = Gtk.Button(label='Save current look')
-            save.connect('clicked', lambda *_: self.save_current())
-            row.append(save)
-            box.append(row)
-            self.button(box, 'Undo last appearance change', lambda: studio.recover(True))
-            self.button(box, 'Recover interrupted change', studio.recover)
-            self.button(box, 'Enable Shell theme recovery after unlock…', lambda: enable_recovery(studio))
-            for label, ubuntu in [('Reset to Ubuntu defaults (Yaru)', True), ('Reset to distribution defaults', False)]:
-                reset = Gtk.Button(label=label)
-                reset.connect('clicked', self.reset_defaults, ubuntu)
-                box.append(reset)
-            self.button(box, 'Add Theme Studio Plus! to app grid', studio.add_launcher)
-            box.append(Gtk.Label(label='Only assets installed by Theme Studio Plus! can be removed. Active themes are protected. '
-                                       'Reset sets aside GTK 3 and 4 user styles, including personal CSS. Undo restores them. Installed themes stay available.',
-                                 wrap=True, xalign=0))
+            clamp = Adw.Clamp(maximum_size=760)
+            groups = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+            clamp.set_child(groups)
+            box.append(clamp)
+
+            def group(title):
+                section = Adw.PreferencesGroup(title=title)
+                groups.append(section)
+                return section
+
+            def row(section, title, subtitle, *controls):
+                item = Adw.ActionRow(title=title, subtitle=subtitle)
+                for widget in controls:
+                    widget.set_valign(Gtk.Align.CENTER)
+                    item.add_suffix(widget)
+                section.add(item)
+                return item
+
+            def action(label, callback):
+                button = Gtk.Button(label=label)
+                button.connect('clicked', callback)
+                return button
+
+            saved = group('Saved Looks')
+            self.look_name = Gtk.Entry(placeholder_text='my-desktop-look', width_chars=17,
+                                       tooltip_text='Lowercase letters, digits and hyphens')
+            save = action('Save', lambda *_: self.save_current())
+            save.add_css_class('suggested-action')
+            self.look_name.connect('activate', lambda *_: self.save_current())
+            row(saved, 'Save Current Look', 'Give this combination a short name.', self.look_name, save)
+            self.saved = Gtk.DropDown(enable_search=True)
+            self.apply_saved_button = action('Apply', self.apply_saved)
+            self.saved_row = row(saved, 'Apply a Saved Look', '', self.saved, self.apply_saved_button)
+            recovery = group('Undo &amp; Recovery')
+            self.undo_button = action('Undo', lambda *_: self.perform(lambda: studio.recover(True)))
+            self.recover_button = action('Recover', lambda *_: self.perform(studio.recover))
+            row(recovery, 'Last Appearance Change', 'Terminal changes have their own Undo.', self.undo_button)
+            row(recovery, 'Interrupted Change', 'Restore the last incomplete operation.', self.recover_button)
+            row(recovery, 'Shell Theme After Unlock', 'Restore the chosen Shell theme when needed.',
+                action('Enable…', lambda *_: self.perform(lambda: enable_recovery(studio))))
+            library = group('Installed Families')
+            self.summary = Gtk.Label(xalign=0, wrap=True, css_classes=['dim-label'])
+            library.add(self.summary)
+            self.managed = Gtk.DropDown(enable_search=True)
+            self.remove_button = action('Remove…', self.remove_selected)
+            row(library, 'Remove a Family', 'Only inactive families installed by Studio.', self.managed, self.remove_button)
+            row(library, 'Theme Studio Plus!', 'Add a personal shortcut to the app grid.',
+                action('Add Shortcut', lambda *_: self.perform(studio.add_launcher)))
+            defaults = group('Reset Appearance')
+            for label, ubuntu in [('Distribution Defaults', False), ('Ubuntu Defaults (Yaru)', True)]:
+                row(defaults, label, 'Back up personal GTK styles and reset preferences.',
+                    action('Reset…', lambda button, u=ubuntu: self.reset_defaults(button, u)))
+
+        def remove_family(self, family):
+            def remove():
+                if self.confirm_requirement('This removes the installed variants and local edits in their folders. '
+                                            'Active themes are protected.', title=f'Remove {family}?', action='Remove'):
+                    return studio.uninstall(family)
+                return 'Removal cancelled.'
+            self.perform(remove)
 
         def reset_defaults(self, _button, ubuntu):
             from gnome_extensions import desktop_session
@@ -901,13 +964,18 @@ def create_application(studio):
 
         def save_current(self):
             name = self.look_name.get_text().strip()
-            self.perform(lambda: studio.save_look(name))
+            def save():
+                if name in read_json(studio.assets / 'looks.json', {}) and not self.confirm_requirement(
+                        'The previously saved combination will be replaced.', title=f'Replace {name}?', action='Replace'):
+                    return 'Save cancelled.'
+                return studio.save_look(name)
+            self.perform(save)
 
         def remove_selected(self, *_):
             item = self.managed.get_selected_item()
             if item:
                 family = item.get_string()
-                self.perform(lambda: studio.uninstall(family))
+                self.remove_family(family)
 
         def apply_saved(self, *_):
             item = self.saved.get_selected_item()
@@ -933,7 +1001,12 @@ def create_application(studio):
                     selector.set_model(Gtk.StringList.new(options))
                     selector.set_selected(options.index(current) if current in options else 0)
                 registry = studio.registry()
+                for browser in self.browsers.values():
+                    browser.update(inventory, registry)
                 self.managed.set_model(Gtk.StringList.new(sorted(registry)))
+                self.remove_button.set_sensitive(bool(registry))
+                self.undo_button.set_sensitive((studio.state / 'last.json').is_file())
+                self.recover_button.set_sensitive((studio.state / 'pending.json').is_file())
                 for family, (status, button, keys, labels, selector) in self.family_cards.items():
                     if family == 'win11' and family in self.bundled_families:
                         installed = presets.installed_win11(inventory['icons'])
@@ -957,7 +1030,15 @@ def create_application(studio):
                     status.set_label(detail)
                     status.set_tooltip_text(detail)
                 self.managed_profiles = {key: value.get('profile', 'default') for key, value in registry.items()}
-                self.saved.set_model(Gtk.StringList.new(sorted(read_json(studio.assets / 'looks.json', {}))))
+                names = sorted(read_json(studio.assets / 'looks.json', {}))
+                self.saved.set_model(Gtk.StringList.new(names))
+                if self.look_name.get_text() in names:
+                    self.saved.set_selected(names.index(self.look_name.get_text()))
+                self.apply_saved_button.set_sensitive(bool(names))
+                self.saved.set_visible(bool(names))
+                self.managed.set_visible(bool(registry))
+                self.saved_row.set_subtitle('Restore appearance and missing families' if names else
+                                            'Save your first look above to use it here.')
                 self.summary.set_label(f"Installed: {len(inventory['gtk'])} GTK variants · {len(inventory['shell'])} Shell variants · "
                                        f"{len(inventory['icons'])} icon variants · {len(inventory['cursor'])} cursors")
             except Exception as error:

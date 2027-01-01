@@ -162,6 +162,31 @@ class StandaloneTests(unittest.TestCase):
         self.assertTrue((link / 'index.theme').is_file())
         self.assertFalse((self.base / 'themes/assets').exists())
 
+    def test_wallpapers_register_only_the_selected_size_and_native_loop(self):
+        import zipfile
+        gallery = installer.gallery
+        index = self.source / gallery.INDEX
+        index.parent.mkdir(parents=True, exist_ok=True)
+        archive = self.source / gallery.PAYLOAD / '1920x1080/Collection-01.7z'
+        archive.parent.mkdir(parents=True)
+        with zipfile.ZipFile(archive, 'w') as bundle:
+            for title in ('Land & Sea', 'Winter'):
+                bundle.writestr(f'Collection-01/Travel/{title}.jpg', b'picture')
+        index.write_text(json.dumps({'categories': {'Travel': 2}, 'packs': {
+            '1920x1080': {archive.name: installer.file_digest(archive)}, '3840x2160': {'missing': ''}}}))
+        with patch.dict(os.environ, RTD_WALLPAPER_SIZE='1920x1080'):
+            self.deploy()
+        assets = self.base / 'themes/assets'
+        receipt = json.loads((assets / 'receipt.json').read_text())
+        self.assertEqual(receipt['collection']['size'], '1920x1080')
+        folder = self.share / 'backgrounds/RTD Collections/Travel'
+        paths = {Path(p.text) for p in ET.parse(self.xml).iter('filename')}
+        self.assertEqual(len(paths), 4)
+        self.assertTrue(all(path.is_file() for path in paths))
+        slides = ET.parse(folder / 'RTD Travel Slideshow.xml')
+        self.assertEqual(len(slides.findall('static')), 2)
+        self.assertTrue(Path(slides.findtext('static/file')).samefile(folder / 'Land & Sea.jpg'))
+
     def test_sound_archive_damage_stops_publication(self):
         (self.source / 'sound' / installer.sound_themes.ARCHIVE).write_bytes(b'broken')
         with self.assertRaisesRegex(installer.sound_themes.StudioError, 'Checksum mismatch'):

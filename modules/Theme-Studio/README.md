@@ -9,7 +9,8 @@ Theme Studio Plus! is the GTK 4 and Libadwaita app for changing your GNOME deskt
 | Apply a coordinated theme, icons and wallpaper | [Looks](#looks) |
 | Use a Windows taskbar or a Mac-style dock | [OS Look](#os-look-and-plus) |
 | Change colors and wallpaper without rearranging my desktop | [Plus!](#plus-palettes) |
-| Install a GTK or icon family for later use | [Themes or Icons](#themes-and-icons) |
+| Set or rotate backgrounds and mix in personal pictures | [Wallpapers](#wallpapers) |
+| Apply installed styles or manage GTK and icon families | [Themes or Icons](#themes-and-icons) |
 | Change terminal colors, the prompt or fonts | [Terminal](#terminal) |
 | Set up a segmented Starship prompt | [Titus Rounded and Titus Sharp](#titus-prompts) |
 | Mix installed components or use my own wallpaper | [Customize](#customize) |
@@ -20,7 +21,7 @@ The [palette and brush](Media_files/rtd-theme-studio.svg) identify Studio in bot
 
 ## Looks
 
-Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card previews the wallpaper and names the GTK and icon families. It is not a screenshot of the resulting desktop.
+Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card illustrates a Files window, dock, wallpaper and color palette and names the GTK and icon families. It is not a screenshot of the resulting desktop.
 
 ![Looks tab with Aurora, Graphite and Lagoon in light and dark versions](Media_files/preview.png)
 
@@ -86,20 +87,45 @@ A full look replaces the previous look in one undoable change. Leaving an OS lay
 
 Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra toolbar controls, subtitles or larger fonts can increase their height. Switching away removes the compact rules. Reopen applications to reload styles.
 
+## Wallpapers
+
+![The Wallpapers tab](Media_files/wallpapers.png)
+
+- **Set one picture:** search by subject or category, or select **Browse**, then **Set Wallpaper**. Setting one picture stops rotation for the selected appearance.
+- **Rotate a collection:** choose a 1–1,440 minute interval, instant changes or a fade, and **Both modes**, **Light only** or **Dark only**. Select **Start Slideshow** on a category. The fade is included in each interval. **Shuffle** randomizes the order once when applied. **Mojave · Day and Night** switches at 06:00 and 18:00 instead.
+- **Mix your own:** tick **Select** on individual pictures across categories. **Get More Wallpapers** adds pictures or a folder to the selection, or opens [Unsplash](https://unsplash.com/wallpapers) to find more. Download any online choices first. Open **My Selection** to review or untick pictures, then start the rotation. The selection is assembled for this session. Keep the original files available.
+- **Undo:** use **Library → Undo**. GNOME reads the generated XML under `$XDG_DATA_HOME/rtd-theme-studio/slideshows` (normally `~/.local/share/rtd-theme-studio/slideshows`). No background process, Shell extension or administrator rights are needed for playback.
+
+![Browsing Nature and selecting individual pictures](Media_files/wallpaper-browser.png)
+
+The original 87 RTD wallpapers and Plus! artwork are joined by **846 pictures**: Animals, Gaming, Nature, OS, Roman, SciFi, Ships of the Line, Studio Ghibli, Things, Travel and Ubuntu. The [archive index](../installer/wallpapers.json) contains SHA-256 checksums for ten supplied resolutions. The staging copies are optimized JPEGs or PNGs in 7-Zip Ultra packs; each resolution has the same category and picture names.
+
+The installer prefers the primary monitor's physical mode, then XRandR or a connected display's advertised mode, falling back to 1920×1080 without a display. It balances size and aspect ratio, downloads just that set on GitHub and extracts it to `/opt/rtd/themes/assets/wallpapers/<category>/`. Run the usual update after changing monitors. For a test root, use `RTD_WALLPAPER_SIZE=3440x1440 bash plus-themes.sh --install --root /absolute/test-root`. A full source checkout instead unpacks its selected set on first use into the user cache.
+
+GNOME Settings also lists the new images and 15-minute category slideshows. Browse the category folders through `/usr/share/backgrounds/RTD Collections` or `/usr/share/wallpapers/RTD Collections`. The original collection remains under `/usr/share/backgrounds/RTD`.
+
+```bash
+rtd-theme-studio list wallpapers --search forest
+rtd-theme-studio slideshow --category 'Ships of the Line' --minutes 30 --fade 5
+rtd-theme-studio slideshow --appearance dark --shuffle ~/Pictures/*.jpg
+```
+
 ## Themes and Icons
 
-Both standalone and managed installations make [40 icon variants](../../icon/README.md) available to all users. Select one directly in **Customize**. To use a bundled wallpaper, select **Browse…** and open `/usr/share/backgrounds/RTD`. The **Themes** and **Icons** tabs below build additional variants for your account.
+Both pages open on installed variants. Choose **Apply** on a card. Themes identify whether they affect applications, GNOME Shell or both. The GNOME window is an illustration, using installed GTK palette declarations when available. Icon cards sample actual artwork where available. To mix components individually, open **Customize**.
 
 | [Themes](Media_files/themes.png) | [Icons](Media_files/icons.png) |
 | --- | --- |
-| [![GTK family cards with build-profile selectors and install buttons](Media_files/themes.png)](Media_files/themes.png) | [![Tela, Tela Circle, WhiteSur and other icon families](Media_files/icons.png)](Media_files/icons.png) |
+| [![Installed window styles](Media_files/themes.png)](Media_files/themes.png) | [![Installed icon themes](Media_files/icons.png)](Media_files/icons.png) |
 
-1. Search for a family. **Preview & upstream documentation** opens its GitHub page.
+1. Select **Add or Remove Themes** or **Add or Remove Icons**, then search for a family. The repository link opens upstream documentation.
 2. Cards show sample files from the bundled sources. **Standard build** runs the original installer without extra options; prebuilt families include all shipped variants. If multiple builds are supported, choose a profile. Options vary by family and can include compact, all colors, solid and high definition.
 3. Select **Install family**. This adds variants to your account **without applying them**.
-4. Open **Customize** to select the installed variants.
+4. Choose **Back to Installed** to apply a variant. **Remove Family…** is available for Studio-managed families only and asks for confirmation.
 
-**[Windows 11 icons](Media_files/win11-family.png):** Search **Icons** for `win`, `win11` or `Windows 11`. Choose **Shared icon pack** for the base icons or **All Plus! folder colors** for tinted variants, then select **Install family**. Studio reuses the verified Win11 pack instead of downloading another copy. Select the result under **Customize → Icon pack**. Installing a family does not change your current desktop.
+![Icon family manager](Media_files/icon-catalog.png)
+
+**[Windows 11 icons](Media_files/win11-family.png):** Search **Icons → Add or Remove Icons** for `win`, `win11` or `Windows 11`. Choose **Shared icon pack** for the base icons or **All Plus! folder colors** for tinted variants, then select **Install family**. Studio reuses the verified Win11 pack instead of downloading another copy. Select the result under **Customize → Icon pack**. Installing a family does not change your current desktop.
 
 All 16 GTK and 16 buildable icon families have [local, checksum-verified source archives](../../doc/SOURCES.md). Studio uses the matching archive before GitHub. Source builds run in a network-isolated Bubblewrap environment. A new build may still need system tools. Cards list the installed profile and variant names. Use **Reinstall family** to repair or switch builds. This replaces managed folders, including edits inside them. If a new profile would remove an active variant, apply another look first. Unmanaged folders are not replaced.
 
@@ -244,22 +270,24 @@ The GTK 4 checkbox applies available CSS. With it checked, switching to a GTK 3-
 
 ## Library and recovery
 
-![Library and Recovery showing an installed family, a saved workday look, and desktop undo and reset controls](Media_files/library.png)
+Library follows GNOME’s [boxed list guidance](https://developer.gnome.org/hig/patterns/containers/boxed-lists.html): related controls are grouped with short descriptions, and reset actions are separate from regular use.
 
-Open **Library** and enter a name such as `workday`. Use lowercase letters, numbers and hyphens, starting with a letter or number, up to 64 characters. Select **Save current look**. To reuse it, select the saved name and click **Apply saved look**.
+![Library with grouped actions](Media_files/library.png)
+
+Open **Library** and enter a name such as `workday`. Use lowercase letters, numbers and hyphens, starting with a letter or number, up to 64 characters. Select **Save**. Replacing an existing look asks for confirmation. To reuse it, select the saved name and click **Apply**.
 
 A saved look records the appearance components, local wallpaper path, mode, accent, recognized GTK 4 theme and managed family profiles. It is not a backup of the entire desktop, extensions or terminal. Keep personal wallpapers in place. Studio reinstalls missing managed families when applying the saved look.
 
 | What happened? | What to use |
 | --- | --- |
-| You want the previous Studio desktop back | **Undo last appearance change** or **Undo last change** on OS Look or Plus!. This is one step, not a history browser. |
+| You want the previous Studio desktop back | **Last Appearance Change → Undo** or **Undo last change** on OS Look or Plus!. This is one step, not a history browser. |
 | Studio stopped during a desktop change | **Recover interrupted change** before applying anything else. Keep the state directory until recovery succeeds. |
 | You want a clean starting point | **Reset to distribution defaults** or **Reset to Ubuntu defaults (Yaru)**. The Ubuntu option needs installed Yaru GTK and icon themes. |
-| You want to remove a downloaded family | Switch away from it first, then **Remove selected managed family**. Studio refuses to remove active or unmanaged themes. |
+| You want to remove a downloaded family | Switch away from it first, then **Remove a Family → Remove…**. Studio refuses to remove active or unmanaged themes. |
 | The top bar loses its style after unlocking | [Check the saved theme and enable optional recovery](#shell-theme-after-unlock). |
-| You started from a checkout | **Add Theme Studio Plus! to app grid** creates a personal launcher. Keep the checkout in place so the launcher still works. |
+| You started from a checkout | **Add Shortcut** creates a personal launcher. Keep the checkout in place so the launcher still works. |
 
-**Reset is different from Undo.** Both reset buttons and `rtd-theme-studio reset` set aside personal `gtk.css` and `gtk-dark.css` files for GTK 3 and 4, including styles saved before Studio was installed. They clear theme, icon, cursor, dark-mode and window-button overrides in the GTK settings files without removing bookmarks or unrelated preferences. Older saved styles are archived with the reset snapshot so they cannot return when switching looks. **Undo last appearance change** restores the pre-reset files and settings.
+**Reset is different from Undo.** Both reset buttons and `rtd-theme-studio reset` set aside personal `gtk.css` and `gtk-dark.css` files for GTK 3 and 4, including styles saved before Studio was installed. They clear theme, icon, cursor, dark-mode and window-button overrides in the GTK settings files without removing bookmarks or unrelated preferences. Older saved styles are archived with the reset snapshot so they cannot return when switching looks. **Last Appearance Change → Undo** restores the pre-reset files and settings.
 
 **If Files still shows the previous style**, finish any file transfers, then select **Also quit Files** in the reset dialog. Reopen Files after reset. Closing just a window may leave Nautilus running with the old stylesheet. From a terminal, use `nautilus --quit` after reset. Restart any other affected applications too.
 
@@ -274,11 +302,11 @@ GNOME uses its own style while locked. If the desktop panel stays black after un
 - **`shadowed_stylesheets`** lists other files with the same theme name. User Themes searches `~/.themes` before the user and system data directories. Two installed copies of the extension do not mean both run: check **`loaded_extension`**, **`active`** and **`extension_error`**.
 - **`recent_theme_loads`**, when available, shows recent loading messages from GNOME Shell. The expected file is a lookup result, not a measurement of the displayed panel.
 
-If Studio reports a conflict, select the desired **GNOME Shell** theme in **Customize** and click **Apply selected elements**, or run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant. Choose **Disable and apply** to turn off just the listed extensions before applying the theme. They stay installed. **Undo last appearance change** restores their previous state. Cancel to leave the choice with those extensions instead.
+If Studio reports a conflict, select the desired **GNOME Shell** theme in **Customize** and click **Apply selected elements**, or run `rtd-theme-studio apply --shell Orchis-Dark` for the installed Orchis Dark variant. Choose **Disable and apply** to turn off just the listed extensions before applying the theme. They stay installed. **Last Appearance Change → Undo** restores their previous state. Cancel to leave the choice with those extensions instead.
 
 If the selection and file are correct, there are no conflicts and the panel still reverts, choose **Library → Enable Shell theme recovery after unlock…** or run `rtd-theme-studio enable-shell-recovery`. Review the prompt and sign out and back in once if GNOME has not discovered the new extension.
 
-The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks once, 1.5 seconds after returning to the desktop. It reloads a mismatched stylesheet only when User Themes is active and its current selection points to a file. It does not store a second theme, change the lock screen or run a background service. Disable it in GNOME Extensions or use **Undo last appearance change** immediately after enabling it.
+The optional **RTD Shell Theme Recovery** extension for GNOME 45–50 checks once, 1.5 seconds after returning to the desktop. It reloads a mismatched stylesheet only when User Themes is active and its current selection points to a file. It does not store a second theme, change the lock screen or run a background service. Disable it in GNOME Extensions or use **Last Appearance Change → Undo** immediately after enabling it.
 
 ## Install-time preparation
 
