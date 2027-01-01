@@ -25,6 +25,8 @@ The [palette and brush](Media_files/rtd-theme-studio.svg) identify Studio in bot
 
 Choose **Apply Look** for a complete combination. Studio installs missing families, chooses variants for the requested light or dark mode and applies a matching Shell theme where available. Each card illustrates a Files window, dock, wallpaper and color palette and names the GTK and icon families. The card and the installed folder icons use the same artwork. Application and file-type icons still come from the selected family. The illustration shows the three right-hand window controls and the Files palette, not a live copy of your desktop.
 
+**Light and dark mode:** A Look selects an initial mode. Afterward, GNOME’s Appearance switch changes native app surfaces without changing your wallpaper, folders or Shell selection. [See the same Files window in both modes](../../doc/GALLERY.md#files-window-checks). No extension is needed for this toggle. An explicit GTK 4 import in **Themes** or **Customize** can still impose its own palette.
+
 **To switch Looks without closing Files**, enable [Live Theme Updates](#live-theme-updates-in-files) once. Otherwise, finish transfers and select **Restart Files…**. Confirm to close all Files windows and open Home, or quit and reopen Files later. Open applications can keep the previous GTK stylesheet until they restart. Sandboxed applications may not use the system theme. [Compare six actual Files windows](../../doc/GALLERY.md#files-window-checks).
 
 ![Looks sidebar and light and dark desktop previews](Media_files/preview.png)
@@ -87,7 +89,13 @@ Apply **Mac · Dark**, then apply **Falling Leaves** with Icons, Wallpaper and W
 
 ### Switching full looks
 
-A full look replaces the previous look in one undoable change. Leaving an OS layout restores the dock and panel preferences Studio changed. Mac moves the traffic-light controls to the left and uses a visible bottom dock. Windows uses a full-width bottom panel and right-hand controls. Classic keeps raised buttons and a compact title bar. Other full looks restore right-hand controls. When a full look omits a cursor or accent, the desktop default is used. Your existing app folders and custom names remain in the GNOME overview alongside RTD categories.
+Applying a full Look, OS Look or saved look backs up active GTK 3 and GTK 4 user styles and removes previous overrides before applying the selection. This includes both `gtk.css` and `gtk-dark.css`, along with appearance keys in `settings.ini`. Other preferences, linked source files and bookmarks are left alone. **Library → Undo** restores the previous settings and files in one step.
+
+Community Looks use a translucent tint, not a global GTK 4 theme import. OS Looks add only the decoration rules they need. The selected theme family still supplies legacy application styling and the Shell theme when available. Plus! and individual controls remain selective.
+
+**Upgrading from an older version?** Reapply the Look once. Finish transfers and restart Files and any other applications that loaded the old stylesheet at startup. Future GNOME light/dark switches should take effect in running applications that follow the system setting.
+
+Leaving an OS layout restores the dock and panel preferences Studio changed. Mac moves the traffic-light controls to the left and uses a visible bottom dock. Windows uses a full-width bottom panel and right-hand controls. Classic keeps raised buttons and a compact title bar. Other full looks restore right-hand controls. When a full look omits a cursor or accent, the desktop default is used. Your existing app folders and custom names remain in the GNOME overview alongside RTD categories.
 
 Windows 95, Luna, Warp and Solaris use compact GTK 3 and GTK 4 title bars. Extra toolbar controls, subtitles or larger fonts can increase their height. Switching away removes the compact rules. Reopen applications to reload styles.
 
@@ -301,7 +309,7 @@ For terminal changes, use **Undo terminal change** on the Terminal tab. Desktop 
 
 Open **Library → GNOME Files → Live Theme Updates → Enable…**. This optional extension is for native Nautilus 43 and later. Studio checks for [nautilus-python](https://gnome.pages.gitlab.gnome.org/nautilus-python/) and offers to install the loader if missing (`python3-nautilus` on Debian and Ubuntu). Only the package installation needs administrator authorization.
 
-If Files is running, finish transfers and **quit and reopen it once** to load the extension. Closing a window may leave Files running. After that, applying a Studio stylesheet or using Undo refreshes open Files windows in place. With a Studio Look, changes to GNOME’s color scheme and accent also update Files. The extension watches Studio’s transaction markers and GNOME preferences, not your personal documents. It never stops a process.
+If Files is running, finish transfers and **quit and reopen it once** to load the extension. Closing a window may leave Files running. After that, applying a Studio stylesheet or using Undo refreshes open Files windows in place. GNOME itself handles changes to the light/dark setting and native accents. The optional extension refreshes the tint and decorations when Studio changes them. The extension watches Studio’s transaction markers and GNOME preferences, not your personal documents. It never stops a process.
 
 ```bash
 rtd-theme-studio live-files status  # reports the per-account registration

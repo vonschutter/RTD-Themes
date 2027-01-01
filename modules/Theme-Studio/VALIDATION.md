@@ -73,7 +73,7 @@ The [desktop gallery](../../doc/GALLERY.md) shows a private GNOME Shell 50.1 Way
 
 **To check a release in a disposable GNOME session:**
 
-1. Try the sidebar wide and narrow, including switching pages after filtering pictures. Apply Ember Dark and check the sidebar, orange folders, readable controls and **Restart Files…** confirmation. Verify that Undo restores the previous appearance.
+1. Apply Slate Dark with Live Theme Updates disabled. Open Files and Calculator, switch GNOME to light and back to dark, and verify both windows change without restarting. Check that the close button stays circular. Apply a second Look and verify Undo restores the previous stylesheet and settings. Try the sidebar wide and narrow, including switching pages after filtering pictures. Apply Ember Dark and check the sidebar, orange folders, readable controls and **Restart Files…** confirmation. Verify that Undo restores the previous appearance.
 2. Start with a personal app folder and the distribution’s usual dock. Apply **Mac · Light**, then **Windows 95 Classic · Light**. Check the button side, dock versus panel and title-bar height in a newly opened window.
 3. Switch from **Mac · Dark** to **Aurora Light**. Check that the ordinary layout and pointer return. The categorized app overview should still contain the personal folder.
 4. Apply **Mac · Dark**, then **Falling Leaves**. The wallpaper and folder colors should change without moving the dock or controls. Use **Undo last change** to return to Mac Dark.

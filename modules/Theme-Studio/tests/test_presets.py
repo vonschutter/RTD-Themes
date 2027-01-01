@@ -1,4 +1,4 @@
-"""Test reversible Looks, OS layouts, folder artwork and independent Plus! choices without elevation or online builds.
+"""Test clean Look transitions, rollback, OS layouts and independent Plus! choices without elevation or online builds.
 Run python3 -m unittest discover -s tests -p test_presets.py with PyGObject;
 temporary homes and mock settings keep the host desktop unchanged.
 """
@@ -446,11 +446,12 @@ assert not errors, errors
         registry = {'graphite': {'paths': [str(theme.parent.parent)]}, 'papirus': {'paths': [str(base)]}}
         with patch.object(Studio, 'install'), patch.object(Studio, 'registry', return_value=registry):
             self.studio.apply_look('ember-dark')
-            for path in (self.css, self.css.with_name('gtk-dark.css')):
-                text = path.read_text()
-                self.assertLess(text.index('@import'), text.index('/* RTD Look: ember-dark */'))
-                self.assertIn('background: #343438; color: #f7f7fa;', text)
-                self.assertIn('windowcontrols', text)
+            text = self.css.read_text()
+            self.assertIn('/* RTD Look: ember-dark */', text)
+            self.assertIn('alpha(#ed5b00, 0.08)', text)
+            self.assertNotIn('@import', text)
+            self.assertNotIn('windowcontrols', text)
+            self.assertFalse(self.css.with_name('gtk-dark.css').exists())
             self.assertEqual(self.settings.get(WM, 'button-layout'), "':minimize,maximize,close'")
             with self.assertRaisesRegex(StudioError, 'current Look'):
                 self.studio.check_unused(base)
@@ -465,6 +466,55 @@ assert not errors, errors
             self.studio.apply(gtk='Graphite-Dark')
             self.assertNotIn('RTD Look:', self.css.read_text())
             self.assertIn('background: @theme_bg_color', self.css.read_text())
+
+    def test_full_look_resets_both_toolkits_and_undo_restores_exact_inputs(self):
+        for version in ('gtk-3.0', 'gtk-4.0'):
+            root = self.studio.config / version
+            root.mkdir(parents=True, exist_ok=True)
+            (root / 'gtk.css').write_text('/* custom */ window { background: black; }')
+            (root / 'gtk-dark.css').write_text('/* stale dark */')
+            (root / 'settings.ini').write_bytes(
+                b'[Settings]\r\ngtk-theme-name=Old\r\ngtk-application-prefer-dark-theme=1\r\n'
+                b'gtk-decoration-layout=close:\r\ngtk-enable-animations=false\r\n')
+            (root / 'bookmarks').write_text('unchanged')
+        prior = {p: p.read_bytes() for p in self.studio.config.glob('gtk-*/*')}
+        self.studio.apply(complete=True, look=next(item for item in looks() if item['id'] == 'slate-dark'))
+        self.assertIn('RTD Look: slate-dark', self.css.read_text())
+        self.assertNotIn('/* custom */', self.css.read_text())
+        self.assertFalse((self.studio.config / 'gtk-3.0/gtk.css').exists())
+        for version in ('gtk-3.0', 'gtk-4.0'):
+            root = self.studio.config / version
+            self.assertFalse((root / 'gtk-dark.css').exists())
+            self.assertEqual((root / 'settings.ini').read_bytes(), b'[Settings]\r\ngtk-enable-animations=false\r\n')
+            self.assertEqual((root / 'bookmarks').read_text(), 'unchanged')
+        self.assertEqual(len(list((self.studio.state / 'history').iterdir())), 1)
+        self.studio.recover(True)
+        self.assertEqual(prior, {p: p.read_bytes() for p in self.studio.config.glob('gtk-*/*')})
+
+    def test_full_look_failure_and_undo_preserve_link_targets_and_empty_profile(self):
+        self.css.unlink()
+        source = self.studio.home / 'custom.css'
+        source.write_text('personal')
+        dark = self.css.with_name('gtk-dark.css')
+        dark.symlink_to(source)
+        original = self.settings.set
+
+        def fail(schema, key, value):
+            if key == 'color-scheme' and value == "'prefer-dark'":
+                raise StudioError('test failure')
+            original(schema, key, value)
+
+        with patch.object(self.settings, 'set', side_effect=fail), self.assertRaisesRegex(StudioError, 'rolled back'):
+            self.studio.apply(complete=True, mode='dark', look=looks()[1])
+        self.assertFalse(self.css.exists())
+        self.assertEqual(dark.readlink(), source)
+        self.assertEqual(source.read_text(), 'personal')
+        self.studio.apply(complete=True, mode='dark', look=looks()[1])
+        self.studio.apply(complete=True, mode='light', look=looks()[2])
+        self.assertNotIn('aurora-dark', self.css.read_text())
+        self.studio.recover(True)
+        self.assertIn('aurora-dark', self.css.read_text())
+        self.assertFalse(dark.is_symlink())
 
     def test_all_os_layouts_and_undo(self):
         items = presets.os_looks()
@@ -619,6 +669,18 @@ assert not errors, errors
                 self.studio.transaction([(SHELL, 'name', "'Orchis-Dark'")])
         self.assertEqual(self.settings.get(SHELL, 'name'), "'Orchis-Dark'")
 
+    def test_plus_tint_replaces_look_wash_without_changing_layout(self):
+        self.studio.apply(complete=True, look=looks()[0])
+        before = self.css.read_bytes()
+        settings = self.settings.values.copy()
+        presets.apply(self.studio, 'plus', 'jazz', colors='only')
+        self.assertEqual(self.settings.values, settings)
+        jazz = next(item for item in presets.plus_themes() if item['id'] == 'jazz')
+        self.assertIn(jazz['tint'], self.css.read_text())
+        self.assertNotIn(looks()[0]['color'], self.css.read_text())
+        self.studio.recover(True)
+        self.assertEqual(self.css.read_bytes(), before)
+
     def test_compact_css_is_scoped_and_reversible(self):
         css3 = self.studio.config / 'gtk-3.0/gtk.css'
         css3.parent.mkdir()
@@ -631,7 +693,8 @@ assert not errors, errors
         self.assertIn('min-height: 22px', css3.read_text())
         presets.apply(self.studio, 'plus', 'jazz')
         self.assertIn('min-height: 22px', self.css.read_text())
-        self.studio.apply(gtk='Adwaita', complete=True)
+        # A partial GTK change (unlike a full Look) restores the personal baseline.
+        self.studio.apply(gtk='Adwaita')
         self.assertEqual(self.css.read_text(), '/* independent styling */')
         self.assertEqual(css3.read_bytes(), b'/* user CSS */\r\n')
         self.studio.recover(True)

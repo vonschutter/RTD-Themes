@@ -8,7 +8,9 @@ Run rtd-theme-studio reset to set aside GTK 3/4 user styles and theme keys;
 undo restores them. Only the current account changes; no elevation required.
 Use install win11 --profile all-colors to prepare variants without applying them.
 Full Plus! and OS looks include matching sounds unless --no-sounds is selected.
-Use apply-look ember-dark to match Files surfaces and folder accents to a card.
+Use apply-look ember-dark for native GNOME mode, a tint and coordinated folders.
+Full Looks suspend prior GTK overrides inside the same Undo transaction.
+Plus! and individual controls remain incremental.
 Use live-files on to enable in-process updates for Files after one restart.
 Other applications may need to reopen to reload user GTK4 styles.
 Use apply-sounds nature --login, preview-sound nature, or reset-sounds.
@@ -675,10 +677,15 @@ class Studio:
             snapshot['plus'] = plus
         if defaults is not None:
             snapshot['defaults'] = True
+            snapshot['created_styles'] = []
             for relative in defaults:
+                original = self.config / relative
+                if not original.is_symlink() and not original.exists():
+                    snapshot['created_styles'].append(str(relative))
+                    continue
                 backup = folder / relative
                 backup.parent.mkdir(exist_ok=True)
-                shutil.copy2(self.config / relative, backup, follow_symlinks=False)
+                shutil.copy2(original, backup, follow_symlinks=False)
         if include_gtk3:
             path = self.safe(self.config / 'gtk-3.0/gtk.css')
             snapshot['gtk3_exists'] = path.is_file()
@@ -736,7 +743,7 @@ class Studio:
                     path = self.safe(self.config / version / 'gtk.css')
                     highlight_css(path, snapshot['plus'][version])
         if snapshot.get('defaults'):
-            self.restore_defaults(folder)
+            self.restore_defaults(folder, snapshot.get('created_styles', ()))
         if 'gtk4_exists' in snapshot:
             self.restore_files(folder, snapshot)
         if 'gtk3_exists' in snapshot:
@@ -802,7 +809,16 @@ class Studio:
                 self.settings.check(schema, key, value)
             from gtk4_styles import (COMPACT_START, PLUS_START, PLUS_END, compact_gtk3,
                                      default_overrides, highlight_css, split_block)
-            overrides = default_overrides(self.config) if defaults else None
+            # Plan the reset and replacement together. Never call reset()
+            # separately: that would drop the previous Look's Undo history.
+            clean = defaults or complete
+            overrides = None
+            if defaults:
+                overrides = default_overrides(self.config)
+            elif complete:
+                from gtk4_styles import full_look_overrides
+                overrides = full_look_overrides(self.config, look, gtk4, compact,
+                                                self.safe(self.state / 'gtk4-resources'))
             gtk3 = self.config / 'gtk-3.0/gtk.css'
             edit_gtk3 = False
             plus = {}
@@ -819,26 +835,25 @@ class Studio:
                     if plus_style:
                         raise StudioError('Both GTK styles are linked. The original files were left untouched.')
                     return 'No removable Plus! window colors found.'
-            elif (not defaults and not gtk3.is_symlink() and not gtk3.parent.is_symlink()
-                  and (compact is not None or complete)):
+            elif (not clean and not gtk3.is_symlink() and not gtk3.parent.is_symlink()
+                  and compact is not None):
                 existing = gtk3.read_bytes() if gtk3.is_file() else b''
                 edit_gtk3 = bool(compact or COMPACT_START.encode() in existing or PLUS_START.encode() in existing)
-            folder = self.snapshot(changes, include_gtk4=bool(gtk4 or reset_gtk4 or look),
+            folder = self.snapshot(changes, include_gtk4=not clean and bool(gtk4 or reset_gtk4),
                                    include_gtk3=edit_gtk3, layout=previous, defaults=overrides, plus=plus, login=login)
             atomic_json(pending, {'snapshot': folder.name})
             try:
                 if login is not None:
                     from sound_themes import set_login
                     set_login(self, login)
-                if defaults:
+                if clean:
                     self.apply_defaults(folder, overrides)
                 if edit_gtk3:
-                    if compact is not None:
-                        compact_gtk3(gtk3, compact)
-                    if complete or gtk4:
+                    compact_gtk3(gtk3, compact)
+                    if gtk4 or reset_gtk4:
                         highlight_css(gtk3)
-                if gtk4 or look:
-                    from gtk4_styles import MARKER, look_css, stylesheet
+                if gtk4 and not clean:
+                    from gtk4_styles import stylesheet
                     baseline = self.gtk4_baseline()
                     if not baseline.exists():
                         shutil.copytree(folder, baseline, symlinks=True)
@@ -847,11 +862,10 @@ class Studio:
                     for name in ('gtk.css', 'gtk-dark.css'):
                         css = target / name
                         css.unlink(missing_ok=True)
-                        text = stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')) if gtk4 else MARKER
-                        css.write_text(text + (look_css(look) if look else ''))
+                        css.write_text(stylesheet(gtk4, name, self.safe(self.state / 'gtk4-resources')))
                 for version in plus:
                     highlight_css(self.config / version / 'gtk.css', plus_style)
-                if reset_gtk4:
+                if reset_gtk4 and not clean:
                     self.clear_gtk4()
                 if controllers:
                     # Preserve snapshot order for Undo. The extension list must
@@ -914,15 +928,23 @@ class Studio:
                 self.safe(baseline).rename(folder / baseline.parent.name)
         from gtk4_styles import replace_override
         for relative, contents in overrides.items():
-            replace_override(self.config / relative, contents)
+            path = self.config / relative
+            if contents is not None:
+                self.safe(path.parent).mkdir(parents=True, exist_ok=True)
+            replace_override(path, contents)
 
-    def restore_defaults(self, folder):
+    def restore_defaults(self, folder, created):
         from gtk4_styles import GTK_FILES
         for relative in GTK_FILES:
             backup = folder / relative
-            if not backup.is_symlink() and not backup.is_file():
-                continue
             path = self.config / relative
+            if not backup.is_symlink() and not backup.is_file():
+                if str(relative) in created and relative.suffix == '.css':
+                    if path.parent.is_symlink():
+                        raise StudioError(f'Refusing to remove styles in a linked GTK directory: {path.parent}')
+                    self.safe(path.parent)
+                    path.unlink(missing_ok=True)
+                continue
             if path.parent.is_symlink():
                 raise StudioError(f'Refusing to restore into a linked GTK directory: {path.parent}')
             self.safe(path.parent).mkdir(parents=True, exist_ok=True)
@@ -1023,7 +1045,7 @@ class Studio:
             changes.extend(wallpaper_keys)
         gtk4_path = None
         reset_gtk4 = False
-        if gtk4 or gtk4_theme or (gtk and gtk4 is None):
+        if not look and (gtk4 or gtk4_theme or (not complete and gtk and gtk4 is None)):
             from gtk4_styles import HERE as compatibility
             variant = gtk4_theme or gtk
             theme = inventory['gtk'].get(variant)
@@ -1033,7 +1055,7 @@ class Studio:
                 gtk4_path = compatibility
             elif gtk4 or gtk4_theme:
                 raise StudioError('Choose an installed theme with GTK4 CSS.')
-            elif not look:
+            elif not complete:
                 # A GTK3-only theme must not leave the previous RTD look pinned.
                 css = self.config / 'gtk-4.0/gtk.css'
                 reset_gtk4 = css.is_file() and not css.is_symlink() and '/* RTD ' in css.read_text()

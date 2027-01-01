@@ -218,7 +218,8 @@ def create_application(studio):
                 description = Gtk.Label(label=f"Palette preview · {look['theme_family']} / {look['icon_family']}", xalign=0, wrap=True, max_width_chars=30)
                 description.add_css_class('caption')
                 box.append(description)
-                self.button(box, 'Apply Look', lambda item=look: studio.apply_look(item['id']), suggested=True)
+                apply_look = self.button(box, 'Apply Look', lambda item=look: studio.apply_look(item['id']), suggested=True)
+                apply_look.set_tooltip_text('Set the initial light or dark mode and tint. Prior GTK styles are backed up for Undo.')
                 self.look_flow.append(box)
                 self.cards.append((box.get_parent(), (look['name'] + ' ' + look['accent'] + ' ' + look['theme_family'] + ' ' + look['icon_family']).lower()))
             self.sound_keys = [None] + [key for key in sound_themes.PACKS if key != 'local']
@@ -319,7 +320,7 @@ def create_application(studio):
                              margin_start=24, margin_end=24, margin_bottom=16)
             self.spinner = Gtk.Spinner()
             status.append(self.spinner)
-            self.message = Gtk.Label(label='Changes stay in your account. A snapshot is saved before every appearance change.',
+            self.message = Gtk.Label(label='Full looks back up and replace GTK overrides. Undo restores the previous appearance.',
                                      wrap=True, xalign=0, selectable=True, hexpand=True)
             message_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                                 min_content_height=48, max_content_height=120,

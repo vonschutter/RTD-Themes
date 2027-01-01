@@ -79,6 +79,8 @@ def window_art(dark, color, *, desktop=False, classic=False, palette=None):
       <text x="185" y="30" font-size="15" font-weight="bold">Home</text>
       <text x="272" y="30" font-size="16">≡</text>
       <path d="M304 27h10m20-8h9v9h-9z" fill="none" stroke="{'white' if classic else head_ink}" stroke-width="1.6"/>
+      <circle cx="309" cy="24" r="12" opacity=".12"/>
+      <circle cx="339" cy="24" r="12" opacity=".12"/>
       <circle cx="374" cy="24" r="12" opacity=".12"/>
       <text x="368" y="30" font-size="16">×</text></g>
       <rect x="8" y="63" width="104" height="25" rx="6" fill="{color}" opacity=".28"/>

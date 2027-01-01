@@ -2,11 +2,11 @@
 
 Use rtd-theme-studio apply-plus jazz --tint-only or clear-plus-colors. Python 3 and PyGObject;
 8% tint on windows, 4% on content; no elevation or additional prompts. Managed markers preserve
-unrelated CSS on normal look changes. Explicit reset suspends user CSS and
+unrelated CSS on partial changes. A full Look or reset suspends user CSS and
 filters theme keys in GTK 3/4 settings; Studio snapshots originals for Undo.
-Full Looks and OS presets such as apply-os win10-light add Files surfaces
-after the GTK import, using the same colors as the gallery. The optional
-Files extension reuses this renderer for live light/dark and accent changes.
+Full Looks such as apply-look slate-dark use a translucent tint, not a
+fixed GTK4 palette. OS presets add only layout-specific decoration rules.
+Use Themes or Customize to explicitly import a complete GTK4 stylesheet.
 """
 import hashlib
 from pathlib import Path
@@ -250,7 +250,7 @@ def tint_sample(base, tint):
     return '#' + ''.join(f'{blend(i):02x}' for i in (1, 3, 5))
 
 
-def plus_css(color, tint=None):
+def plus_css(color, tint=None, *, scope=''):
     """Let GTK paint each surface, then softly tint it in either light or dark mode."""
     if tint:
         if not re.fullmatch('#[0-9a-fA-F]{6}', tint):
@@ -261,10 +261,12 @@ def plus_css(color, tint=None):
         def wash(strength):
             stop = f'alpha({tint}, {strength})'
             return f'background-image: linear-gradient({stop}, {stop});'
-        return f"""window.background, .navigation-sidebar, .sidebar, popover > contents {{
+        window = scope or 'window'
+        child = scope + ' ' if scope else ''
+        return f"""{window}.background, {child}.navigation-sidebar, {child}.sidebar, {child}popover > contents {{
   {wash(TINT_STRENGTH)}
 }}
-.view, entry, .card, .boxed-list {{
+{child}.view, {child}entry, {child}.card, {child}.boxed-list {{
   {wash(TINT_STRENGTH / 2)}
 }}
 """
@@ -289,7 +291,7 @@ def highlight_css(path, text=''):
 
 
 def look_surfaces(dark):
-    """Files surface, foreground, sidebar and header used by both the card and GTK."""
+    """Approximate native GNOME surfaces for the desktop card only."""
     return (('#27272b', '#f7f7fa', '#343438', '#3c3c40') if dark else
             ('#ffffff', '#28282d', '#eff0f3', '#fafafa'))
 
@@ -306,168 +308,63 @@ def os_surfaces(style, dark):
             ('#ffffff', '#252525', '#f2f2f2', '#fafafa'))
 
 
+def full_look_overrides(config, look, gtk4, compact, cache):
+    """Plan removals and replacements together, before writing the Undo snapshot."""
+    overrides = default_overrides(config)
+    if look:
+        overrides[Path('gtk-4.0/gtk.css')] = look_css(look).encode()
+    elif gtk4:
+        # Only a saved custom selection can explicitly request a complete import.
+        for name in ('gtk.css', 'gtk-dark.css'):
+            overrides[Path('gtk-4.0') / name] = stylesheet(gtk4, name, cache).encode()
+    if compact:
+        overrides[Path('gtk-3.0/gtk.css')] = (
+            COMPACT_START + (HERE / 'compact.css').read_text() + COMPACT_END).encode()
+    return overrides
+
+
 def look_css(look):
-    """Finish the family import at user priority, including modern Adwaita split views."""
-    style = look['id'].split('-')[0] if 'layout' in look else None
-    dark = look['mode'] == 'dark'
-    bg, ink, side, head = os_surfaces(style, dark) if style else look_surfaces(dark)
-    title_ink = '#ffffff' if style == 'classic' else ink
-    accent = look['color']
-    contrast = palette_ink(accent)
-    controls = ('window.background headerbar windowcontrols > '
-                'button:not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque)')
-    # GTK 4.16+ uses CSS variables for Libadwaita widgets. Older GTK4
-    # understands named colors only, so never feed it variable declarations.
-    try:
-        import gi
-        gi.require_version('Gtk', '4.0')
-        from gi.repository import Gtk
-        variables = Gtk.get_minor_version() >= 16
-    except (ImportError, ValueError):
-        variables = False
-    modern = f"""
-:root {{
-  --window-bg-color: {bg}; --window-fg-color: {ink};
-  --view-bg-color: {bg}; --view-fg-color: {ink};
-  --headerbar-bg-color: {head}; --headerbar-fg-color: {title_ink};
-  --headerbar-backdrop-color: {head};
-  --sidebar-bg-color: {side}; --sidebar-fg-color: {ink};
-  --sidebar-backdrop-color: {side};
-  --accent-bg-color: {accent}; --accent-fg-color: {contrast};
-}}
-""" if variables else ''
-    surfaces = f"""
-/* RTD Look: {look['id']} */
-@define-color accent_bg_color {accent};
-@define-color accent_fg_color {contrast};
-@define-color theme_selected_bg_color {accent};
-@define-color theme_selected_fg_color {contrast};
-@define-color sidebar_bg_color {side};
-@define-color sidebar_fg_color {ink};
-@define-color sidebar_backdrop_color {side};
-@define-color headerbar_bg_color {head};
-@define-color headerbar_fg_color {title_ink};
-@define-color view_bg_color {bg};
-@define-color view_fg_color {ink};
-@define-color window_bg_color {bg};
-@define-color window_fg_color {ink};
-{modern}
-window.background.nautilus-window,
-window.background.nautilus-window .content-pane,
-window.background.nautilus-window .content-pane toolbarview,
-window.background.nautilus-window .content-pane .view,
-window.background.nautilus-window .content-pane scrolledwindow {{
-  background: {bg}; color: {ink};
-}}
-window.background .sidebar-pane,
-window.background .sidebar-pane toolbarview > scrolledwindow,
-window.background .sidebar-pane toolbarview > placessidebar > scrolledwindow,
-window.background .sidebar-pane toolbarview > stacksidebar.sidebar > scrolledwindow,
-window.background .sidebar-pane .navigation-sidebar,
-window.background.nautilus-window .sidebar-pane scrolledwindow {{
-  background: {side}; color: {ink}; box-shadow: none; border-radius: 0;
-}}
-window.background .sidebar-pane .navigation-sidebar > row,
-window.background.nautilus-window .sidebar-pane row {{
-  color: {ink}; background: transparent;
-}}
-window.background.nautilus-window .sidebar-pane row:hover {{
-  background: alpha({ink}, .08);
-}}
-window.background.nautilus-window .sidebar-pane placessidebar .navigation-sidebar > row label.sidebar-label,
-window.background.nautilus-window .sidebar-pane placessidebar .navigation-sidebar > row image.sidebar-icon,
-window.background.nautilus-window .sidebar-pane .navigation-sidebar > row label,
-window.background.nautilus-window .sidebar-pane .navigation-sidebar > row image {{
-  color: {ink};
-}}
-window.background.nautilus-window .sidebar-pane placessidebar .navigation-sidebar > row:selected,
-window.background.nautilus-window .sidebar-pane row:selected {{
-  background: alpha({accent}, .28); color: {ink}; border-radius: 8px;
-}}
-window.background.nautilus-window headerbar,
-window.background.nautilus-window toolbarview > .top-bar {{
-  background: {head}; color: {title_ink}; box-shadow: none;
-}}
-window.background.nautilus-window headerbar button:not(.suggested-action):not(.destructive-action) {{
-  color: {title_ink};
-}}
-window.background.nautilus-window .content-pane gridview > child:selected,
-window.background.nautilus-window .content-pane listview > row:selected {{
-  background: {accent}; color: {contrast};
-}}
+    """Leave surfaces and interactive controls to GTK's live color scheme."""
+    css = f"{MARKER}\n/* RTD Look: {look['id']} */\n"
+    # GTK keeps its startup provider for the lifetime of the process.
+    # Files with live updates enabled opt out of this static copy and use
+    # only the replaceable provider supplied by rtd_live_files.py.
+    scope = 'window:not(.rtd-live-files)'
+    if 'layout' not in look:
+        # Use the same slot as Plus! so its tint replaces this wash instead
+        # of fighting two selectors at different CSS specificity levels.
+        tint = plus_css(look['color'], look['color'], scope=scope)
+        return css + PLUS_START + tint + PLUS_END
 
+    # OS looks retain distinctive controls without importing application-wide
+    # foregrounds, backgrounds or window metrics from third-party themes.
+    if look['layout'] == 'dock':
+        # Paint circles at a fixed radius, not 50% of a button stretched by
+        # the header bar. The hit area and accessible actions stay native.
+        for action, color in [('close', '#ff605c'), ('minimize', '#ffbd44'), ('maximize', '#00ca4e')]:
+            css += f"""
+{scope} headerbar windowcontrols button.{action} > image {{
+  background: radial-gradient(circle, {color} 7px, transparent 7.5px);
+  color: transparent;
+}}
+{scope} headerbar windowcontrols button.{action}:hover > image {{ color: #242424; }}
 """
-    if style == 'mac':
-        # Keep WhiteSur's own traffic lights on the left.
-        return surfaces
-    if style in ('classic', 'win10'):
-        classic = style == 'classic'
-        face = side if classic else 'transparent'
-        border = f'2px outset {side}' if classic else '0'
-        return surfaces + f"""
-window.background.nautilus-window headerbar button.image-button:not(.suggested-action):not(.destructive-action) {{
-  color: {ink}; background-color: {face}; border-radius: 0;
-}}
-{controls}, {controls} > image {{
-  background: none; color: {ink}; opacity: 1;
-  box-shadow: none; border: 0; border-radius: 0;
-  margin: 0; padding: 0; -gtk-icon-filter: none;
-  -gtk-icon-size: {'14px' if classic else '16px'};
-}}
-{controls} {{
-  background: {face}; border: {border};
-  min-width: {'18px' if classic else '40px'}; min-height: {'16px' if classic else '30px'};
-}}
-{controls}:hover {{ background: alpha({ink}, .15); }}
-{controls}.close:hover {{ background: #c42b1c; }}
-{controls}.close:hover > image {{ color: white; }}
-"""
-    return surfaces + f"""
-/* Several themes hide the real glyph and paint a bitmap on its parent.
-   Restore the symbolic controls as a unit, including focus/backdrop states. */
-{controls},
-{controls} > image {{
-  background: none; border: 0; box-shadow: none; color: {ink};
-  min-width: 16px; min-height: 16px; padding: 0; margin: 0;
-  opacity: 1; -gtk-icon-size: 16px; -gtk-icon-transform: none;
-}}
-{controls} {{
-  min-width: 26px; min-height: 26px; margin: 0 3px; border-radius: 50%;
-}}
-{controls}.close {{
-  background: alpha({ink}, .12);
-}}
-{controls}:hover {{
-  background: alpha({ink}, .22);
-}}
-{controls}:active {{
-  background: alpha({ink}, .32);
-}}
-"""
+        return css
 
-
-def live_palette(text, scheme, accent):
-    """Follow separate GNOME preference changes without rewriting a saved Look."""
-    match = re.search(r'/\* RTD Look: ([a-z0-9-]+)-(dark|light) \*/', text)
-    if not match or not scheme:
-        return ''
-    family, initial = match.groups()
-    mode = 'dark' if scheme == 'prefer-dark' else 'light'
-    color = re.search(r'@define-color accent_bg_color (#[0-9a-fA-F]{6});', text[match.end():])
-    if not color:
-        return ''
-    original = color[1]
-    selected = COLORS[ACCENTS.index(accent)] if accent in ACCENTS else original
-    layout = family in ('win10', 'classic', 'mac')
-    if layout and accent == 'blue':
-        selected = original  # Preserve the specific blue used by each OS.
-    if mode == initial and selected == original:
-        return ''
-    look = dict(id=f'{family}-{mode}', mode=mode, color=selected)
-    if layout:
-        look['layout'] = 'dock' if family == 'mac' else 'panel'
-    overlay = look_css(look)
-    # A Plus! wash must remain above the changed base surfaces.
-    if PLUS_START in text and PLUS_END in text:
-        overlay += text.partition(PLUS_START)[2].partition(PLUS_END)[0]
-    return overlay
+    classic = look['id'].startswith('classic-')
+    if classic:
+        compact = (HERE / 'compact.css').read_text() + (HERE / 'compact-controls.css').read_text()
+        css += re.sub(r'\bwindow\b', scope, compact)
+        css += f"""
+{scope}.nautilus-window headerbar {{
+  background: {look['color']}; color: white;
+}}
+{scope} headerbar windowcontrols button > image {{ border: 2px outset @theme_bg_color; }}
+{scope} headerbar windowcontrols button:active > image {{ border-style: inset; }}
+"""
+    return css + f"""
+{scope}.csd, {scope} headerbar, {scope} headerbar windowcontrols button,
+{scope} headerbar windowcontrols button > image {{ border-radius: 0; }}
+{scope} headerbar windowcontrols button > image {{ background: none; }}
+{scope} headerbar windowcontrols button.close:hover > image {{ background: #c42b1c; color: white; }}
+"""

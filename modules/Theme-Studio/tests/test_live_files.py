@@ -1,4 +1,4 @@
-"""Verify opt-in Files integration, live colors and reversible GTK provider swaps.
+"""Verify opt-in Files integration, adaptive colors and reversible GTK provider swaps.
 
 Run python3 -B -m unittest discover -s modules/Theme-Studio/tests -p test_live_files.py.
 Uses temporary profiles and mocked authorization, without installing packages or
@@ -63,18 +63,19 @@ class LiveFilesTests(unittest.TestCase):
                     desktop.live_files(self.studio, action)
             self.assertEqual(self.link.read_text(), 'personal extension')
 
-    def test_look_tracks_mode_accent_and_tint_without_changing_original(self):
-        for look in looks():
-            css = styles.look_css(look)
-            scheme = 'prefer-dark' if look['mode'] == 'dark' else 'default'
-            self.assertEqual(styles.live_palette(css, scheme, look['accent']), '')
-            dark = look['mode'] == 'light'
-            live = styles.live_palette(css, 'prefer-dark' if dark else 'default', 'orange')
-            self.assertIn(styles.look_surfaces(dark)[0], live)
-            self.assertIn('@define-color accent_bg_color #ed5b00', live)
-        self.assertEqual(styles.live_palette('/* unrelated */', 'prefer-dark', 'orange'), '')
-        tinted = css + styles.PLUS_START + '/* custom tint */' + styles.PLUS_END
-        self.assertTrue(styles.live_palette(tinted, 'default', 'blue').endswith('/* custom tint */'))
+    def test_full_looks_do_not_pin_mode_or_stretch_native_controls(self):
+        from presets import os_looks
+        for look in looks() + os_looks():
+            with self.subTest(look=look['id']):
+                css = styles.look_css(look)
+                for forced in ('@import', '@define-color', '--window-bg-color', 'border-radius: 50%'):
+                    self.assertNotIn(forced, css)
+                self.assertIn('window:not(.rtd-live-files)', css)
+                if 'layout' not in look:
+                    self.assertNotIn('windowcontrols', css)
+                    self.assertIn('alpha(' + look['color'], css)
+                elif look['layout'] == 'dock':
+                    self.assertIn('radial-gradient(circle,', css)
 
     @unittest.skipUnless(requirements.available('nautilus-python'), 'Nautilus Python loader not installed')
     def test_watcher_skips_partial_writes_and_replaces_provider_without_accumulating(self):

@@ -75,7 +75,13 @@ The following 18 examples show a real GNOME Shell 50.1 desktop at 1600 × 900 wi
 
 ### Files window checks
 
-These are actual Files windows from a disposable Debian 13 session, not the gallery illustrations. Each was opened after applying the corresponding Look. Folder artwork follows the accent; the selected icon theme continues to supply other icons.
+These are real Files windows in a disposable Debian 13 session. The first pair shows the **same running window** after applying Slate Dark and changing GNOME’s appearance setting. No Files extension was enabled. The native controls stay round and the folders keep their slate color.
+
+| Slate Dark · dark preference | Slate Dark · switched to light |
+| --- | --- |
+| ![Slate Dark in Files](image/README/files-slate-dark.png) | ![Same Files window after switching to light](image/README/files-slate-light-toggle.png) |
+
+These other Looks use the same adaptive tint approach. The selected icon family supplies application and file-type icons.
 
 | Light | Dark |
 | --- | --- |
