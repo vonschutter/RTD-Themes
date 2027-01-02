@@ -6,7 +6,7 @@
 #:: Purpose:      Apply desktop layouts or Plus! palettes without replacing system theme files.
 #:: Value:        Keep layout choices independent of color choices.
 #:: Usage:        Use through Theme Studio as the desktop user, not as root.
-#:: Examples:     rtd-theme-studio list os
+#:: Examples:     GNOME Shell Themes → Floating top panel → Apply on a theme card.
 #:: Dependencies: Python 3.10+ and Theme Studio; graphical operations require a desktop session.
 #:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
@@ -276,6 +276,51 @@ def windows_shell(studio, item):
     # Never mutate a theme referenced by an earlier Undo entry or a saved look.
     digest = hashlib.sha256(css.encode()).hexdigest()[:10]
     return publish_shell(studio, f"RTD-OS-{item['id']}-{digest}", css)
+
+
+def panel_variant(source, floating, transparent):
+    """Import the vendor CSS in place so its relative images keep working.
+
+    Content-addressed variants never overwrite an installed theme or an Undo
+    target. An empty source layers just the requested rules on Shell defaults.
+    """
+    import hashlib
+    css = ''
+    if source:
+        path = Path(source)
+        if path.is_dir():
+            path /= 'gnome-shell/gnome-shell.css'
+        css = f'@import url("{path.as_uri()}");\n'
+    css += '#panel {\n'
+    if floating:
+        css += '  margin: 6px 12px 0;\n  border-radius: 14px;\n  padding: 0 8px;\n'
+    if transparent:
+        css += ('  background-color: transparent;\n  background-image: none;\n'
+                '  background-gradient-direction: none;\n  border-color: transparent;\n  box-shadow: none;\n')
+    css += '}\n'
+    digest = hashlib.sha256(css.encode()).hexdigest()[:16]
+    return f'RTD-Panel-{int(floating)}{int(transparent)}-{digest}', css
+
+
+def panel_selection(current, entries):
+    """Recover the original card and switches without nesting generated imports."""
+    match = re.fullmatch(r'RTD-Panel-([01])([01])-[0-9a-f]{16}', current)
+    if match:
+        flags = (match[1] == '1', match[2] == '1')
+
+        for name, source in [('', ''), *entries.items()]:
+            if panel_variant(source, *flags)[0] == current:
+                return name, *flags
+
+    return current, False, False
+
+
+def apply_panel(studio, name, floating, transparent):
+    """Use Studio's normal extension preflight, settings transaction and Undo."""
+    if floating or transparent:
+        source = studio.installed()['shell'][name] if name else ''
+        name = publish_shell(studio, *panel_variant(source, floating, transparent))
+    return studio.apply(shell=name)
 
 
 def publish_shell(studio, name, css):

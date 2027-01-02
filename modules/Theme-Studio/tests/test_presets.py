@@ -594,6 +594,28 @@ assert not errors, errors
         self.assertIn('aurora-dark', self.css.read_text())
         self.assertFalse(dark.is_symlink())
 
+    def test_top_panel_variants_are_independent_and_reversible(self):
+        base = self.studio.data / 'themes/My Theme/gnome-shell/gnome-shell.css'
+        base.parent.mkdir(parents=True)
+        base.write_text('#panel { color: white; }')
+        with patch.object(ext, 'ensure'), patch.object(ext, 'status', return_value=''):
+            for name in ('', 'My Theme'):
+                self.settings.values[SHELL, 'name'] = quote(name)
+                for flags in ((True, False), (False, True), (True, True)):
+                    presets.apply_panel(self.studio, name, *flags)
+                    current = self.settings.get(SHELL, 'name').strip("'")
+                    entries = self.studio.installed()['shell']
+                    self.assertEqual(presets.panel_selection(current, entries), (name, *flags))
+                    css = (Path(entries[current]) / 'gnome-shell/gnome-shell.css').read_text()
+                    self.assertEqual(base.as_uri() in css, bool(name))
+                    self.assertEqual('border-radius' in css, flags[0])
+                    self.assertEqual('background-color: transparent' in css, flags[1])
+                    self.studio.recover(True)
+                    self.assertEqual(self.settings.get(SHELL, 'name'), quote(name))
+                presets.apply_panel(self.studio, name, False, False)
+                self.assertEqual(self.settings.get(SHELL, 'name'), quote(name))
+        self.assertEqual(base.read_text(), '#panel { color: white; }')
+
     def test_widget_and_shell_are_independent_even_when_names_match(self):
         # Check widget and shell are independent even when names match.
         base = self.studio.data / 'themes/Shared-Dark'

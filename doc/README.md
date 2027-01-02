@@ -167,8 +167,8 @@ These pages open on installed choices. **Apply** changes one component. Installi
 ### GNOME Shell Themes
 
 1. Open **GNOME Shell Themes**. Compare the panel, clock, menus and Quick Settings in the thumbnails. They illustrate colors and shapes from the installed styles; extensions and transparency can affect the final result.
-2. Click **Apply** on a variant. Approve User Themes if needed. Studio keeps the layout and application style, and releases panel colors it previously set so the new theme can take effect.
-3. Open Quick Settings to check the result. Use **Reapply** to reload a selected style, or **GNOME default → Apply** to clear the custom Shell theme. If it changes after locking, see [unlock recovery](#shell-theme-after-unlock).
+2. Select **Floating top panel** for inset, rounded edges or **Transparent top panel** to show the wallpaper through the bar. You can combine them. Click **Apply** or **Reapply** on a variant, including GNOME default. Approve User Themes if needed. Studio keeps the layout and application style, and releases panel colors it previously set so the new theme can take effect.
+3. Open Quick Settings to check the result. To remove the panel overrides, turn both switches off and reapply the original card. Undo restores the previous selection; Studio does not edit the installed stylesheet. Use **Reapply** to reload a selected style, or **GNOME default → Apply** to clear the custom Shell theme. If it changes after locking, see [unlock recovery](#shell-theme-after-unlock).
 
 ![GNOME Shell Themes with GNOME default in use and an Arc preview showing a light Quick Settings menu under a dark panel](image/guide/shell-themes.png)
 

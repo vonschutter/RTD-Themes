@@ -14,7 +14,7 @@
 
 Run rtd-theme-studio as the desktop user. Choose Wallpapers → Browse for a single
 image, or select a collection and rotate it. Widget Themes, GNOME Shell Themes and
-Icons each apply one component. Shell thumbnails sample panel and menu CSS; the separate family catalog manages downloads. Requires GTK4,
+Icons each apply one component. Select panel switches before applying a Shell card. Shell thumbnails sample panel and menu CSS; the separate family catalog manages downloads. Requires GTK4,
 Libadwaita and PyGObject. Studio's worker handles repairs, consent and Undo.
 No background process, elevation or unattended work is started by these controls.
 """
@@ -262,6 +262,15 @@ class Installed:
         self.toggle = Gtk.ToggleButton(label='Add or Remove ' + title)
         top.append(self.toggle)
         self.toggle.connect('toggled', self.switch)
+        if kind == 'shell':
+            self.panel_options = Gtk.Box(spacing=16)
+            self.floating = Gtk.CheckButton(label='Floating top panel')
+            self.transparent = Gtk.CheckButton(label='Transparent top panel')
+            self.panel_options.append(self.floating)
+            self.panel_options.append(self.transparent)
+            self.panel_options.append(Gtk.Label(label='Apply with a theme below', wrap=True,
+                                               css_classes=['dim-label']))
+            page.append(self.panel_options)
         self.installed, self.catalog = window.flow(), window.flow()
         page.append(self.installed)
         self.catalog.set_visible(False)
@@ -275,6 +284,8 @@ class Installed:
         self.toggle.set_label('Back to Installed' if catalog else 'Add or Remove ' + self.title)
         self.installed.set_visible(not catalog)
         self.catalog.set_visible(catalog)
+        if self.kind == 'shell':
+            self.panel_options.set_visible(not catalog)
         self.window.search.set_text('')
         self.page.get_parent().get_vadjustment().set_value(0)
         self.render()
@@ -291,6 +302,7 @@ class Installed:
         entries = self.inventory[self.component]
         names = sorted(entries if themes else self.icon_names, key=str.casefold)
         if self.kind == 'shell':
+            names = [name for name in names if not re.fullmatch(r'RTD-Panel-[01]{2}-[0-9a-f]{16}', name)]
             names.insert(0, '')
         query = self.window.search.get_text().strip().casefold()
         labels = {name: name or 'GNOME default' for name in names}
@@ -336,9 +348,21 @@ class Installed:
             card.append(Gtk.Label(label=detail, xalign=0, css_classes=['dim-label']))
             reapply = themes and bool(name)
             label = ('Reapply' if reapply else 'In Use') if active else 'Apply'
-            self.window.button(card, label, lambda values=spec: self.studio.apply(**values),
-                               suggested=not active).set_sensitive(reapply or not active)
+            if self.kind == 'shell':
+                button = Gtk.Button(label='Reapply' if active else 'Apply')
+                if not active:
+                    button.add_css_class('suggested-action')
+                button.connect('clicked', self.apply_panel, name)
+                card.append(button)
+            else:
+                self.window.button(card, label, lambda values=spec: self.studio.apply(**values),
+                                   suggested=not active).set_sensitive(reapply or not active)
             self.installed.append(card)
+
+    def apply_panel(self, button, name):
+        """Read GTK state on the main thread, then prepare the variant off-thread."""
+        flags = self.floating.get_active(), self.transparent.get_active()
+        self.window.perform(lambda: presets.apply_panel(self.studio, name, *flags))
 
     def update(self, inventory, registry):
         """Update the visible selection."""
@@ -353,6 +377,12 @@ class Installed:
                                   ('shell', SHELL, 'name')]:
             if self.studio.settings.has(schema, key):
                 self.current[kind] = self.studio.settings.get(schema, key).strip("'")
+
+        if self.kind == 'shell':
+            base, floating, transparent = presets.panel_selection(self.current.get('shell', ''), inventory['shell'])
+            self.current['shell'] = base
+            self.floating.set_active(floating)
+            self.transparent.set_active(transparent)
 
         for family, button in self.remove.items():
             button.set_visible(family in registry)
